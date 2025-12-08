@@ -103,26 +103,34 @@ export default function Home() {
         </motion.div>
 
         {/* Social Proof & Platforms */}
-        <div className="mt-24 w-full border-y border-white/5 py-10 bg-black/20 backdrop-blur-sm">
-          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
-            Optimizing Ecosystems & Trusted By Leaders
-          </p>
-          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60 grayscale hover:grayscale-0 transition-all duration-500 max-w-7xl mx-auto px-6">
-            {/* Platforms */}
-            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#95BF47]"></div>Shopify Plus</span>
-            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#F26322]"></div>Magento</span>
-            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#00A1E0]"></div>Salesforce</span>
-            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#121212] border border-white/20"></div>BigCommerce</span>
-            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#96588a]"></div>WooCommerce</span>
-            
-            {/* Divider */}
-            <div className="hidden lg:block w-px h-8 bg-white/10 mx-4"></div>
-            
-            {/* Clients */}
-            <span className="text-xl font-bold font-display text-white">Reebok</span>
-            <span className="text-xl font-bold font-display text-white">JEEP</span>
-            <span className="text-xl font-bold font-display text-white">eComplete</span>
-            <span className="text-xl font-bold font-display text-white">Smollan</span>
+        <div className="mt-24 w-full border-y border-white/5 bg-black/20 backdrop-blur-sm">
+          <div className="flex flex-col md:flex-row divide-y md:divide-y-0 md:divide-x divide-white/10">
+            {/* Platforms Section */}
+            <div className="flex-1 py-10 px-6 flex flex-col items-center justify-center">
+              <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
+                Optimization Platforms
+              </p>
+              <div className="flex flex-wrap justify-center items-center gap-8 opacity-60 grayscale hover:grayscale-0 transition-all duration-500">
+                <span className="text-lg font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#95BF47]"></div>Shopify Plus</span>
+                <span className="text-lg font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#F26322]"></div>Magento</span>
+                <span className="text-lg font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#00A1E0]"></div>Salesforce</span>
+                <span className="text-lg font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#121212] border border-white/20"></div>BigCommerce</span>
+                <span className="text-lg font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#96588a]"></div>WooCommerce</span>
+              </div>
+            </div>
+
+            {/* Brands Section */}
+            <div className="flex-1 py-10 px-6 flex flex-col items-center justify-center bg-white/5">
+              <p className="text-center text-xs font-mono text-primary uppercase tracking-widest mb-6 flex items-center gap-2">
+                <CheckCircle className="w-3 h-3" /> Trusted By Leaders
+              </p>
+              <div className="flex flex-wrap justify-center items-center gap-10">
+                <span className="text-xl font-bold font-display text-white">Reebok</span>
+                <span className="text-xl font-bold font-display text-white">JEEP</span>
+                <span className="text-xl font-bold font-display text-white">eComplete</span>
+                <span className="text-xl font-bold font-display text-white">Smollan</span>
+              </div>
+            </div>
           </div>
         </div>
       </section>
