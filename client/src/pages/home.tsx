@@ -9,6 +9,7 @@ import { TechStackSection } from "@/components/tech-stack-section";
 import { PNLAnalyzer } from "@/components/pnl-analyzer";
 import { ConversionTruth } from "@/components/conversion-truth";
 import { UseCasesSection } from "@/components/use-cases-section";
+import { FlywheelComparison } from "@/components/flywheel-comparison";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -200,6 +201,9 @@ export default function Home() {
 
       {/* CONVERSION TRUTH SECTION */}
       <ConversionTruth />
+
+      {/* FLYWHEEL COMPARISON SECTION */}
+      <FlywheelComparison />
 
       {/* USE CASES SECTION */}
       <UseCasesSection />
