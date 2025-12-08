@@ -159,50 +159,58 @@ export default function Home() {
       </section>
 
       {/* THE INTERACTIVE SIMULATOR (THE "DEMO") */}
-      <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-20 bg-black/40 border-y border-white/5">
+      <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-16 bg-black/40 border-y border-white/5">
         <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
-            <div>
-              <h2 className="text-3xl font-display font-bold mb-2 flex items-center gap-3">
-                <Zap className="text-primary" />
-                Live Marginal Gains Simulator
-              </h2>
-              <p className="text-muted-foreground max-w-xl">
-                See how small improvements across the 21 pillars compound into massive revenue growth. Use the sliders to simulate optimizing your "broken spokes."
-              </p>
+          {/* Compact Header with Inline Metrics */}
+          <div ref={financialProjectionRef} className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
+                <Zap className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-display font-bold">Growth Flywheel Simulator</h2>
+                <p className="text-sm text-muted-foreground">Adjust sliders to see how marginal gains compound into revenue</p>
+              </div>
             </div>
-            <div className="flex gap-4">
-               <Button variant="outline" size="sm" onClick={resetSimulation} className="border-primary/20 hover:bg-primary/10 hover:text-primary">
-                <RefreshCw className="w-4 h-4 mr-2" />
-                Reset
+            
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="px-4 py-2 rounded-lg bg-card/50 border border-border">
+                <div className="text-[10px] uppercase text-muted-foreground">Current</div>
+                <div className="font-mono font-bold text-lg">${(baseRevenue / 1000000).toFixed(0)}M</div>
+              </div>
+              <div className="text-primary">→</div>
+              <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/40">
+                <div className="text-[10px] uppercase text-primary">Potential</div>
+                <motion.div key={optimizedRevenue} initial={{ scale: 1.1 }} animate={{ scale: 1 }} className="font-mono font-bold text-lg text-primary">
+                  ${(optimizedRevenue / 1000000).toFixed(2)}M
+                </motion.div>
+              </div>
+              <div className="px-4 py-2 rounded-lg bg-destructive/10 border border-destructive/40">
+                <div className="text-[10px] uppercase text-destructive">Left on Table</div>
+                <motion.div key={moneyLeftOnTable} initial={{ scale: 1.1 }} animate={{ scale: 1 }} className="font-mono font-bold text-lg text-destructive">
+                  ${(moneyLeftOnTable / 1000).toFixed(0)}K
+                </motion.div>
+              </div>
+              <Button variant="ghost" size="sm" onClick={resetSimulation} className="text-muted-foreground hover:text-primary">
+                <RefreshCw className="w-4 h-4" />
               </Button>
             </div>
           </div>
 
-          {/* Financial Prism */}
-          <div ref={financialProjectionRef} className="mb-8">
-            <FinancialProjection 
-               baseRevenue={baseRevenue} 
-               marginalGain={effectiveGrowthPercentage} 
-               pillars={simulatedPillars}
-             />
-          </div>
-
-          {/* Wagon Wheel & Controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-8 flex flex-col gap-6">
-              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-xl p-8 relative overflow-hidden flex flex-col items-center justify-center min-h-[600px] shadow-2xl">
-                {/* Decorative UI Lines */}
-                <div className="absolute top-0 left-0 w-32 h-32 border-t-2 border-l-2 border-primary/20 rounded-tl-3xl"></div>
-                <div className="absolute bottom-0 right-0 w-32 h-32 border-b-2 border-r-2 border-primary/20 rounded-br-3xl"></div>
+          {/* Main Interactive Area - Radar & Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7">
+              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden flex flex-col items-center justify-center min-h-[500px] shadow-2xl">
+                <div className="absolute top-0 left-0 w-24 h-24 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
+                <div className="absolute bottom-0 right-0 w-24 h-24 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
                 
-                <div className="w-full max-w-2xl aspect-square flex items-center justify-center">
+                <div className="w-full max-w-lg aspect-square flex items-center justify-center">
                    <BlueprintRadar data={simulatedPillars} />
                 </div>
               </div>
             </div>
 
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-5">
               <GainSimulator 
                 pillars={pillars}
                 onUpdatePillar={updatePillar}
