@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
 import { GainSimulator } from "@/components/gain-simulator";
+import { FinancialProjection } from "@/components/financial-projection";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/dark_technical_blueprint_grid_texture.png";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ const INITIAL_DATA = [
 export default function Home() {
   const [pillars, setPillars] = useState(INITIAL_DATA);
   const [marginalGain, setMarginalGain] = useState(0);
+  const [baseRevenue, setBaseRevenue] = useState(10000000); // $10M Default
 
   // Calculate simulated values based on marginal gain
   const simulatedPillars = useMemo(() => {
@@ -57,16 +59,16 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-hidden font-sans selection:bg-primary/20">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 overflow-x-hidden">
       {/* Background Texture */}
       <div 
         className="fixed inset-0 z-0 opacity-20 pointer-events-none mix-blend-screen"
         style={{ backgroundImage: `url(${gridBg})`, backgroundSize: 'cover' }}
       ></div>
 
-      <div className="relative z-10 container mx-auto px-4 py-8 lg:h-screen lg:overflow-hidden flex flex-col">
+      <div className="relative z-10 container mx-auto px-4 py-8 flex flex-col gap-8">
         {/* Header */}
-        <header className="flex justify-between items-center mb-8 border-b border-white/10 pb-4">
+        <header className="flex justify-between items-center border-b border-white/10 pb-4">
           <div>
             <h1 className="text-3xl font-display font-bold tracking-tighter flex items-center gap-3">
               <Activity className="text-primary" />
@@ -75,7 +77,7 @@ export default function Home() {
               </span>
             </h1>
             <p className="text-sm text-muted-foreground mt-1 font-mono">
-              Wagon Wheel Strategy Analysis • v2.1.0
+              Prism Financial Forecast & Strategy Analysis
             </p>
           </div>
           <div className="flex gap-4">
@@ -89,23 +91,32 @@ export default function Home() {
           </div>
         </header>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 flex-1 min-h-0">
+        {/* SECTION 1: FINANCIAL PRISM (THE "WHY") */}
+        <section>
+           <FinancialProjection 
+             baseRevenue={baseRevenue} 
+             marginalGain={marginalGain} 
+             pillars={simulatedPillars}
+           />
+        </section>
+
+        {/* SECTION 2: THE BLUEPRINT MECHANISM (THE "HOW") */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 min-h-[600px]">
           
           {/* Left Column: Visualizer */}
           <div className="lg:col-span-8 flex flex-col gap-6">
-            <div className="flex-1 bg-card/20 backdrop-blur-sm border border-white/5 rounded-xl p-6 relative group overflow-hidden flex flex-col items-center justify-center">
+            <div className="flex-1 bg-card/20 backdrop-blur-sm border border-white/5 rounded-xl p-6 relative group overflow-hidden flex flex-col items-center justify-center min-h-[500px]">
               {/* Decorative Elements */}
               <div className="absolute top-0 left-0 w-20 h-20 border-t border-l border-primary/30 rounded-tl-xl"></div>
               <div className="absolute bottom-0 right-0 w-20 h-20 border-b border-r border-primary/30 rounded-br-xl"></div>
               
               <div className="absolute top-6 left-6 z-20">
                 <Badge variant="outline" className="bg-black/50 border-primary/30 text-primary font-mono mb-2">
-                  <Zap className="w-3 h-3 mr-1" /> LIVE ANALYSIS
+                  <Zap className="w-3 h-3 mr-1" /> MECHANISM ANALYSIS
                 </Badge>
                 <h2 className="text-2xl font-display font-bold">Wagon Wheel Symmetry</h2>
                 <p className="text-muted-foreground text-sm max-w-md mt-2">
-                  The goal is a perfect circle. Any indentation represents a broken spoke that threatens the structural integrity of your business.
+                  The Blueprint Mechanism. Repairing broken spokes optimizes the wheel, reducing friction and maximizing velocity towards the financial potential shown above.
                 </p>
               </div>
 
@@ -135,7 +146,7 @@ export default function Home() {
           </div>
 
           {/* Right Column: Controls */}
-          <div className="lg:col-span-4 h-full min-h-0">
+          <div className="lg:col-span-4 h-full">
             <GainSimulator 
               pillars={pillars}
               onUpdatePillar={updatePillar}
