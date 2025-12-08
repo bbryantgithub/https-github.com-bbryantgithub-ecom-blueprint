@@ -65,6 +65,9 @@ export default function Home() {
     return ((currentTotal - INITIAL_TOTAL) / INITIAL_TOTAL) * 100;
   }, [currentTotal]);
 
+  const optimizedRevenue = baseRevenue * (1 + (effectiveGrowthPercentage / 100));
+  const moneyLeftOnTable = optimizedRevenue - baseRevenue;
+
   const updatePillar = (name: string, value: number) => {
     setPillars(prev => prev.map(p => p.name === name ? { ...p, score: value } : p));
   };
@@ -169,6 +172,8 @@ export default function Home() {
                 setMarginalGain={setMarginalGain}
                 originalTotal={INITIAL_TOTAL}
                 currentTotal={currentTotal}
+                revenueImpact={optimizedRevenue}
+                moneyLeftOnTable={moneyLeftOnTable}
               />
             </div>
           </div>

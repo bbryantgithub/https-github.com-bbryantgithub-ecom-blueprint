@@ -13,6 +13,8 @@ interface GainSimulatorProps {
   setMarginalGain: (value: number) => void;
   originalTotal: number;
   currentTotal: number;
+  revenueImpact: number;
+  moneyLeftOnTable: number;
 }
 
 export function GainSimulator({ 
@@ -21,14 +23,25 @@ export function GainSimulator({
   marginalGain, 
   setMarginalGain,
   originalTotal,
-  currentTotal
+  currentTotal,
+  revenueImpact,
+  moneyLeftOnTable
 }: GainSimulatorProps) {
   
   const improvement = ((currentTotal - originalTotal) / originalTotal) * 100;
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      notation: 'compact',
+      maximumFractionDigits: 1
+    }).format(val);
+  };
   
   return (
     <div className="space-y-6 h-full flex flex-col">
-      <Card className="bg-card/50 backdrop-blur border-primary/20 shadow-lg shadow-primary/5">
+      <Card className="bg-card/50 backdrop-blur border-primary/20 shadow-lg shadow-primary/5 sticky top-20 z-30">
         <CardHeader>
           <CardTitle className="text-xl font-display flex items-center gap-2">
             <TrendingUp className="w-5 h-5 text-primary" />
@@ -56,18 +69,19 @@ export function GainSimulator({
 
           <div className="grid grid-cols-2 gap-4 pt-4">
             <div className="p-4 rounded-lg bg-background/50 border border-border">
-              <div className="text-sm text-muted-foreground">Original Velocity</div>
-              <div className="text-2xl font-mono font-bold mt-1 text-foreground">
-                {(originalTotal / 100).toFixed(1)}x
+              <div className="text-xs text-muted-foreground uppercase mb-1">Potential Revenue</div>
+              <div className="text-xl font-mono font-bold text-foreground">
+                {formatCurrency(revenueImpact)}
               </div>
             </div>
             <div className="p-4 rounded-lg bg-primary/10 border border-primary/30 relative overflow-hidden">
               <div className="absolute inset-0 bg-primary/5 animate-pulse"></div>
-              <div className="text-sm text-primary relative z-10">Projected Velocity</div>
-              <div className="text-2xl font-mono font-bold mt-1 text-primary relative z-10">
-                {(currentTotal / 100).toFixed(1)}x
+              <div className="text-xs text-primary uppercase mb-1 relative z-10">Money On Table</div>
+              <div className="text-xl font-mono font-bold text-primary relative z-10">
+                {formatCurrency(moneyLeftOnTable)}
               </div>
-              <div className="text-xs text-primary/80 mt-1 font-mono relative z-10">
+              <div className="text-[10px] text-primary/80 mt-1 font-mono relative z-10 flex items-center gap-1">
+                <TrendingUp className="w-3 h-3" />
                 +{improvement.toFixed(1)}% Gain
               </div>
             </div>
