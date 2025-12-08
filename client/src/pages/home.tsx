@@ -11,6 +11,7 @@ import { ConversionTruth } from "@/components/conversion-truth";
 import { UseCasesSection } from "@/components/use-cases-section";
 import { FlywheelComparison } from "@/components/flywheel-comparison";
 import { InfiniteLogoScroll } from "@/components/infinite-logo-scroll";
+import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,14 @@ export default function Home() {
   const optimizedRevenue = baseRevenue * (1 + (effectiveGrowthPercentage / 100));
   const moneyLeftOnTable = optimizedRevenue - baseRevenue;
 
+  const simulationSnapshot = useMemo(() => ({
+    pillars: simulatedPillars,
+    marginalGain,
+    effectiveGrowthPercentage,
+    moneyLeftOnTable,
+    optimizedRevenue
+  }), [simulatedPillars, marginalGain, effectiveGrowthPercentage, moneyLeftOnTable, optimizedRevenue]);
+
   const updatePillar = (name: string, value: number) => {
     setPillars(prev => prev.map(p => p.name === name ? { ...p, score: value } : p));
   };
@@ -107,10 +116,12 @@ export default function Home() {
             We analyze your business across 21 critical vectors. Any friction point creates drag on your revenue. Balance the flywheel, remove drag, and maximize velocity.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-8 h-12 shadow-[0_0_20px_hsl(var(--primary)/0.3)]">
-              Audit Your Business
-            </Button>
-            <Button size="lg" variant="outline" className="border-white/10 hover:bg-white/5 text-lg h-12 px-8">
+            <LeadCaptureDialog simulationSnapshot={simulationSnapshot} currentRevenue={baseRevenue}>
+              <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-8 h-12 shadow-[0_0_20px_hsl(var(--primary)/0.3)]" data-testid="button-audit-hero">
+                Audit Your Business
+              </Button>
+            </LeadCaptureDialog>
+            <Button size="lg" variant="outline" className="border-white/10 hover:bg-white/5 text-lg h-12 px-8" data-testid="button-case-studies">
               Explore Case Studies
             </Button>
           </div>
@@ -206,9 +217,11 @@ export default function Home() {
           <p className="text-xl text-muted-foreground mb-8">
             Don't leave millions on the table. Our data-driven audit reveals exactly where you're losing money and gives you a 6-week roadmap to fix it.
           </p>
-          <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-12 py-6 h-auto font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all">
-            Start Your Transformation <ArrowRight className="ml-2 w-5 h-5" />
-          </Button>
+          <LeadCaptureDialog simulationSnapshot={simulationSnapshot} currentRevenue={baseRevenue}>
+            <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-12 py-6 h-auto font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all" data-testid="button-start-transformation">
+              Start Your Transformation <ArrowRight className="ml-2 w-5 h-5" />
+            </Button>
+          </LeadCaptureDialog>
         </div>
       </section>
 
