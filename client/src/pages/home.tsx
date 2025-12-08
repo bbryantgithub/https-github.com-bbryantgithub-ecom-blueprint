@@ -100,14 +100,27 @@ export default function Home() {
           </div>
         </motion.div>
 
-        {/* Social Proof Ticker */}
-        <div className="mt-24 w-full border-y border-white/5 py-8 bg-black/20 backdrop-blur-sm overflow-hidden">
-          <div className="flex justify-center items-center gap-12 md:gap-24 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
-            <span className="text-xl font-bold font-display">Reebok</span>
-            <span className="text-xl font-bold font-display">JEEP</span>
-            <span className="text-xl font-bold font-display">eComplete</span>
-            <span className="text-xl font-bold font-display">Smollan</span>
-            <span className="text-xl font-bold font-display">Shopify</span>
+        {/* Social Proof & Platforms */}
+        <div className="mt-24 w-full border-y border-white/5 py-10 bg-black/20 backdrop-blur-sm">
+          <p className="text-center text-xs font-mono text-muted-foreground uppercase tracking-widest mb-6">
+            Optimizing Ecosystems & Trusted By Leaders
+          </p>
+          <div className="flex flex-wrap justify-center items-center gap-8 md:gap-16 opacity-60 grayscale hover:grayscale-0 transition-all duration-500 max-w-7xl mx-auto px-6">
+            {/* Platforms */}
+            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#95BF47]"></div>Shopify Plus</span>
+            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#F26322]"></div>Magento</span>
+            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#00A1E0]"></div>Salesforce</span>
+            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#121212] border border-white/20"></div>BigCommerce</span>
+            <span className="text-xl font-bold font-display flex items-center gap-2"><div className="w-2 h-2 rounded-full bg-[#96588a]"></div>WooCommerce</span>
+            
+            {/* Divider */}
+            <div className="hidden lg:block w-px h-8 bg-white/10 mx-4"></div>
+            
+            {/* Clients */}
+            <span className="text-xl font-bold font-display text-white">Reebok</span>
+            <span className="text-xl font-bold font-display text-white">JEEP</span>
+            <span className="text-xl font-bold font-display text-white">eComplete</span>
+            <span className="text-xl font-bold font-display text-white">Smollan</span>
           </div>
         </div>
       </section>
