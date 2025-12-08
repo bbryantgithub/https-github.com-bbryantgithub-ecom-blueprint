@@ -39,16 +39,13 @@ export function BlueprintRadar({ data }: BlueprintRadarProps) {
             fillOpacity={0.2}
             isAnimationActive={true}
           />
-          <Tooltip 
-            contentStyle={{ 
-              backgroundColor: "hsl(var(--card))", 
-              borderColor: "hsl(var(--border))",
-              color: "hsl(var(--foreground))"
-            }}
-          />
         </RadarChart>
       </ResponsiveContainer>
       
+      {/* Animated Flywheel Ring */}
+      <div className="absolute inset-0 border-2 border-primary/10 rounded-full animate-[spin_60s_linear_infinite] pointer-events-none"></div>
+      <div className="absolute inset-4 border border-primary/5 rounded-full animate-[spin_40s_linear_infinite_reverse] pointer-events-none"></div>
+
       {/* Central Hub */}
       <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none">
         <div className="w-4 h-4 rounded-full bg-primary animate-pulse shadow-[0_0_20px_hsl(var(--primary))]"></div>

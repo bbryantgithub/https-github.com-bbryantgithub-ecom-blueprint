@@ -13,7 +13,7 @@ export function SiteFooter() {
               </span>
             </div>
             <p className="text-muted-foreground text-sm leading-relaxed">
-              We help e-commerce businesses identify broken spokes, optimize marginal gains, and achieve their true revenue potential through data-driven audits and execution.
+              We help e-commerce businesses identify friction points, optimize marginal gains, and achieve their true revenue potential through data-driven audits and execution.
             </p>
           </div>
           

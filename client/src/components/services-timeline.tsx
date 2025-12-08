@@ -5,19 +5,19 @@ export function ServicesTimeline() {
     {
       title: "The Audit",
       duration: "2 Weeks",
-      description: "We analyze your business across 21 pillars using our Wagon Wheel methodology. We identify broken spokes, technical debt, and money left on the table.",
-      points: ["Full Tech Stack Review", "Customer Journey Mapping", "21-Point Wagon Wheel Analysis"]
+      description: "We analyze your business across 21 vectors using our Kinetic Flywheel methodology. We identify friction points, technical debt, and velocity leaks.",
+      points: ["Full Tech Stack Review", "Customer Journey Mapping", "21-Point Flywheel Analysis"]
     },
     {
       title: "The Roadmap",
       duration: "6 Weeks",
-      description: "We build a prioritized action plan based on the Eisenhower Matrix. We focus on 'Quick Wins' and 'Performance Accelerators' to get you immediate ROI.",
+      description: "We build a prioritized action plan based on the Eisenhower Matrix. We focus on 'Quick Wins' and 'Velocity Accelerators' to get you immediate ROI.",
       points: ["Prioritized Action Plan", "Resource Allocation", "Revenue Projections"]
     },
     {
       title: "Execution & Scale",
       duration: "Ongoing",
-      description: "Our expert team implements the roadmap alongside yours. We track marginal gains in real-time and continuously optimize for the perfect symmetrical wheel.",
+      description: "Our expert team implements the roadmap alongside yours. We track marginal gains in real-time and continuously optimize for maximum flywheel velocity.",
       points: ["Monthly Sprints", "Real-time Dashboards", "Continuous Optimization"]
     }
   ];

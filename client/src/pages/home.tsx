@@ -82,13 +82,13 @@ export default function Home() {
             E-commerce Optimization & Growth
           </Badge>
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 max-w-4xl mx-auto leading-[1.1]">
-            Is Your Wagon Wheel <br />
+            Is Your Growth Flywheel <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-200">
-              Symmetrical?
+              Balanced?
             </span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
-            We analyze your business across 21 critical pillars. A broken spoke means lost revenue. Fix the wheel, compound your gains, and scale predictably.
+            We analyze your business across 21 critical vectors. Any friction point creates drag on your revenue. Balance the flywheel, remove drag, and maximize velocity.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-8 h-12 shadow-[0_0_20px_hsl(var(--primary)/0.3)]">
