@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
 import { GainSimulator } from "@/components/gain-simulator";
 import { FinancialProjection } from "@/components/financial-projection";
+import { StickyMetricsBar } from "@/components/sticky-metrics-bar";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ServicesTimeline } from "@/components/services-timeline";
@@ -49,6 +50,24 @@ export default function Home() {
   const [pillars, setPillars] = useState(INITIAL_DATA);
   const [marginalGain, setMarginalGain] = useState(0);
   const [baseRevenue, setBaseRevenue] = useState(10000000); // $10M Default
+  const [showStickyMetrics, setShowStickyMetrics] = useState(false);
+  const financialProjectionRef = useRef<HTMLDivElement>(null);
+  const simulatorSectionRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      if (financialProjectionRef.current && simulatorSectionRef.current) {
+        const projectionRect = financialProjectionRef.current.getBoundingClientRect();
+        const simulatorRect = simulatorSectionRef.current.getBoundingClientRect();
+        const isProjectionHidden = projectionRect.bottom < 80;
+        const isStillInSimulator = simulatorRect.bottom > 150;
+        setShowStickyMetrics(isProjectionHidden && isStillInSimulator);
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Calculate simulated values based on marginal gain
   const simulatedPillars = useMemo(() => {
@@ -89,6 +108,14 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 overflow-x-hidden">
       <SiteHeader />
+      
+      <StickyMetricsBar
+        baseRevenue={baseRevenue}
+        optimizedRevenue={optimizedRevenue}
+        moneyLeftOnTable={moneyLeftOnTable}
+        marginalGain={effectiveGrowthPercentage}
+        isVisible={showStickyMetrics}
+      />
       
       {/* Background Texture - Parallax Fixed */}
       <div 
@@ -132,7 +159,7 @@ export default function Home() {
       </section>
 
       {/* THE INTERACTIVE SIMULATOR (THE "DEMO") */}
-      <section id="simulator" className="relative z-10 py-20 bg-black/40 border-y border-white/5">
+      <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-20 bg-black/40 border-y border-white/5">
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
             <div>
@@ -153,7 +180,7 @@ export default function Home() {
           </div>
 
           {/* Financial Prism */}
-          <div className="mb-8">
+          <div ref={financialProjectionRef} className="mb-8">
             <FinancialProjection 
                baseRevenue={baseRevenue} 
                marginalGain={effectiveGrowthPercentage} 
