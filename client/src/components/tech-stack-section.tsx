@@ -79,10 +79,16 @@ export function TechStackSection() {
                 <div className="space-y-6">
                   {/* Top Layer: Chaos */}
                   <div className="space-y-2">
-                    <div className="text-xs font-mono text-muted-foreground uppercase text-center mb-2">The Market (Chaos)</div>
-                    <div className="flex flex-wrap justify-center gap-2 opacity-50 grayscale">
-                      {Array.from({ length: 12 }).map((_, i) => (
-                        <div key={i} className="w-12 h-12 rounded bg-white/5 border border-white/5 animate-pulse" style={{ animationDelay: `${i * 0.1}s` }} />
+                    <div className="text-xs font-mono text-muted-foreground uppercase text-center mb-2">The Market (100s of Tools)</div>
+                    <div className="flex flex-wrap justify-center gap-2 opacity-60">
+                      {['Email A', 'Email B', 'Email C', 'CRM X', 'CRM Y', 'Reviews 1', 'Reviews 2', 'Loyalty A', 'Search X', 'Analytics', 'Chat Bot', '+ More...'].map((tool, i) => (
+                        <div 
+                          key={i} 
+                          className="px-2 py-1 text-[10px] rounded bg-white/5 border border-white/10 text-muted-foreground/70 font-mono animate-pulse" 
+                          style={{ animationDelay: `${i * 0.15}s` }}
+                        >
+                          {tool}
+                        </div>
                       ))}
                     </div>
                   </div>
