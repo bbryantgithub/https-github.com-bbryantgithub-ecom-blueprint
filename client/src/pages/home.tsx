@@ -1,7 +1,6 @@
 import { useState, useMemo, useEffect, useRef } from "react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
-import { GainSimulator } from "@/components/gain-simulator";
-import { FinancialProjection } from "@/components/financial-projection";
+import { ScenarioSimulator } from "@/components/scenario-simulator";
 import { StickyMetricsBar } from "@/components/sticky-metrics-bar";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -17,51 +16,27 @@ import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, Zap, Layers, RefreshCw, ChevronDown, CheckCircle } from "lucide-react";
-
-// The 21 Pillars of the E-commerce Wagon Wheel
-const INITIAL_DATA = [
-  { name: "Checkout", score: 65, fullMark: 100, category: "Conversion" },
-  { name: "Site Speed", score: 45, fullMark: 100, category: "Tech" }, 
-  { name: "SEO", score: 70, fullMark: 100, category: "Traffic" },
-  { name: "Email", score: 80, fullMark: 100, category: "Retention" },
-  { name: "Payments", score: 90, fullMark: 100, category: "Ops" },
-  { name: "Service", score: 75, fullMark: 100, category: "Ops" },
-  { name: "Retention", score: 60, fullMark: 100, category: "Retention" },
-  { name: "PPC", score: 72, fullMark: 100, category: "Traffic" },
-  { name: "Social", score: 85, fullMark: 100, category: "Traffic" },
-  { name: "Content", score: 68, fullMark: 100, category: "Brand" },
-  { name: "CRO", score: 55, fullMark: 100, category: "Conversion" },
-  { name: "Logistics", score: 88, fullMark: 100, category: "Ops" },
-  { name: "Product", score: 92, fullMark: 100, category: "Brand" },
-  { name: "Pricing", score: 78, fullMark: 100, category: "Strategy" },
-  { name: "Mobile", score: 50, fullMark: 100, category: "Tech" }, 
-  { name: "Marketplaces", score: 65, fullMark: 100, category: "Sales" },
-  { name: "Affiliates", score: 40, fullMark: 100, category: "Sales" },
-  { name: "Loyalty", score: 58, fullMark: 100, category: "Retention" },
-  { name: "Reviews", score: 82, fullMark: 100, category: "Brand" },
-  { name: "Data/Analytics", score: 70, fullMark: 100, category: "Strategy" },
-  { name: "Tech Stack", score: 75, fullMark: 100, category: "Tech" },
-];
+import { ArrowRight, Zap } from "lucide-react";
+import { BASELINE_PILLARS, SCENARIOS, calculateKPIs, applyScenario, type Pillar } from "@/lib/simulator-data";
 
 export default function Home() {
-  const INITIAL_TOTAL = INITIAL_DATA.reduce((acc, p) => acc + p.score, 0);
-
-  const [pillars, setPillars] = useState(INITIAL_DATA);
-  const [marginalGain, setMarginalGain] = useState(0);
-  const [baseRevenue, setBaseRevenue] = useState(10000000); // $10M Default
+  const [basePillars] = useState<Pillar[]>(BASELINE_PILLARS);
+  const [customPillars, setCustomPillars] = useState<Pillar[]>(BASELINE_PILLARS);
+  const [selectedScenario, setSelectedScenario] = useState('current');
+  const [optimizationLevel, setOptimizationLevel] = useState(0);
+  const [baseRevenue] = useState(10000000);
   const [showStickyMetrics, setShowStickyMetrics] = useState(false);
-  const financialProjectionRef = useRef<HTMLDivElement>(null);
   const simulatorSectionRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleScroll = () => {
-      if (financialProjectionRef.current && simulatorSectionRef.current) {
-        const projectionRect = financialProjectionRef.current.getBoundingClientRect();
+      if (headerRef.current && simulatorSectionRef.current) {
+        const headerRect = headerRef.current.getBoundingClientRect();
         const simulatorRect = simulatorSectionRef.current.getBoundingClientRect();
-        const isProjectionHidden = projectionRect.bottom < 80;
+        const isHeaderHidden = headerRect.bottom < 80;
         const isStillInSimulator = simulatorRect.bottom > 150;
-        setShowStickyMetrics(isProjectionHidden && isStillInSimulator);
+        setShowStickyMetrics(isHeaderHidden && isStillInSimulator);
       }
     };
 
@@ -69,41 +44,43 @@ export default function Home() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Calculate simulated values based on marginal gain
+  const handleScenarioChange = (scenarioId: string) => {
+    setSelectedScenario(scenarioId);
+    const scenario = SCENARIOS.find(s => s.id === scenarioId);
+    if (scenario) {
+      setOptimizationLevel(scenario.multiplier);
+    }
+  };
+
+  const handleOptimizationChange = (level: number) => {
+    setOptimizationLevel(level);
+    if (level === 0) setSelectedScenario('current');
+    else if (level <= 5) setSelectedScenario('conservative');
+    else if (level <= 12) setSelectedScenario('moderate');
+    else setSelectedScenario('aggressive');
+  };
+
+  const handlePillarChange = (name: string, value: number) => {
+    setCustomPillars(prev => prev.map(p => 
+      p.name === name ? { ...p, score: value } : p
+    ));
+  };
+
   const simulatedPillars = useMemo(() => {
-    return pillars.map(p => ({
-      ...p,
-      score: Math.min(100, p.score * (1 + marginalGain / 100))
-    }));
-  }, [pillars, marginalGain]);
+    return applyScenario(customPillars, optimizationLevel);
+  }, [customPillars, optimizationLevel]);
 
-  // Calculate current total from simulated pillars
-  const currentTotal = useMemo(() => simulatedPillars.reduce((acc, p) => acc + p.score, 0), [simulatedPillars]);
-
-  // Calculate the effective growth percentage based on the difference from the absolute baseline
-  const effectiveGrowthPercentage = useMemo(() => {
-    return ((currentTotal - INITIAL_TOTAL) / INITIAL_TOTAL) * 100;
-  }, [currentTotal]);
-
-  const optimizedRevenue = baseRevenue * (1 + (effectiveGrowthPercentage / 100));
-  const moneyLeftOnTable = optimizedRevenue - baseRevenue;
+  const kpis = useMemo(() => {
+    return calculateKPIs(simulatedPillars, baseRevenue, optimizationLevel);
+  }, [simulatedPillars, baseRevenue, optimizationLevel]);
 
   const simulationSnapshot = useMemo(() => ({
     pillars: simulatedPillars,
-    marginalGain,
-    effectiveGrowthPercentage,
-    moneyLeftOnTable,
-    optimizedRevenue
-  }), [simulatedPillars, marginalGain, effectiveGrowthPercentage, moneyLeftOnTable, optimizedRevenue]);
-
-  const updatePillar = (name: string, value: number) => {
-    setPillars(prev => prev.map(p => p.name === name ? { ...p, score: value } : p));
-  };
-
-  const resetSimulation = () => {
-    setPillars(INITIAL_DATA);
-    setMarginalGain(0);
-  };
+    marginalGain: optimizationLevel,
+    effectiveGrowthPercentage: ((kpis.revenue - baseRevenue) / baseRevenue) * 100,
+    moneyLeftOnTable: kpis.revenue - baseRevenue,
+    optimizedRevenue: kpis.revenue
+  }), [simulatedPillars, optimizationLevel, kpis, baseRevenue]);
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 overflow-x-hidden">
@@ -111,17 +88,16 @@ export default function Home() {
       
       <StickyMetricsBar
         baseRevenue={baseRevenue}
-        optimizedRevenue={optimizedRevenue}
-        moneyLeftOnTable={moneyLeftOnTable}
-        marginalGain={effectiveGrowthPercentage}
+        optimizedRevenue={kpis.revenue}
+        moneyLeftOnTable={kpis.revenue - baseRevenue}
+        marginalGain={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
         isVisible={showStickyMetrics}
       />
       
-      {/* Background Texture - Parallax Fixed */}
       <div 
         className="fixed inset-0 z-0 opacity-10 pointer-events-none mix-blend-screen"
         style={{ backgroundImage: `url(${gridBg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
-      ></div>
+      />
 
       {/* HERO SECTION */}
       <section className="relative z-10 pt-32 pb-20 lg:pt-48 lg:pb-32 container mx-auto px-4 flex flex-col items-center text-center">
@@ -154,94 +130,59 @@ export default function Home() {
           </div>
         </motion.div>
 
-        {/* Infinite Logo Scroll */}
         <InfiniteLogoScroll />
       </section>
 
-      {/* THE INTERACTIVE SIMULATOR (THE "DEMO") */}
+      {/* THE INTERACTIVE SIMULATOR */}
       <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-16 bg-black/40 border-y border-white/5">
         <div className="container mx-auto px-4">
-          {/* Compact Header with Inline Metrics */}
-          <div ref={financialProjectionRef} className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6 mb-8">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center">
-                <Zap className="w-6 h-6 text-primary" />
+          {/* Section Header */}
+          <div ref={headerRef} className="text-center mb-10">
+            <div className="inline-flex items-center gap-2 mb-4">
+              <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
+                <Zap className="w-5 h-5 text-primary" />
               </div>
-              <div>
-                <h2 className="text-2xl font-display font-bold">Growth Flywheel Simulator</h2>
-                <p className="text-sm text-muted-foreground">Adjust sliders to see how marginal gains compound into revenue</p>
-              </div>
+              <h2 className="text-2xl md:text-3xl font-display font-bold">Growth Flywheel Simulator</h2>
             </div>
-            
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="px-4 py-2 rounded-lg bg-card/50 border border-border">
-                <div className="text-[10px] uppercase text-muted-foreground">Current</div>
-                <div className="font-mono font-bold text-lg">${(baseRevenue / 1000000).toFixed(0)}M</div>
-              </div>
-              <div className="text-primary">→</div>
-              <div className="px-4 py-2 rounded-lg bg-primary/10 border border-primary/40">
-                <div className="text-[10px] uppercase text-primary">Potential</div>
-                <motion.div key={optimizedRevenue} initial={{ scale: 1.1 }} animate={{ scale: 1 }} className="font-mono font-bold text-lg text-primary">
-                  ${(optimizedRevenue / 1000000).toFixed(2)}M
-                </motion.div>
-              </div>
-              <div className="px-4 py-2 rounded-lg bg-destructive/10 border border-destructive/40">
-                <div className="text-[10px] uppercase text-destructive">Left on Table</div>
-                <motion.div key={moneyLeftOnTable} initial={{ scale: 1.1 }} animate={{ scale: 1 }} className="font-mono font-bold text-lg text-destructive">
-                  ${(moneyLeftOnTable / 1000).toFixed(0)}K
-                </motion.div>
-              </div>
-              <Button variant="ghost" size="sm" onClick={resetSimulation} className="text-muted-foreground hover:text-primary">
-                <RefreshCw className="w-4 h-4" />
-              </Button>
-            </div>
+            <p className="text-muted-foreground max-w-xl mx-auto">
+              Select a scenario or adjust the slider to see how optimization impacts your key metrics
+            </p>
           </div>
 
-          {/* Main Interactive Area - Radar & Controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-7">
-              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-xl p-6 relative overflow-hidden flex flex-col items-center justify-center min-h-[500px] shadow-2xl">
-                <div className="absolute top-0 left-0 w-24 h-24 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
-                <div className="absolute bottom-0 right-0 w-24 h-24 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
-                
-                <div className="w-full max-w-lg aspect-square flex items-center justify-center">
-                   <BlueprintRadar data={simulatedPillars} />
-                </div>
+          {/* Two Column Layout: Radar + Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+            {/* Radar Chart */}
+            <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
+              <div className="absolute bottom-0 right-0 w-20 h-20 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
+              
+              <div className="w-full aspect-square max-w-md mx-auto">
+                <BlueprintRadar data={simulatedPillars} />
               </div>
             </div>
 
-            <div className="lg:col-span-5">
-              <GainSimulator 
-                pillars={pillars}
-                onUpdatePillar={updatePillar}
-                marginalGain={marginalGain}
-                setMarginalGain={setMarginalGain}
-                originalTotal={INITIAL_TOTAL}
-                currentTotal={currentTotal}
-                revenueImpact={optimizedRevenue}
-                moneyLeftOnTable={moneyLeftOnTable}
+            {/* Scenario Controls + KPIs */}
+            <div>
+              <ScenarioSimulator
+                selectedScenario={selectedScenario}
+                onScenarioChange={handleScenarioChange}
+                optimizationLevel={optimizationLevel}
+                onOptimizationChange={handleOptimizationChange}
+                kpis={kpis}
+                baseRevenue={baseRevenue}
+                pillars={customPillars}
+                onPillarChange={handlePillarChange}
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* PNL ANALYZER SECTION */}
       <PNLAnalyzer />
-
-      {/* CONVERSION TRUTH SECTION */}
       <ConversionTruth />
-
-      {/* FLYWHEEL COMPARISON SECTION */}
       <FlywheelComparison />
-
-      {/* USE CASES SECTION */}
       <UseCasesSection />
-
-      {/* PROCESS TIMELINE */}
       <ServicesTimeline />
-
-      {/* TECH STACK SECTION */}
       <TechStackSection />
 
       {/* CTA SECTION */}
