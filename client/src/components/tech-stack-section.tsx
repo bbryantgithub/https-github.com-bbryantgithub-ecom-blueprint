@@ -1,0 +1,123 @@
+import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, Cpu, Clock, Wallet, ShieldCheck, Zap } from "lucide-react";
+
+export function TechStackSection() {
+  return (
+    <section className="py-24 bg-card/10 border-y border-white/5 relative overflow-hidden">
+      {/* Background Decor */}
+      <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[100px] pointer-events-none -translate-y-1/2 translate-x-1/2"></div>
+      
+      <div className="container mx-auto px-4 relative z-10">
+        <div className="flex flex-col lg:flex-row gap-16 items-center">
+          
+          {/* Text Content */}
+          <div className="lg:w-1/2 space-y-8">
+            <div className="space-y-4">
+              <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary px-3 py-1 text-xs rounded-full">
+                Technology Acceleration
+              </Badge>
+              <h2 className="text-4xl md:text-5xl font-display font-bold leading-tight">
+                Stop Guessing. <br />
+                <span className="text-white">Start Scaling.</span>
+              </h2>
+              <p className="text-xl text-muted-foreground leading-relaxed">
+                The marketing technology landscape is a minefield. We have tested hundreds of tools, plugins, and platforms to curate the "Best of the Best." 
+              </p>
+              <p className="text-muted-foreground">
+                Don't waste months on trial-and-error. Plug into a pre-validated, pre-configured ecosystem that drives results from Day 1.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-4">
+              <div className="flex gap-4">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 border border-primary/20">
+                  <Clock className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-white">Save 100+ Hours</h3>
+                  <p className="text-sm text-muted-foreground">Skip the research, demos, and configuration nightmares.</p>
+                </div>
+              </div>
+              
+              <div className="flex gap-4">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 border border-primary/20">
+                  <Wallet className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-white">Preferred Pricing</h3>
+                  <p className="text-sm text-muted-foreground">Access our exclusive agency partner rates and discounts.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 border border-primary/20">
+                  <ShieldCheck className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-white">Battle-Tested</h3>
+                  <p className="text-sm text-muted-foreground">Only tools that have proven ROI in the real world make the cut.</p>
+                </div>
+              </div>
+
+              <div className="flex gap-4">
+                <div className="w-12 h-12 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 border border-primary/20">
+                  <Zap className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg text-white">Rapid Results</h3>
+                  <p className="text-sm text-muted-foreground">Pre-configured setups that start working immediately.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Visual Side */}
+          <div className="lg:w-1/2 w-full">
+            <div className="relative">
+              {/* Funnel Concept Visual */}
+              <div className="relative z-10 bg-card border border-white/10 rounded-2xl p-8 backdrop-blur-xl shadow-2xl">
+                <div className="space-y-6">
+                  {/* Top Layer: Chaos */}
+                  <div className="space-y-2">
+                    <div className="text-xs font-mono text-muted-foreground uppercase text-center mb-2">The Market (Chaos)</div>
+                    <div className="flex flex-wrap justify-center gap-2 opacity-50 grayscale">
+                      {Array.from({ length: 12 }).map((_, i) => (
+                        <div key={i} className="w-12 h-12 rounded bg-white/5 border border-white/5 animate-pulse" style={{ animationDelay: `${i * 0.1}s` }} />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Filter Arrow */}
+                  <div className="flex justify-center">
+                    <div className="bg-primary/20 text-primary px-4 py-1 rounded-full text-xs font-mono border border-primary/30 flex items-center gap-2">
+                      <Cpu className="w-3 h-3" />
+                      eCom Blueprint Vetted
+                    </div>
+                  </div>
+
+                  {/* Bottom Layer: Curated */}
+                  <div className="bg-primary/5 rounded-xl p-6 border border-primary/20">
+                    <div className="text-xs font-mono text-primary uppercase text-center mb-4">The Curated Stack</div>
+                    <div className="grid grid-cols-2 gap-4">
+                      {['Best-in-Class Email', 'Top-Tier Loyalty', 'Optimized Search', 'Seamless Reviews'].map((tool, i) => (
+                        <div key={i} className="flex items-center gap-3 p-3 bg-card border border-primary/20 rounded-lg shadow-sm">
+                          <CheckCircle2 className="w-5 h-5 text-primary shrink-0" />
+                          <span className="font-medium text-sm text-white">{tool}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Decorative elements behind */}
+              <div className="absolute -top-10 -right-10 w-32 h-32 bg-cyan-500/20 rounded-full blur-3xl"></div>
+              <div className="absolute -bottom-10 -left-10 w-32 h-32 bg-blue-500/20 rounded-full blur-3xl"></div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  );
+}

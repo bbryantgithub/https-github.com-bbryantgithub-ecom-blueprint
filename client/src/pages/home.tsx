@@ -5,6 +5,7 @@ import { FinancialProjection } from "@/components/financial-projection";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ServicesTimeline } from "@/components/services-timeline";
+import { TechStackSection } from "@/components/tech-stack-section";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -185,6 +186,9 @@ export default function Home() {
 
       {/* PROCESS TIMELINE */}
       <ServicesTimeline />
+
+      {/* TECH STACK SECTION */}
+      <TechStackSection />
 
       {/* CTA SECTION */}
       <section className="relative py-32 container mx-auto px-4 text-center">
