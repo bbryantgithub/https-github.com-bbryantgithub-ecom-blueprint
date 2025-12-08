@@ -42,6 +42,8 @@ const INITIAL_DATA = [
 ];
 
 export default function Home() {
+  const INITIAL_TOTAL = INITIAL_DATA.reduce((acc, p) => acc + p.score, 0);
+
   const [pillars, setPillars] = useState(INITIAL_DATA);
   const [marginalGain, setMarginalGain] = useState(0);
   const [baseRevenue, setBaseRevenue] = useState(10000000); // $10M Default
@@ -54,8 +56,13 @@ export default function Home() {
     }));
   }, [pillars, marginalGain]);
 
-  const originalTotal = useMemo(() => pillars.reduce((acc, p) => acc + p.score, 0), [pillars]);
+  // Calculate current total from simulated pillars
   const currentTotal = useMemo(() => simulatedPillars.reduce((acc, p) => acc + p.score, 0), [simulatedPillars]);
+
+  // Calculate the effective growth percentage based on the difference from the absolute baseline
+  const effectiveGrowthPercentage = useMemo(() => {
+    return ((currentTotal - INITIAL_TOTAL) / INITIAL_TOTAL) * 100;
+  }, [currentTotal]);
 
   const updatePillar = (name: string, value: number) => {
     setPillars(prev => prev.map(p => p.name === name ? { ...p, score: value } : p));
@@ -163,7 +170,7 @@ export default function Home() {
           <div className="mb-8">
             <FinancialProjection 
                baseRevenue={baseRevenue} 
-               marginalGain={marginalGain} 
+               marginalGain={effectiveGrowthPercentage} 
                pillars={simulatedPillars}
              />
           </div>
@@ -188,7 +195,7 @@ export default function Home() {
                 onUpdatePillar={updatePillar}
                 marginalGain={marginalGain}
                 setMarginalGain={setMarginalGain}
-                originalTotal={originalTotal}
+                originalTotal={INITIAL_TOTAL}
                 currentTotal={currentTotal}
               />
             </div>
