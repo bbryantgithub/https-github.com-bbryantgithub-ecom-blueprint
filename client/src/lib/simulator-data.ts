@@ -79,13 +79,13 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
   const revenueMultiplier = 1 + (optimizationLevel / 100);
   const annualRevenue = baseRevenue * revenueMultiplier;
   
-  const baseConversionRate = 2.5;
-  const baseTrafficMonthly = 500000;
+  const baseConversionRate = 0.7;
+  const baseTrafficMonthly = 320000;
   
-  const conversionRate = baseConversionRate * (1 + (optimizationLevel * 0.5 / 100));
-  const monthlyTraffic = baseTrafficMonthly * (1 + (optimizationLevel * 0.3 / 100));
+  const conversionRate = baseConversionRate + (optimizationLevel * 0.015);
+  const monthlyTraffic = baseTrafficMonthly * (1 + (optimizationLevel * 0.4 / 100));
   
-  const adSpend = baseRevenue * 0.15;
+  const adSpend = baseRevenue * 0.22;
   const roas = annualRevenue / adSpend;
 
   return {
