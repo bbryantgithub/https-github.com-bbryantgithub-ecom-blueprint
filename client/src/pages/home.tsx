@@ -1,17 +1,20 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
 import { GainSimulator } from "@/components/gain-simulator";
 import { FinancialProjection } from "@/components/financial-projection";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { ServicesTimeline } from "@/components/services-timeline";
 import { motion } from "framer-motion";
-import gridBg from "@assets/generated_images/dark_technical_blueprint_grid_texture.png";
+import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ArrowRight, Activity, Zap, Layers, RefreshCw } from "lucide-react";
+import { ArrowRight, Zap, Layers, RefreshCw, ChevronDown, CheckCircle } from "lucide-react";
 
 // The 21 Pillars of the E-commerce Wagon Wheel
 const INITIAL_DATA = [
   { name: "Checkout", score: 65, fullMark: 100, category: "Conversion" },
-  { name: "Site Speed", score: 45, fullMark: 100, category: "Tech" }, // Broken spoke
+  { name: "Site Speed", score: 45, fullMark: 100, category: "Tech" }, 
   { name: "SEO", score: 70, fullMark: 100, category: "Traffic" },
   { name: "Email", score: 80, fullMark: 100, category: "Retention" },
   { name: "Payments", score: 90, fullMark: 100, category: "Ops" },
@@ -24,7 +27,7 @@ const INITIAL_DATA = [
   { name: "Logistics", score: 88, fullMark: 100, category: "Ops" },
   { name: "Product", score: 92, fullMark: 100, category: "Brand" },
   { name: "Pricing", score: 78, fullMark: 100, category: "Strategy" },
-  { name: "Mobile", score: 50, fullMark: 100, category: "Tech" }, // Weak point
+  { name: "Mobile", score: 50, fullMark: 100, category: "Tech" }, 
   { name: "Marketplaces", score: 65, fullMark: 100, category: "Sales" },
   { name: "Affiliates", score: 40, fullMark: 100, category: "Sales" },
   { name: "Loyalty", score: 58, fullMark: 100, category: "Retention" },
@@ -60,104 +63,131 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 overflow-x-hidden">
-      {/* Background Texture */}
+      <SiteHeader />
+      
+      {/* Background Texture - Parallax Fixed */}
       <div 
-        className="fixed inset-0 z-0 opacity-20 pointer-events-none mix-blend-screen"
-        style={{ backgroundImage: `url(${gridBg})`, backgroundSize: 'cover' }}
+        className="fixed inset-0 z-0 opacity-10 pointer-events-none mix-blend-screen"
+        style={{ backgroundImage: `url(${gridBg})`, backgroundSize: 'cover', backgroundPosition: 'center' }}
       ></div>
 
-      <div className="relative z-10 container mx-auto px-4 py-8 flex flex-col gap-8">
-        {/* Header */}
-        <header className="flex justify-between items-center border-b border-white/10 pb-4">
-          <div>
-            <h1 className="text-3xl font-display font-bold tracking-tighter flex items-center gap-3">
-              <Activity className="text-primary" />
-              <span className="bg-clip-text text-transparent bg-gradient-to-r from-white to-white/50">
-                Econ Blueprint.AI
-              </span>
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1 font-mono">
-              Prism Financial Forecast & Strategy Analysis
-            </p>
-          </div>
-          <div className="flex gap-4">
-            <Button variant="outline" size="sm" onClick={resetSimulation} className="border-primary/20 hover:bg-primary/10 hover:text-primary">
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Reset Simulation
+      {/* HERO SECTION */}
+      <section className="relative z-10 pt-32 pb-20 lg:pt-48 lg:pb-32 container mx-auto px-4 flex flex-col items-center text-center">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+        >
+          <Badge variant="outline" className="mb-6 border-primary/30 bg-primary/5 text-primary px-4 py-1 text-sm rounded-full backdrop-blur-sm">
+            E-commerce Optimization & Growth
+          </Badge>
+          <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 max-w-4xl mx-auto leading-[1.1]">
+            Is Your Wagon Wheel <br />
+            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-200">
+              Symmetrical?
+            </span>
+          </h1>
+          <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
+            We analyze your business across 21 critical pillars. A broken spoke means lost revenue. Fix the wheel, compound your gains, and scale predictably.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-8 h-12 shadow-[0_0_20px_hsl(var(--primary)/0.3)]">
+              Audit Your Business
             </Button>
-            <Button size="sm" className="bg-primary text-background hover:bg-primary/90">
-              Generate Report <ArrowRight className="w-4 h-4 ml-2" />
+            <Button size="lg" variant="outline" className="border-white/10 hover:bg-white/5 text-lg h-12 px-8">
+              Explore Case Studies
             </Button>
           </div>
-        </header>
+        </motion.div>
 
-        {/* SECTION 1: FINANCIAL PRISM (THE "WHY") */}
-        <section>
-           <FinancialProjection 
-             baseRevenue={baseRevenue} 
-             marginalGain={marginalGain} 
-             pillars={simulatedPillars}
-           />
-        </section>
+        {/* Social Proof Ticker */}
+        <div className="mt-24 w-full border-y border-white/5 py-8 bg-black/20 backdrop-blur-sm overflow-hidden">
+          <div className="flex justify-center items-center gap-12 md:gap-24 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
+            <span className="text-xl font-bold font-display">Reebok</span>
+            <span className="text-xl font-bold font-display">JEEP</span>
+            <span className="text-xl font-bold font-display">eComplete</span>
+            <span className="text-xl font-bold font-display">Smollan</span>
+            <span className="text-xl font-bold font-display">Shopify</span>
+          </div>
+        </div>
+      </section>
 
-        {/* SECTION 2: THE BLUEPRINT MECHANISM (THE "HOW") */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 min-h-[600px]">
-          
-          {/* Left Column: Visualizer */}
-          <div className="lg:col-span-8 flex flex-col gap-6">
-            <div className="flex-1 bg-card/20 backdrop-blur-sm border border-white/5 rounded-xl p-6 relative group overflow-hidden flex flex-col items-center justify-center min-h-[500px]">
-              {/* Decorative Elements */}
-              <div className="absolute top-0 left-0 w-20 h-20 border-t border-l border-primary/30 rounded-tl-xl"></div>
-              <div className="absolute bottom-0 right-0 w-20 h-20 border-b border-r border-primary/30 rounded-br-xl"></div>
-              
-              <div className="absolute top-6 left-6 z-20">
-                <Badge variant="outline" className="bg-black/50 border-primary/30 text-primary font-mono mb-2">
-                  <Zap className="w-3 h-3 mr-1" /> MECHANISM ANALYSIS
-                </Badge>
-                <h2 className="text-2xl font-display font-bold">Wagon Wheel Symmetry</h2>
-                <p className="text-muted-foreground text-sm max-w-md mt-2">
-                  The Blueprint Mechanism. Repairing broken spokes optimizes the wheel, reducing friction and maximizing velocity towards the financial potential shown above.
-                </p>
-              </div>
-
-              {/* The Radar Chart */}
-              <div className="w-full max-w-2xl aspect-square flex items-center justify-center">
-                 <BlueprintRadar data={simulatedPillars} />
-              </div>
-
-              {/* Stats Bar */}
-              <div className="absolute bottom-6 left-6 right-6 grid grid-cols-3 gap-4">
-                <div className="bg-black/40 border border-white/5 p-3 rounded backdrop-blur">
-                  <div className="text-xs text-muted-foreground uppercase tracking-widest">Efficiency</div>
-                  <div className="text-xl font-mono text-primary">{(currentTotal / (pillars.length * 100) * 100).toFixed(1)}%</div>
-                </div>
-                <div className="bg-black/40 border border-white/5 p-3 rounded backdrop-blur">
-                  <div className="text-xs text-muted-foreground uppercase tracking-widest">Risk Factor</div>
-                  <div className="text-xl font-mono text-destructive">
-                    {simulatedPillars.filter(p => p.score < 50).length} Critical
-                  </div>
-                </div>
-                <div className="bg-black/40 border border-white/5 p-3 rounded backdrop-blur">
-                  <div className="text-xs text-muted-foreground uppercase tracking-widest">Variables</div>
-                  <div className="text-xl font-mono text-white">357</div>
-                </div>
-              </div>
+      {/* THE INTERACTIVE SIMULATOR (THE "DEMO") */}
+      <section id="simulator" className="relative z-10 py-20 bg-black/40 border-y border-white/5">
+        <div className="container mx-auto px-4">
+          <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+            <div>
+              <h2 className="text-3xl font-display font-bold mb-2 flex items-center gap-3">
+                <Zap className="text-primary" />
+                Live Marginal Gains Simulator
+              </h2>
+              <p className="text-muted-foreground max-w-xl">
+                See how small improvements across the 21 pillars compound into massive revenue growth. Use the sliders to simulate optimizing your "broken spokes."
+              </p>
+            </div>
+            <div className="flex gap-4">
+               <Button variant="outline" size="sm" onClick={resetSimulation} className="border-primary/20 hover:bg-primary/10 hover:text-primary">
+                <RefreshCw className="w-4 h-4 mr-2" />
+                Reset
+              </Button>
             </div>
           </div>
 
-          {/* Right Column: Controls */}
-          <div className="lg:col-span-4 h-full">
-            <GainSimulator 
-              pillars={pillars}
-              onUpdatePillar={updatePillar}
-              marginalGain={marginalGain}
-              setMarginalGain={setMarginalGain}
-              originalTotal={originalTotal}
-              currentTotal={currentTotal}
-            />
+          {/* Financial Prism */}
+          <div className="mb-8">
+            <FinancialProjection 
+               baseRevenue={baseRevenue} 
+               marginalGain={marginalGain} 
+               pillars={simulatedPillars}
+             />
+          </div>
+
+          {/* Wagon Wheel & Controls */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="lg:col-span-8 flex flex-col gap-6">
+              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-xl p-8 relative overflow-hidden flex flex-col items-center justify-center min-h-[600px] shadow-2xl">
+                {/* Decorative UI Lines */}
+                <div className="absolute top-0 left-0 w-32 h-32 border-t-2 border-l-2 border-primary/20 rounded-tl-3xl"></div>
+                <div className="absolute bottom-0 right-0 w-32 h-32 border-b-2 border-r-2 border-primary/20 rounded-br-3xl"></div>
+                
+                <div className="w-full max-w-2xl aspect-square flex items-center justify-center">
+                   <BlueprintRadar data={simulatedPillars} />
+                </div>
+              </div>
+            </div>
+
+            <div className="lg:col-span-4">
+              <GainSimulator 
+                pillars={pillars}
+                onUpdatePillar={updatePillar}
+                marginalGain={marginalGain}
+                setMarginalGain={setMarginalGain}
+                originalTotal={originalTotal}
+                currentTotal={currentTotal}
+              />
+            </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* PROCESS TIMELINE */}
+      <ServicesTimeline />
+
+      {/* CTA SECTION */}
+      <section className="relative py-32 container mx-auto px-4 text-center">
+        <div className="absolute inset-0 bg-primary/5 blur-3xl rounded-full transform -translate-y-1/2 pointer-events-none"></div>
+        <div className="relative z-10 max-w-3xl mx-auto bg-card/50 backdrop-blur-xl border border-primary/20 p-12 rounded-3xl shadow-[0_0_50px_hsl(var(--primary)/0.1)]">
+          <h2 className="text-4xl font-display font-bold mb-6">Ready to Fix Your Wheel?</h2>
+          <p className="text-xl text-muted-foreground mb-8">
+            Don't leave millions on the table. Our data-driven audit reveals exactly where you're losing money and gives you a 6-week roadmap to fix it.
+          </p>
+          <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-12 py-6 h-auto font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all">
+            Start Your Transformation <ArrowRight className="ml-2 w-5 h-5" />
+          </Button>
+        </div>
+      </section>
+
+      <SiteFooter />
     </div>
   );
 }
