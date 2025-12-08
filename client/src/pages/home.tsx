@@ -6,6 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ServicesTimeline } from "@/components/services-timeline";
 import { TechStackSection } from "@/components/tech-stack-section";
+import { PNLAnalyzer } from "@/components/pnl-analyzer";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -183,6 +184,9 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {/* PNL ANALYZER SECTION */}
+      <PNLAnalyzer />
 
       {/* PROCESS TIMELINE */}
       <ServicesTimeline />
