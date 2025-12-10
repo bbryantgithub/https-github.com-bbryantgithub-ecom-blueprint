@@ -15,20 +15,14 @@ import {
   Sparkles,
   AlertTriangle
 } from "lucide-react";
-import { SCENARIOS, type Scenario, type Pillar } from "@/lib/simulator-data";
+import { SCENARIOS, type Scenario, type Pillar, type KPIResult } from "@/lib/simulator-data";
 
 interface ScenarioSimulatorProps {
   selectedScenario: string;
   onScenarioChange: (scenarioId: string) => void;
   optimizationLevel: number;
   onOptimizationChange: (level: number) => void;
-  kpis: {
-    revenue: number;
-    traffic: number;
-    conversionRate: number;
-    roas: number;
-    overallScore: number;
-  };
+  kpis: KPIResult;
   baseRevenue: number;
   pillars: Pillar[];
   onPillarChange: (name: string, value: number) => void;

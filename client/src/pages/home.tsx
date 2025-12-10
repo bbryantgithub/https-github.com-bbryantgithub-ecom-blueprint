@@ -12,6 +12,9 @@ import { UseCasesSection } from "@/components/use-cases-section";
 import { FlywheelComparison } from "@/components/flywheel-comparison";
 import { InfiniteLogoScroll } from "@/components/infinite-logo-scroll";
 import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
+import { PotentialCalculatorHeader } from "@/components/potential-calculator-header";
+import { PNLTransformation } from "@/components/pnl-transformation";
+import { MarginLevers } from "@/components/margin-levers";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -73,6 +76,14 @@ export default function Home() {
   const kpis = useMemo(() => {
     return calculateKPIs(simulatedPillars, baseRevenue, optimizationLevel);
   }, [simulatedPillars, baseRevenue, optimizationLevel]);
+
+  const baselineKpis = useMemo(() => {
+    return calculateKPIs(BASELINE_PILLARS, baseRevenue, 0);
+  }, [baseRevenue]);
+
+  const optimizedKpis = useMemo(() => {
+    return calculateKPIs(applyScenario(BASELINE_PILLARS, 20), baseRevenue, 20);
+  }, [baseRevenue]);
 
   const simulationSnapshot = useMemo(() => ({
     pillars: simulatedPillars,
@@ -137,7 +148,7 @@ export default function Home() {
       <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-16 bg-black/40 border-y border-white/5">
         <div className="container mx-auto px-4">
           {/* Section Header */}
-          <div ref={headerRef} className="text-center mb-10">
+          <div ref={headerRef} className="text-center mb-6">
             <div className="inline-flex items-center gap-2 mb-4">
               <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
                 <Zap className="w-5 h-5 text-primary" />
@@ -148,6 +159,9 @@ export default function Home() {
               Select a scenario or adjust the slider to see how optimization impacts your key metrics
             </p>
           </div>
+
+          {/* PRISM Potential Calculator Header */}
+          <PotentialCalculatorHeader kpis={kpis} baseRevenue={baseRevenue} />
 
           {/* Two Column Layout: Radar + Controls */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
@@ -179,6 +193,12 @@ export default function Home() {
       </section>
 
       <PNLAnalyzer />
+      <PNLTransformation 
+        currentKpis={baselineKpis} 
+        optimizedKpis={optimizedKpis} 
+        baseRevenue={baseRevenue} 
+      />
+      <MarginLevers />
       <ConversionTruth />
       <FlywheelComparison />
       <UseCasesSection />

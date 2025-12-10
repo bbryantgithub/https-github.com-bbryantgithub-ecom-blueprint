@@ -1,0 +1,95 @@
+## Context: What is PRISM?
+PRISM (Profit Revenue Insights Strategic Mapping) is a business intelligence 
+engine that calculates an eCommerce store's TOTAL revenue potential by:
+1. Analyzing 7 revenue channels against industry benchmarks
+2. Calculating the "gap" between current and potential performance per channel
+3. Showing the daily cost of inaction ("You're losing $X every day")
+4. Projecting a 24-month transformation journey with phased milestones
+5. GENERATING A FULL P&L FORECAST showing how to improve profit margins
+PRISM's P&L Engine calculates:
+- Current margin breakdown (COGS, marketing spend, operational costs)
+- Optimized margin targets (e.g., COGS from 60% → 50%, Ops from 22% → 5%)
+- Net profit transformation (e.g., 17.9% margin → 23.8% margin)
+- The profit impact of each optimization lever
+PRISM answers: "What's the ceiling? What could this business become? 
+               And how much MORE profit per dollar of revenue?"
+## Context: What is Blueprint?
+Blueprint uses a MARGINAL GAINS approach - small, incremental improvements 
+across multiple levers that compound into massive results:
+- +10% traffic × +15% conversion × +12% AOV × +8% frequency = 53% revenue growth
+- The spider chart shows WHERE to improve (Tech Stack, Checkout, Reviews, etc.)
+- The simulator lets users adjust optimization levels to see compound impact
+Blueprint answers: "How do we get there step by step?"
+## The Power Combo: PRISM + Blueprint
+PRISM shows the DESTINATION (your full revenue AND profit potential)
+Blueprint shows the JOURNEY (marginal gains to reach it)
+Together: "Here's what you COULD be making → Here's exactly HOW to get there
+           → And here's how much MORE you'll keep as profit"
+---
+## Enhancement Task
+### 1. Potential Calculator Header
+Above the simulator, add:
+"Your store is operating at [42%] of its potential. 
+ Current: $500K/mo → Potential: $1.19M/mo
+ Daily opportunity cost: $22,967"
+### 2. P&L Transformation Preview
+Add a "Profit Improvement" section showing margin transformation:
+┌─────────────────────────────────────────────────────────┐
+│  P&L TRANSFORMATION                                     │
+│                                                         │
+│  CURRENT STATE          →    OPTIMIZED STATE            │
+│  ─────────────────────       ─────────────────────      │
+│  Revenue: $500K              Revenue: $1.19M            │
+│  COGS: 60% ($300K)           COGS: 50% ($595K)          │
+│  Marketing: 2.1% ($10.5K)    Marketing: 11.2% ($133K)   │
+│  Operations: 22% ($110K)     Operations: 5% ($59.5K)    │
+│  ─────────────────────       ─────────────────────      │
+│  Net Profit: $79.5K          Net Profit: $402K          │
+│  Margin: 15.9%               Margin: 33.8%              │
+│                                                         │
+│  💰 Profit Increase: 5x ($322K more per month)          │
+└─────────────────────────────────────────────────────────┘
+### 3. Margin Improvement Levers
+Show specific actions that improve profit margins:
+"How PRISM Improves Your Margins:
+ 📦 COGS Optimization (60% → 50%)
+    • Supplier renegotiation at scale
+    • Product mix optimization
+    • Waste reduction
+    
+ 📢 Marketing Efficiency 
+    • Higher ROAS means more revenue per ad dollar
+    • Email automation reduces CAC
+    • Organic growth compounds
+    
+ ⚙️ Operational Excellence (22% → 5%)
+    • Automation reduces labor costs
+    • Better inventory management
+    • Streamlined fulfillment"
+### 4. The Bridge Narrative
+Add explanatory text:
+"PRISM analysis shows your revenue AND profit ceiling.
+ Blueprint's marginal gains approach shows you how to capture it:
+ 
+ • 7 small wins across your flywheel = Revenue growth
+ • Margin improvements at each stage = Profit multiplication
+ • Result: Not just more revenue, but more profit per dollar"
+### 5. Channel Gap Breakdown with Profit Impact
+For each diagnostic card, show revenue AND margin impact:
+"Email Revenue: $45K/mo (31% of benchmark)
+ Industry Benchmark: $145K/mo
+ Revenue Gap: $100K/mo
+ PROFIT IMPACT: $38K/mo (email has 38% margin vs 15% blended)"
+### 6. Compound Effect with Profit
+Show how improvements affect both top and bottom line:
+"Revenue Impact: +67% ($335K additional monthly)
+ Margin Impact: +18 points (15.9% → 33.8%)
+ PROFIT Impact: 5x ($79K → $402K monthly)"
+### 7. Transformation Timeline with Profit Milestones
+- Month 3: Revenue +25%, Margin +3 points
+- Month 6: Revenue +45%, Margin +8 points  
+- Month 12: Revenue +70%, Margin +12 points
+- Month 24: Revenue +138%, Margin +18 points
+Use the existing dark theme with teal accents. Show users both the 
+revenue potential AND the profit transformation - revenue is vanity, 
+profit is sanity.

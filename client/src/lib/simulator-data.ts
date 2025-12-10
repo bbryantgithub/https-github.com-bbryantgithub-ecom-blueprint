@@ -73,7 +73,25 @@ export const BASELINE_PILLARS: Pillar[] = [
   { name: "Tech Stack", score: 75, fullMark: 100, category: "Tech" },
 ];
 
-export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizationLevel: number = 0) {
+export interface KPIResult {
+  revenue: number;
+  traffic: number;
+  conversionRate: number;
+  roas: number;
+  overallScore: number;
+  grossProfit: number;
+  netProfit: number;
+  grossMargin: number;
+  netMargin: number;
+  cogsPercent: number;
+  marketingPercent: number;
+  opsPercent: number;
+  potentialRevenue: number;
+  potentialEfficiency: number;
+  dailyOpportunityCost: number;
+}
+
+export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizationLevel: number = 0): KPIResult {
   const overallScore = pillars.reduce((a, p) => a + p.score, 0) / pillars.length;
   
   const revenueMultiplier = 1 + (optimizationLevel / 100);
@@ -85,15 +103,49 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
   const conversionRate = baseConversionRate + (optimizationLevel * 0.015);
   const monthlyTraffic = baseTrafficMonthly * (1 + (optimizationLevel * 0.4 / 100));
   
-  const adSpend = baseRevenue * 0.22;
+  const adSpend = baseRevenue * 0.15;
   const roas = annualRevenue / adSpend;
+
+  const baseCogsPercent = 60;
+  const baseMarketingPercent = 2.1;
+  const baseOpsPercent = 22;
+  
+  const optimizationFactor = optimizationLevel / 20;
+  
+  const cogsPercent = baseCogsPercent - (optimizationFactor * 10);
+  const marketingPercent = baseMarketingPercent + (optimizationFactor * 9.1);
+  const opsPercent = baseOpsPercent - (optimizationFactor * 17);
+  
+  const cogs = annualRevenue * (cogsPercent / 100);
+  const marketing = annualRevenue * (marketingPercent / 100);
+  const ops = annualRevenue * (opsPercent / 100);
+  
+  const grossProfit = annualRevenue - cogs;
+  const grossMargin = (grossProfit / annualRevenue) * 100;
+  const netProfit = annualRevenue - cogs - marketing - ops;
+  const netMargin = (netProfit / annualRevenue) * 100;
+
+  const maxPotentialMultiplier = 2.38;
+  const potentialRevenue = baseRevenue * maxPotentialMultiplier;
+  const potentialEfficiency = (annualRevenue / potentialRevenue) * 100;
+  const dailyOpportunityCost = (potentialRevenue - annualRevenue) / 365;
 
   return {
     revenue: annualRevenue,
     traffic: monthlyTraffic,
     conversionRate,
     roas,
-    overallScore
+    overallScore,
+    grossProfit,
+    netProfit,
+    grossMargin,
+    netMargin,
+    cogsPercent,
+    marketingPercent,
+    opsPercent,
+    potentialRevenue,
+    potentialEfficiency,
+    dailyOpportunityCost
   };
 }
 

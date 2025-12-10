@@ -112,6 +112,27 @@ export function TechStackSection() {
                         </div>
                       ))}
                     </div>
+                    
+                    {/* Approved Integrations */}
+                    <div className="mt-6 pt-4 border-t border-primary/20">
+                      <div className="text-xs font-mono text-muted-foreground uppercase text-center mb-3">Approved Integrations</div>
+                      <div className="flex justify-center gap-3">
+                        <div className="flex items-center gap-2 px-3 py-2 bg-green-500/10 border border-green-500/30 rounded-lg">
+                          <svg viewBox="0 0 24 24" className="w-5 h-5 text-green-400" fill="currentColor">
+                            <path d="M15.337 23.979l7.216-7.216a.833.833 0 0 0 0-1.179l-7.216-7.216a.833.833 0 0 0-1.179 0l-1.179 1.179a.833.833 0 0 0 0 1.179l4.57 4.57H6.667A.833.833 0 0 0 5.833 16v1.667a.833.833 0 0 0 .834.833h10.882l-4.57 4.57a.833.833 0 0 0 0 1.179l1.179 1.179a.833.833 0 0 0 1.179-.449z"/>
+                          </svg>
+                          <span className="text-xs font-medium text-green-400">Shopify</span>
+                          <CheckCircle2 className="w-3 h-3 text-green-400" />
+                        </div>
+                        <div className="flex items-center gap-2 px-3 py-2 bg-orange-500/10 border border-orange-500/30 rounded-lg">
+                          <svg viewBox="0 0 24 24" className="w-5 h-5 text-orange-400" fill="currentColor">
+                            <path d="M12.87 15.07l-2.54-2.51.03-.03A17.52 17.52 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12zm-2.62 7l1.62-4.33L19.12 17h-3.24z"/>
+                          </svg>
+                          <span className="text-xs font-medium text-orange-400">GA4</span>
+                          <CheckCircle2 className="w-3 h-3 text-orange-400" />
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
