@@ -109,39 +109,61 @@ export function BlueprintOriginStory() {
             className="bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border border-primary/20 rounded-2xl p-8 mb-16"
           >
             <div className="grid md:grid-cols-2 gap-8 items-center">
-              {/* Visual: Circles */}
+              {/* Visual: Circles - 5 Categories */}
               <div className="flex justify-center">
-                <div className="relative w-48 h-48">
+                <div className="relative w-56 h-56">
+                  {/* Outer ring - Traffic (Blue) */}
                   <motion.div 
-                    className="absolute inset-0 border-2 border-primary/30 rounded-full"
+                    className="absolute inset-0 border-[3px] border-blue-400/60 rounded-full"
                     animate={{ rotate: 360 }}
+                    transition={{ duration: 25, repeat: Infinity, ease: "linear" }}
+                  />
+                  {/* Ring 2 - Conversion (Green) */}
+                  <motion.div 
+                    className="absolute inset-4 border-[3px] border-green-400/60 rounded-full"
+                    animate={{ rotate: -360 }}
                     transition={{ duration: 20, repeat: Infinity, ease: "linear" }}
                   />
+                  {/* Ring 3 - Experience (Purple) */}
                   <motion.div 
-                    className="absolute inset-4 border-2 border-primary/40 rounded-full"
-                    animate={{ rotate: -360 }}
+                    className="absolute inset-8 border-[3px] border-purple-400/60 rounded-full"
+                    animate={{ rotate: 360 }}
                     transition={{ duration: 15, repeat: Infinity, ease: "linear" }}
                   />
+                  {/* Ring 4 - Retention (Amber) */}
                   <motion.div 
-                    className="absolute inset-8 border-2 border-primary/50 rounded-full"
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 10, repeat: Infinity, ease: "linear" }}
+                    className="absolute inset-12 border-[3px] border-amber-400/60 rounded-full"
+                    animate={{ rotate: -360 }}
+                    transition={{ duration: 12, repeat: Infinity, ease: "linear" }}
                   />
-                  <div className="absolute inset-12 bg-primary/20 rounded-full flex items-center justify-center">
-                    <Circle className="w-10 h-10 text-primary" />
+                  {/* Ring 5 - Costs (Rose) */}
+                  <motion.div 
+                    className="absolute inset-16 border-[3px] border-rose-400/60 rounded-full"
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 8, repeat: Infinity, ease: "linear" }}
+                  />
+                  {/* Center */}
+                  <div className="absolute inset-20 bg-gradient-to-br from-primary/30 to-primary/10 rounded-full flex items-center justify-center border border-primary/50">
+                    <Circle className="w-8 h-8 text-primary" />
                   </div>
-                  {/* Orbit dots */}
-                  {[0, 60, 120, 180, 240, 300].map((deg, i) => (
+                  {/* Orbit dots - matching colors */}
+                  {[
+                    { deg: 0, color: "bg-blue-400" },
+                    { deg: 72, color: "bg-green-400" },
+                    { deg: 144, color: "bg-purple-400" },
+                    { deg: 216, color: "bg-amber-400" },
+                    { deg: 288, color: "bg-rose-400" },
+                  ].map((dot, i) => (
                     <motion.div
                       key={i}
-                      className="absolute w-3 h-3 bg-primary rounded-full"
+                      className={`absolute w-3 h-3 ${dot.color} rounded-full shadow-lg`}
                       style={{
                         top: '50%',
                         left: '50%',
-                        transform: `rotate(${deg}deg) translateX(92px) translateY(-50%)`,
+                        transform: `rotate(${dot.deg}deg) translateX(108px) translateY(-50%)`,
                       }}
-                      animate={{ opacity: [0.3, 1, 0.3] }}
-                      transition={{ duration: 2, repeat: Infinity, delay: i * 0.3 }}
+                      animate={{ opacity: [0.4, 1, 0.4], scale: [0.8, 1.2, 0.8] }}
+                      transition={{ duration: 2.5, repeat: Infinity, delay: i * 0.4 }}
                     />
                   ))}
                 </div>
