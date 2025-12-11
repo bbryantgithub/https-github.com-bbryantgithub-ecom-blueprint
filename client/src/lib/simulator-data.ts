@@ -50,27 +50,27 @@ export const SCENARIOS: Scenario[] = [
 ];
 
 export const BASELINE_PILLARS: Pillar[] = [
-  { name: "Checkout", score: 65, fullMark: 100, category: "Conversion" },
-  { name: "Site Speed", score: 45, fullMark: 100, category: "Tech" }, 
-  { name: "SEO", score: 70, fullMark: 100, category: "Traffic" },
-  { name: "Email", score: 80, fullMark: 100, category: "Retention" },
-  { name: "Payments", score: 90, fullMark: 100, category: "Ops" },
-  { name: "Service", score: 75, fullMark: 100, category: "Ops" },
-  { name: "Retention", score: 60, fullMark: 100, category: "Retention" },
-  { name: "PPC", score: 72, fullMark: 100, category: "Traffic" },
-  { name: "Social", score: 85, fullMark: 100, category: "Traffic" },
-  { name: "Content", score: 68, fullMark: 100, category: "Brand" },
-  { name: "CRO", score: 55, fullMark: 100, category: "Conversion" },
-  { name: "Logistics", score: 88, fullMark: 100, category: "Ops" },
-  { name: "Product", score: 92, fullMark: 100, category: "Brand" },
-  { name: "Pricing", score: 78, fullMark: 100, category: "Strategy" },
-  { name: "Mobile", score: 50, fullMark: 100, category: "Tech" }, 
-  { name: "Marketplaces", score: 65, fullMark: 100, category: "Sales" },
-  { name: "Affiliates", score: 40, fullMark: 100, category: "Sales" },
-  { name: "Loyalty", score: 58, fullMark: 100, category: "Retention" },
-  { name: "Reviews", score: 82, fullMark: 100, category: "Brand" },
-  { name: "Data/Analytics", score: 70, fullMark: 100, category: "Strategy" },
-  { name: "Tech Stack", score: 75, fullMark: 100, category: "Tech" },
+  { name: "Checkout", score: 42, fullMark: 100, category: "Conversion" },
+  { name: "Site Speed", score: 35, fullMark: 100, category: "Tech" }, 
+  { name: "SEO", score: 48, fullMark: 100, category: "Traffic" },
+  { name: "Email", score: 52, fullMark: 100, category: "Retention" },
+  { name: "Payments", score: 65, fullMark: 100, category: "Ops" },
+  { name: "Service", score: 55, fullMark: 100, category: "Ops" },
+  { name: "Retention", score: 38, fullMark: 100, category: "Retention" },
+  { name: "PPC", score: 50, fullMark: 100, category: "Traffic" },
+  { name: "Social", score: 58, fullMark: 100, category: "Traffic" },
+  { name: "Content", score: 45, fullMark: 100, category: "Brand" },
+  { name: "CRO", score: 32, fullMark: 100, category: "Conversion" },
+  { name: "Logistics", score: 62, fullMark: 100, category: "Ops" },
+  { name: "Product", score: 68, fullMark: 100, category: "Brand" },
+  { name: "Pricing", score: 55, fullMark: 100, category: "Strategy" },
+  { name: "Mobile", score: 38, fullMark: 100, category: "Tech" }, 
+  { name: "Marketplaces", score: 42, fullMark: 100, category: "Sales" },
+  { name: "Affiliates", score: 28, fullMark: 100, category: "Sales" },
+  { name: "Loyalty", score: 35, fullMark: 100, category: "Retention" },
+  { name: "Reviews", score: 58, fullMark: 100, category: "Brand" },
+  { name: "Data/Analytics", score: 48, fullMark: 100, category: "Strategy" },
+  { name: "Tech Stack", score: 52, fullMark: 100, category: "Tech" },
 ];
 
 export interface KPIResult {
@@ -150,8 +150,15 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
 }
 
 export function applyScenario(basePillars: Pillar[], multiplier: number): Pillar[] {
-  return basePillars.map(p => ({
-    ...p,
-    score: Math.min(100, p.score * (1 + multiplier / 100))
-  }));
+  const maxMultiplier = 20;
+  const progress = multiplier / maxMultiplier;
+  
+  return basePillars.map(p => {
+    const targetScore = 80 + (p.score / 100) * 15;
+    const newScore = p.score + (targetScore - p.score) * progress;
+    return {
+      ...p,
+      score: Math.min(95, Math.round(newScore))
+    };
+  });
 }
