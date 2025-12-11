@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Activity } from "lucide-react";
 import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
+import { Link } from "wouter";
 
 export function SiteHeader() {
   return (
@@ -21,7 +22,9 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex items-center gap-4">
-          <Button variant="ghost" className="hidden sm:flex hover:text-primary">Log In</Button>
+          <Link href="/login">
+            <Button variant="ghost" className="hidden sm:flex hover:text-primary" data-testid="button-login">Log In</Button>
+          </Link>
           <LeadCaptureDialog>
             <Button className="bg-primary text-background hover:bg-primary/90 font-semibold" data-testid="button-audit-header">
               Get Your Audit
