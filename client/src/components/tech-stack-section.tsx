@@ -80,14 +80,35 @@ export function TechStackSection() {
                   {/* Top Layer: Chaos */}
                   <div className="space-y-2">
                     <div className="text-xs font-mono text-muted-foreground uppercase text-center mb-2">The Market (100s of Tools)</div>
-                    <div className="flex flex-wrap justify-center gap-2 opacity-60">
-                      {['Email A', 'Email B', 'Email C', 'CRM X', 'CRM Y', 'Reviews 1', 'Reviews 2', 'Loyalty A', 'Search X', 'Analytics', 'Chat Bot', '+ More...'].map((tool, i) => (
+                    <div className="flex flex-wrap justify-center gap-1.5">
+                      {[
+                        { name: 'Mailchimp', color: 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10' },
+                        { name: 'Klaviyo', color: 'text-green-400 border-green-400/30 bg-green-400/10' },
+                        { name: 'Sendgrid', color: 'text-blue-400 border-blue-400/30 bg-blue-400/10' },
+                        { name: 'HubSpot', color: 'text-orange-400 border-orange-400/30 bg-orange-400/10' },
+                        { name: 'Salesforce', color: 'text-sky-400 border-sky-400/30 bg-sky-400/10' },
+                        { name: 'Zendesk', color: 'text-emerald-400 border-emerald-400/30 bg-emerald-400/10' },
+                        { name: 'Yotpo', color: 'text-purple-400 border-purple-400/30 bg-purple-400/10' },
+                        { name: 'Judge.me', color: 'text-pink-400 border-pink-400/30 bg-pink-400/10' },
+                        { name: 'Smile.io', color: 'text-rose-400 border-rose-400/30 bg-rose-400/10' },
+                        { name: 'LoyaltyLion', color: 'text-amber-400 border-amber-400/30 bg-amber-400/10' },
+                        { name: 'Algolia', color: 'text-indigo-400 border-indigo-400/30 bg-indigo-400/10' },
+                        { name: 'Searchspring', color: 'text-teal-400 border-teal-400/30 bg-teal-400/10' },
+                        { name: 'Hotjar', color: 'text-red-400 border-red-400/30 bg-red-400/10' },
+                        { name: 'Mixpanel', color: 'text-violet-400 border-violet-400/30 bg-violet-400/10' },
+                        { name: 'Intercom', color: 'text-blue-300 border-blue-300/30 bg-blue-300/10' },
+                        { name: 'Drift', color: 'text-cyan-400 border-cyan-400/30 bg-cyan-400/10' },
+                        { name: 'Gorgias', color: 'text-lime-400 border-lime-400/30 bg-lime-400/10' },
+                        { name: 'Recharge', color: 'text-fuchsia-400 border-fuchsia-400/30 bg-fuchsia-400/10' },
+                        { name: 'Bold', color: 'text-orange-300 border-orange-300/30 bg-orange-300/10' },
+                        { name: 'Privy', color: 'text-emerald-300 border-emerald-300/30 bg-emerald-300/10' },
+                        { name: '+ 80 More', color: 'text-white/80 border-white/20 bg-white/5' },
+                      ].map((tool, i) => (
                         <div 
                           key={i} 
-                          className="px-2 py-1 text-[10px] rounded bg-white/5 border border-white/10 text-muted-foreground/70 font-mono animate-pulse" 
-                          style={{ animationDelay: `${i * 0.15}s` }}
+                          className={`px-2 py-1 text-[10px] rounded border font-mono font-medium ${tool.color}`}
                         >
-                          {tool}
+                          {tool.name}
                         </div>
                       ))}
                     </div>
