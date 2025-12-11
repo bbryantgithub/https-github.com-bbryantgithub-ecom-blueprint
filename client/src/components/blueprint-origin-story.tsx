@@ -132,9 +132,9 @@ export function BlueprintOriginStory() {
                     className="absolute inset-12 border-[3px] border-amber-400/60 rounded-full animate-spin"
                     style={{ animationDuration: '12s', animationDirection: 'reverse' }}
                   />
-                  {/* Ring 5 - Costs (Rose) */}
+                  {/* Ring 5 - Costs (Red) */}
                   <div 
-                    className="absolute inset-16 border-[3px] border-rose-400/60 rounded-full animate-spin"
+                    className="absolute inset-16 border-[3px] border-red-400 rounded-full animate-spin"
                     style={{ animationDuration: '8s' }}
                   />
                   {/* Center */}
@@ -147,7 +147,7 @@ export function BlueprintOriginStory() {
                     { deg: 72, color: "bg-green-400" },
                     { deg: 144, color: "bg-purple-400" },
                     { deg: 216, color: "bg-amber-400" },
-                    { deg: 288, color: "bg-rose-400" },
+                    { deg: 288, color: "bg-red-400" },
                   ].map((dot, i) => (
                     <div
                       key={i}
@@ -204,7 +204,7 @@ export function BlueprintOriginStory() {
                 { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
                 { category: "Experience", pillars: 4, elements: 68, color: "from-purple-500/20 to-purple-500/5 border-purple-500/30" },
                 { category: "Retention", pillars: 4, elements: 76, color: "from-amber-500/20 to-amber-500/5 border-amber-500/30" },
-                { category: "Costs", pillars: 4, elements: 69, color: "from-rose-400/30 to-rose-400/10 border-rose-400/50" },
+                { category: "Costs", pillars: 4, elements: 69, color: "from-red-400/40 to-red-400/15 border-red-400/60" },
               ].map((cat, idx) => (
                 <div 
                   key={idx}
@@ -242,23 +242,24 @@ export function BlueprintOriginStory() {
 
                 <div className="space-y-3">
                   {[
-                    { vars: 10, multiplier: "1.10x", label: "10 variables" },
-                    { vars: 25, multiplier: "1.28x", label: "25 variables" },
-                    { vars: 50, multiplier: "1.64x", label: "50 variables" },
-                    { vars: 100, multiplier: "2.70x", label: "100 variables" },
+                    { vars: 20, multiplier: "1.22x", label: "20 variables", pct: 20 },
+                    { vars: 50, multiplier: "1.64x", label: "50 variables", pct: 35 },
+                    { vars: 100, multiplier: "2.70x", label: "100 variables", pct: 55 },
+                    { vars: 200, multiplier: "7.32x", label: "200 variables", pct: 80 },
+                    { vars: 380, multiplier: "10x+", label: "All 380 variables", pct: 100 },
                   ].map((row, idx) => (
-                    <div key={idx} className="flex items-center gap-3">
-                      <div className="w-24 text-sm text-muted-foreground">{row.label}</div>
-                      <div className="flex-1 h-3 bg-white/5 rounded-full overflow-hidden">
+                    <div key={idx} className="flex items-center gap-2">
+                      <div className="w-28 text-xs text-muted-foreground">{row.label}</div>
+                      <div className="flex-1 h-2.5 bg-white/5 rounded-full overflow-hidden">
                         <motion.div 
                           className="h-full bg-gradient-to-r from-primary/60 to-primary rounded-full"
                           initial={{ width: 0 }}
-                          whileInView={{ width: `${Math.min(100, row.vars)}%` }}
+                          whileInView={{ width: `${row.pct}%` }}
                           viewport={{ once: true }}
                           transition={{ delay: idx * 0.1, duration: 0.5 }}
                         />
                       </div>
-                      <div className="w-16 text-right text-lg font-mono font-bold text-primary">{row.multiplier}</div>
+                      <div className="w-14 text-right text-base font-mono font-bold text-primary">{row.multiplier}</div>
                     </div>
                   ))}
                   <div className="pt-4 mt-2 border-t border-white/10 text-center">
