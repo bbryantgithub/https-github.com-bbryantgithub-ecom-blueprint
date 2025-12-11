@@ -15,6 +15,7 @@ import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
 import { PotentialCalculatorHeader } from "@/components/potential-calculator-header";
 import { PNLTransformation } from "@/components/pnl-transformation";
 import { MarginLevers } from "@/components/margin-levers";
+import { BlueprintOriginStory } from "@/components/blueprint-origin-story";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -143,6 +144,9 @@ export default function Home() {
 
         <InfiniteLogoScroll />
       </section>
+
+      {/* BLUEPRINT ORIGIN STORY */}
+      <BlueprintOriginStory />
 
       {/* THE INTERACTIVE SIMULATOR */}
       <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-16 bg-black/40 border-y border-white/5">
