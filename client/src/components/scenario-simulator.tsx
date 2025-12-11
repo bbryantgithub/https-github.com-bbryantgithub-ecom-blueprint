@@ -213,16 +213,16 @@ export function ScenarioSimulator({
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
-            className="p-4 rounded-xl bg-destructive/10 border-2 border-destructive/40 flex items-center justify-between"
+            className="p-4 rounded-xl bg-rose-500/20 border-2 border-rose-500/60 flex items-center justify-between shadow-lg shadow-rose-500/10"
           >
             <div className="flex items-center gap-3">
-              <AlertTriangle className="w-5 h-5 text-destructive" />
+              <AlertTriangle className="w-5 h-5 text-rose-400" />
               <div>
-                <div className="text-sm font-semibold text-destructive">Money Left on Table</div>
-                <div className="text-xs text-destructive/80">Annual revenue opportunity you're missing</div>
+                <div className="text-sm font-semibold text-rose-400">Money Left on Table</div>
+                <div className="text-xs text-rose-300/80">Annual revenue opportunity you're missing</div>
               </div>
             </div>
-            <div className="text-2xl font-mono font-bold text-destructive">
+            <div className="text-2xl font-mono font-bold text-rose-400">
               {formatCurrency(revenueGain)}
             </div>
           </motion.div>

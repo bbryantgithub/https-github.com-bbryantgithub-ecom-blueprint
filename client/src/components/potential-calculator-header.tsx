@@ -100,11 +100,11 @@ export function PotentialCalculatorHeader({ kpis, baseRevenue }: PotentialCalcul
         </div>
 
         {/* Daily Opportunity Cost */}
-        <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-destructive/20 border border-destructive/30">
-          <AlertTriangle className="w-5 h-5 text-destructive" />
+        <div className="flex items-center gap-3 px-5 py-3 rounded-xl bg-rose-500/25 border-2 border-rose-500/60 shadow-lg shadow-rose-500/10">
+          <AlertTriangle className="w-5 h-5 text-rose-400" />
           <div>
-            <div className="text-xs text-destructive/80 uppercase tracking-wider">Daily Opportunity Cost</div>
-            <div className="text-xl font-mono font-bold text-destructive">
+            <div className="text-xs text-rose-300 uppercase tracking-wider font-medium">Daily Opportunity Cost</div>
+            <div className="text-xl font-mono font-bold text-rose-400">
               {formatCurrency(kpis.dailyOpportunityCost)}
             </div>
           </div>
