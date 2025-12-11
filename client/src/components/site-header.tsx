@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Activity } from "lucide-react";
+import { Activity } from "lucide-react";
+import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
 
 export function SiteHeader() {
   return (
@@ -21,9 +22,11 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-4">
           <Button variant="ghost" className="hidden sm:flex hover:text-primary">Log In</Button>
-          <Button className="bg-primary text-background hover:bg-primary/90 font-semibold">
-            Get Your Audit
-          </Button>
+          <LeadCaptureDialog>
+            <Button className="bg-primary text-background hover:bg-primary/90 font-semibold" data-testid="button-audit-header">
+              Get Your Audit
+            </Button>
+          </LeadCaptureDialog>
         </div>
       </div>
     </header>

@@ -1,4 +1,6 @@
-import { Activity, Disc } from "lucide-react";
+import { Activity } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
 
 export function SiteFooter() {
   return (
@@ -15,12 +17,19 @@ export function SiteFooter() {
             <p className="text-muted-foreground text-sm leading-relaxed">
               We help e-commerce businesses identify friction points, optimize marginal gains, and achieve their true revenue potential through data-driven audits and execution.
             </p>
+            <LeadCaptureDialog>
+              <Button className="bg-primary text-background hover:bg-primary/90 font-semibold" data-testid="button-audit-footer">
+                Get Your Free Audit
+              </Button>
+            </LeadCaptureDialog>
           </div>
           
           <div>
             <h4 className="font-bold text-white mb-4">Services</h4>
             <ul className="space-y-2 text-sm text-muted-foreground">
-              <li className="hover:text-primary cursor-pointer">Full Business Audit</li>
+              <LeadCaptureDialog>
+                <li className="hover:text-primary cursor-pointer">Full Business Audit</li>
+              </LeadCaptureDialog>
               <li className="hover:text-primary cursor-pointer">Roadmap Development</li>
               <li className="hover:text-primary cursor-pointer">Tech Stack Optimization</li>
               <li className="hover:text-primary cursor-pointer">Performance Marketing</li>
@@ -32,7 +41,9 @@ export function SiteFooter() {
             <ul className="space-y-2 text-sm text-muted-foreground">
               <li className="hover:text-primary cursor-pointer">About Us</li>
               <li className="hover:text-primary cursor-pointer">Case Studies</li>
-              <li className="hover:text-primary cursor-pointer">Contact</li>
+              <LeadCaptureDialog>
+                <li className="hover:text-primary cursor-pointer">Contact</li>
+              </LeadCaptureDialog>
               <li className="hover:text-primary cursor-pointer">Privacy Policy</li>
             </ul>
           </div>
