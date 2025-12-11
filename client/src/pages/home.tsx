@@ -119,16 +119,16 @@ export default function Home() {
           transition={{ duration: 0.6 }}
         >
           <Badge variant="outline" className="mb-6 border-primary/30 bg-primary/5 text-primary px-4 py-1 text-sm rounded-full backdrop-blur-sm">
-            Forecast + Action Plan = Results
+            eCommerce Growth Intelligence
           </Badge>
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 max-w-4xl mx-auto leading-[1.1]">
-            Most Businesses Don't Know <br />
+            Most Businesses Operate at Just <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-200">
-              Their True Potential
+              40% of Their True Potential
             </span>
           </h1>
           <p className="text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed">
-            And even fewer know how to get there. Our unique approach combines data-driven forecasting with a clear action plan—so you see exactly what's possible and the roadmap to achieve it.
+            We use real data and a proven process to close the gap. See exactly what's possible—and the roadmap to achieve it.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <LeadCaptureDialog simulationSnapshot={simulationSnapshot} currentRevenue={baseRevenue}>
