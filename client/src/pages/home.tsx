@@ -122,7 +122,7 @@ export default function Home() {
             eCommerce Growth Intelligence
           </Badge>
           <h1 className="text-5xl md:text-7xl font-display font-bold tracking-tight mb-6 max-w-4xl mx-auto leading-[1.1]">
-            Most Businesses Operate at Just <br />
+            Most eCommerce Businesses Operate at Just <br />
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-200">
               40% of Their True Potential
             </span>
