@@ -94,14 +94,21 @@ export interface KPIResult {
 export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizationLevel: number = 0): KPIResult {
   const overallScore = pillars.reduce((a, p) => a + p.score, 0) / pillars.length;
   
-  const revenueMultiplier = 1 + (optimizationLevel / 100);
+  const baselineAverageScore = 48;
+  const maxScore = 95;
+  const scoreImprovement = Math.max(0, overallScore - baselineAverageScore);
+  const maxImprovement = maxScore - baselineAverageScore;
+  const pillarFactor = scoreImprovement / maxImprovement;
+  
+  const maxGrowth = 0.30;
+  const revenueMultiplier = 1 + (pillarFactor * maxGrowth);
   const annualRevenue = baseRevenue * revenueMultiplier;
   
   const baseConversionRate = 0.7;
   const baseTrafficMonthly = 320000;
   
-  const conversionRate = baseConversionRate + (optimizationLevel * 0.015);
-  const monthlyTraffic = baseTrafficMonthly * (1 + (optimizationLevel * 0.4 / 100));
+  const conversionRate = baseConversionRate + (pillarFactor * 0.3);
+  const monthlyTraffic = baseTrafficMonthly * (1 + (pillarFactor * 0.08));
   
   const adSpend = baseRevenue * 0.15;
   const roas = annualRevenue / adSpend;
@@ -110,11 +117,9 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
   const baseMarketingPercent = 2.1;
   const baseOpsPercent = 22;
   
-  const optimizationFactor = optimizationLevel / 20;
-  
-  const cogsPercent = baseCogsPercent - (optimizationFactor * 10);
-  const marketingPercent = baseMarketingPercent + (optimizationFactor * 9.1);
-  const opsPercent = baseOpsPercent - (optimizationFactor * 17);
+  const cogsPercent = baseCogsPercent - (pillarFactor * 10);
+  const marketingPercent = baseMarketingPercent + (pillarFactor * 9.1);
+  const opsPercent = baseOpsPercent - (pillarFactor * 17);
   
   const cogs = annualRevenue * (cogsPercent / 100);
   const marketing = annualRevenue * (marketingPercent / 100);
