@@ -188,7 +188,7 @@ export function BlueprintOriginStory() {
                 { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
                 { category: "Experience", pillars: 4, elements: 68, color: "from-purple-500/20 to-purple-500/5 border-purple-500/30" },
                 { category: "Retention", pillars: 4, elements: 76, color: "from-amber-500/20 to-amber-500/5 border-amber-500/30" },
-                { category: "Costs", pillars: 4, elements: 69, color: "from-red-500/20 to-red-500/5 border-red-500/30" },
+                { category: "Costs", pillars: 4, elements: 69, color: "from-rose-400/30 to-rose-400/10 border-rose-400/50" },
               ].map((cat, idx) => (
                 <div 
                   key={idx}
