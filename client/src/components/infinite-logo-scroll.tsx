@@ -10,7 +10,7 @@ export function InfiniteLogoScroll() {
   ];
 
   const clients = [
-    "Adidas", "Samsung", "Reebok", "JEEP", "eComplete", "Smollan"
+    "Adidas", "Samsung", "Reebok", "JEEP", "New Balance", "Superdry", "Levis"
   ];
 
   return (
