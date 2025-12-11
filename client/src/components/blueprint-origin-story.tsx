@@ -188,6 +188,26 @@ export function BlueprintOriginStory() {
               {/* Visual: Compound Effect */}
               <div className="bg-black/30 rounded-xl p-6 border border-white/5">
                 <div className="space-y-3">
+                  {/* Pillar breakdown */}
+                  <div className="grid grid-cols-3 gap-3 mb-4 pb-4 border-b border-white/10">
+                    <div className="text-center">
+                      <div className="text-2xl font-display font-bold text-primary">21</div>
+                      <div className="text-xs text-muted-foreground">Pillars</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-display font-bold text-primary">15-30</div>
+                      <div className="text-xs text-muted-foreground">Elements Each</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-display font-bold text-primary">380</div>
+                      <div className="text-xs text-muted-foreground">Variables Total</div>
+                    </div>
+                  </div>
+                  
+                  <div className="text-xs text-center text-muted-foreground mb-3">
+                    Each of 380 variables can deliver <span className="text-primary font-semibold">+1% improvement</span>
+                  </div>
+                  
                   {[
                     { label: "Traffic", gain: "+1%", compound: "1.01x" },
                     { label: "Conversion", gain: "+1%", compound: "1.02x" },
