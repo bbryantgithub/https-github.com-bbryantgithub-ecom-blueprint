@@ -162,7 +162,7 @@ export function BlueprintOriginStory() {
             </div>
           </motion.div>
 
-          {/* Marginal Gains */}
+          {/* Marginal Gains - Pillar Matrix */}
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             whileInView={{ opacity: 1, y: 0 }}
@@ -170,70 +170,85 @@ export function BlueprintOriginStory() {
             transition={{ delay: 0.4 }}
             className="bg-card/30 border border-white/10 rounded-2xl p-8"
           >
-            <div className="grid md:grid-cols-2 gap-8 items-center">
-              {/* Text */}
-              <div>
-                <h3 className="text-2xl font-display font-bold mb-4 flex items-center gap-3">
-                  <TrendingUp className="w-6 h-6 text-primary" />
-                  <span>The Power of Marginal Gains</span>
-                </h3>
-                <p className="text-muted-foreground leading-relaxed mb-4">
-                  Improve each variable by just <span className="text-primary font-semibold">1%</span>, and the compound effect transforms your business.
-                </p>
-                <p className="text-muted-foreground leading-relaxed">
-                  We've made the expensive mistakes across <span className="text-primary font-semibold">100+ clients</span> so you don't have to—giving you a shortcut to what took global brands decades and millions to figure out.
-                </p>
-              </div>
+            <div className="text-center mb-8">
+              <h3 className="text-2xl font-display font-bold mb-3 flex items-center justify-center gap-3">
+                <TrendingUp className="w-6 h-6 text-primary" />
+                <span>The Power of Marginal Gains</span>
+              </h3>
+              <p className="text-muted-foreground max-w-2xl mx-auto">
+                We analyze <span className="text-primary font-semibold">380 variables</span> across 21 pillars. 
+                Each variable optimized by just 1% compounds into transformational growth.
+              </p>
+            </div>
 
-              {/* Visual: Compound Effect */}
-              <div className="bg-black/30 rounded-xl p-6 border border-white/5">
+            {/* Pillar Categories */}
+            <div className="grid md:grid-cols-5 gap-4 mb-8">
+              {[
+                { category: "Traffic", pillars: 4, elements: 72, color: "from-blue-500/20 to-blue-500/5 border-blue-500/30" },
+                { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
+                { category: "Experience", pillars: 4, elements: 68, color: "from-purple-500/20 to-purple-500/5 border-purple-500/30" },
+                { category: "Retention", pillars: 4, elements: 76, color: "from-amber-500/20 to-amber-500/5 border-amber-500/30" },
+                { category: "Costs", pillars: 4, elements: 69, color: "from-red-500/20 to-red-500/5 border-red-500/30" },
+              ].map((cat, idx) => (
+                <div 
+                  key={idx}
+                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-4 text-center`}
+                >
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{cat.category}</div>
+                  <div className="text-2xl font-display font-bold text-foreground mb-1">{cat.pillars}</div>
+                  <div className="text-xs text-muted-foreground">pillars</div>
+                  <div className="mt-2 pt-2 border-t border-white/10">
+                    <span className="text-sm font-mono text-primary">{cat.elements}</span>
+                    <span className="text-xs text-muted-foreground ml-1">variables</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Compound Calculator */}
+            <div className="bg-black/40 rounded-xl p-6 border border-primary/20">
+              <div className="grid md:grid-cols-2 gap-8 items-center">
+                <div>
+                  <div className="text-sm text-muted-foreground mb-4">
+                    When you optimize <span className="text-primary font-semibold">multiple variables by 1% each</span>, 
+                    the gains don't add—they <span className="text-foreground font-semibold">multiply</span>.
+                  </div>
+                  <div className="bg-primary/10 rounded-lg p-4 border border-primary/20">
+                    <div className="text-xs text-muted-foreground mb-2">The Compound Formula</div>
+                    <div className="text-xl font-mono text-primary">
+                      (1.01)<sup>n</sup> = Revenue Multiplier
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-2">
+                      where n = number of 1% improvements
+                    </div>
+                  </div>
+                </div>
+
                 <div className="space-y-3">
-                  {/* Pillar breakdown */}
-                  <div className="grid grid-cols-3 gap-3 mb-4 pb-4 border-b border-white/10">
-                    <div className="text-center">
-                      <div className="text-2xl font-display font-bold text-primary">21</div>
-                      <div className="text-xs text-muted-foreground">Pillars</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-display font-bold text-primary">15-30</div>
-                      <div className="text-xs text-muted-foreground">Elements Each</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-display font-bold text-primary">380</div>
-                      <div className="text-xs text-muted-foreground">Variables Total</div>
-                    </div>
-                  </div>
-                  
-                  <div className="text-xs text-center text-muted-foreground mb-3">
-                    Each of 380 variables can deliver <span className="text-primary font-semibold">+1% improvement</span>
-                  </div>
-                  
                   {[
-                    { label: "Traffic", gain: "+1%", compound: "1.01x" },
-                    { label: "Conversion", gain: "+1%", compound: "1.02x" },
-                    { label: "AOV", gain: "+1%", compound: "1.03x" },
-                    { label: "Frequency", gain: "+1%", compound: "1.04x" },
-                    { label: "Retention", gain: "+1%", compound: "1.05x" },
-                  ].map((item, idx) => (
+                    { vars: 10, multiplier: "1.10x", label: "10 variables" },
+                    { vars: 25, multiplier: "1.28x", label: "25 variables" },
+                    { vars: 50, multiplier: "1.64x", label: "50 variables" },
+                    { vars: 100, multiplier: "2.70x", label: "100 variables" },
+                  ].map((row, idx) => (
                     <div key={idx} className="flex items-center gap-3">
-                      <div className="w-24 text-sm text-muted-foreground">{item.label}</div>
-                      <div className="flex-1 h-2 bg-white/5 rounded-full overflow-hidden">
+                      <div className="w-24 text-sm text-muted-foreground">{row.label}</div>
+                      <div className="flex-1 h-3 bg-white/5 rounded-full overflow-hidden">
                         <motion.div 
-                          className="h-full bg-primary/60 rounded-full"
+                          className="h-full bg-gradient-to-r from-primary/60 to-primary rounded-full"
                           initial={{ width: 0 }}
-                          whileInView={{ width: `${20 + idx * 15}%` }}
+                          whileInView={{ width: `${Math.min(100, row.vars)}%` }}
                           viewport={{ once: true }}
                           transition={{ delay: idx * 0.1, duration: 0.5 }}
                         />
                       </div>
-                      <div className="w-12 text-xs text-primary font-mono">{item.gain}</div>
-                      <ChevronRight className="w-4 h-4 text-muted-foreground" />
-                      <div className="w-14 text-sm font-mono text-foreground">{item.compound}</div>
+                      <div className="w-16 text-right text-lg font-mono font-bold text-primary">{row.multiplier}</div>
                     </div>
                   ))}
-                  <div className="pt-4 mt-4 border-t border-white/10 flex items-center justify-between">
-                    <span className="text-sm text-muted-foreground">Combined Effect</span>
-                    <span className="text-2xl font-display font-bold text-primary">1.27x Revenue</span>
+                  <div className="pt-4 mt-2 border-t border-white/10 text-center">
+                    <span className="text-xs text-muted-foreground">We've tested </span>
+                    <span className="text-primary font-semibold">100+ clients</span>
+                    <span className="text-xs text-muted-foreground"> to find which of the 380 move the needle most</span>
                   </div>
                 </div>
               </div>
