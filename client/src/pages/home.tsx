@@ -235,12 +235,12 @@ export default function Home() {
           <div className="hidden lg:block">
             <PotentialCalculatorHeader kpis={kpis} baseRevenue={baseRevenue} />
 
-            <div className="grid grid-cols-2 gap-8 items-start">
-              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+            <div className="grid grid-cols-2 gap-8 items-stretch">
+              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden flex items-center justify-center">
                 <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
                 <div className="absolute bottom-0 right-0 w-20 h-20 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
                 
-                <div className="w-full aspect-square max-w-md mx-auto">
+                <div className="w-full max-w-md mx-auto">
                   <BlueprintRadar 
                     data={simulatedPillars} 
                     growthPercent={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
