@@ -218,7 +218,7 @@ export default function Home() {
             Don't leave millions on the table. Our data-driven audit reveals exactly where you're losing money and gives you a 6-week roadmap to fix it.
           </p>
           <LeadCaptureDialog simulationSnapshot={simulationSnapshot} currentRevenue={baseRevenue}>
-            <Button size="lg" className="bg-primary text-background hover:bg-primary/90 text-lg px-12 py-6 h-auto font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all" data-testid="button-start-transformation">
+            <Button size="lg" className="bg-[hsl(180,100%,50%)] text-black hover:bg-[hsl(180,100%,45%)] text-base sm:text-lg px-8 sm:px-12 py-5 sm:py-6 h-auto font-bold rounded-xl shadow-lg hover:shadow-primary/25 transition-all w-full sm:w-auto" data-testid="button-start-transformation">
               Start Your Transformation <ArrowRight className="ml-2 w-5 h-5" />
             </Button>
           </LeadCaptureDialog>
