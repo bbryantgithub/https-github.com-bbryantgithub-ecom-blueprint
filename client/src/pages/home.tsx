@@ -16,7 +16,6 @@ import { PotentialCalculatorHeader } from "@/components/potential-calculator-hea
 import { PNLTransformation } from "@/components/pnl-transformation";
 import { MarginLevers } from "@/components/margin-levers";
 import { BlueprintOriginStory } from "@/components/blueprint-origin-story";
-import { MobileStickyKPIs } from "@/components/mobile-sticky-kpis";
 import { motion } from "framer-motion";
 import gridBg from "@assets/generated_images/minimalist_digital_abstract_network_background.png";
 import { Button } from "@/components/ui/button";
@@ -104,12 +103,6 @@ export default function Home() {
         optimizedRevenue={kpis.revenue}
         moneyLeftOnTable={kpis.revenue - baseRevenue}
         marginalGain={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
-        isVisible={showStickyMetrics}
-      />
-      
-      <MobileStickyKPIs
-        kpis={kpis}
-        baseRevenue={baseRevenue}
         isVisible={showStickyMetrics}
       />
       
