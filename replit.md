@@ -72,11 +72,13 @@ Preferred communication style: Simple, everyday language.
 - Schema-first approach with TypeScript types
 
 **Schema Design:**
-- `users` table: Authentication/authorization (currently unused but scaffolded)
-  - Fields: id (UUID), username, password
+- `users` table: Admin and client authentication
+  - Fields: id (UUID), username, password (bcrypt hashed), role (admin/client), email, createdAt
 - `leads` table: Lead capture from simulator
-  - Fields: id (serial), name, email, company, phone, currentRevenue, simulationSnapshot (JSONB), createdAt
+  - Fields: id (serial), name, email, company, phone, currentRevenue, simulationSnapshot (JSONB), status (new/contacted/qualified/converted), notes, createdAt
   - Simulation snapshot stores: pillars array, marginalGain, effectiveGrowthPercentage, moneyLeftOnTable, optimizedRevenue
+- `clients` table: Converted leads or manually added clients
+  - Fields: id (serial), name, company, email, phone, linkedLeadId, notes, createdAt
 
 **ORM Patterns:**
 - Drizzle ORM with schema defined in `/shared/schema.ts`
@@ -88,20 +90,40 @@ Preferred communication style: Simple, everyday language.
 **Storage Interface:**
 - Repository pattern via `IStorage` interface
 - `DatabaseStorage` implementation for PostgreSQL
-- Methods: getUser, getUserByUsername, createUser, createLead, getAllLeads
+- User methods: getUser, getUserByUsername, createUser, hasAnyAdmin
+- Lead methods: createLead, getAllLeads, getLead, updateLeadStatus, updateLeadNotes
+- Client methods: createClient, getAllClients, getClient, updateClient, deleteClient, convertLeadToClient
 
 ### Authentication & Authorization
 
-**Current State:**
-- User schema exists but authentication is not implemented
-- Scaffolding for future passport-local integration (dependencies installed)
-- Lead submission endpoints are currently open (no auth required)
+**Admin Authentication:**
+- Session-based auth with express-session and memorystore
+- Password hashing with bcryptjs (10 rounds)
+- Role-based access control (admin vs client roles)
+- SESSION_SECRET required in production (fails fast if missing)
 
-**Future Architecture:**
-- Session-based auth with express-session
-- Password hashing (bcrypt in dependencies)
-- Passport.js for authentication strategy
-- PostgreSQL session store via connect-pg-simple
+**Admin Endpoints:**
+- POST `/api/admin/setup` - Create first admin (blocked after initial setup)
+- POST `/api/admin/login` - Admin login with session creation
+- POST `/api/admin/logout` - Session destruction
+- GET `/api/admin/session` - Check authentication status
+
+**Protected Admin Routes:**
+- GET `/api/admin/leads` - List all leads with status
+- PATCH `/api/admin/leads/:id/status` - Update lead status
+- PATCH `/api/admin/leads/:id/notes` - Update lead notes
+- POST `/api/admin/leads/:id/convert` - Convert lead to client
+- GET/POST `/api/admin/clients` - List and create clients
+- PATCH/DELETE `/api/admin/clients/:id` - Update and delete clients
+
+### Admin Dashboard
+
+**Location:** `/admin`
+- Login form with first-time setup mode
+- Tabbed interface: Leads | Clients
+- Leads table with status dropdown, notes dialog, convert action
+- Client cards with add/edit/delete functionality
+- Session-based authentication guard
 
 ### External Dependencies
 
