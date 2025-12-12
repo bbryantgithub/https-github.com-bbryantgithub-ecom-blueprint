@@ -229,53 +229,90 @@ export function ScenarioSimulator({
         )}
       </AnimatePresence>
 
-      {/* Advanced Controls (Collapsible) */}
-      <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
-        <CollapsibleTrigger asChild>
-          <Button 
-            variant="ghost" 
-            className="w-full justify-between text-muted-foreground hover:text-foreground"
-            data-testid="toggle-advanced"
-          >
-            <span className="text-sm">Advanced: Adjust Individual Pillars</span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent>
-          <Card className="mt-2 bg-card/30 border-border/50">
-            <CardContent className="p-4">
-              <ScrollArea className="h-[300px] pr-4">
-                <div className="space-y-3">
-                  {pillars.map((pillar) => (
-                    <div key={pillar.name} className="space-y-1.5">
-                      <div className="flex justify-between items-center text-sm">
-                        <span className="font-medium flex items-center gap-1.5 text-xs">
-                          {pillar.score < 60 && (
-                            <AlertTriangle className="w-3 h-3 text-destructive" />
-                          )}
-                          {pillar.name}
-                          <span className="text-[10px] text-muted-foreground">({pillar.category})</span>
-                        </span>
-                        <span className={`font-mono text-xs ${pillar.score < 60 ? 'text-destructive' : 'text-primary/80'}`}>
-                          {pillar.score.toFixed(0)}%
-                        </span>
-                      </div>
-                      <Slider
-                        value={[pillar.score]}
-                        min={0}
-                        max={100}
-                        step={1}
-                        onValueChange={(val) => onPillarChange(pillar.name, val[0])}
-                        className={`h-1.5 ${pillar.score < 60 ? '[&_.range]:bg-destructive' : '[&_.range]:bg-primary/50'}`}
-                      />
-                    </div>
-                  ))}
+      {/* Interactive Pillar Controls */}
+      <Card className="bg-card/30 border-white/10">
+        <CardContent className="p-4">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-primary" />
+              <span className="text-sm font-medium">Fine-Tune Individual Pillars</span>
+            </div>
+            <span className="text-xs text-muted-foreground">
+              {pillars.filter(p => p.score < 60).length} need attention
+            </span>
+          </div>
+          
+          {/* Preview: Show 4 key pillars always visible */}
+          <div className="space-y-3 mb-3">
+            {pillars.slice(0, 4).map((pillar) => (
+              <div key={pillar.name} className="space-y-1.5">
+                <div className="flex justify-between items-center">
+                  <span className="font-medium flex items-center gap-1.5 text-xs">
+                    {pillar.score < 60 && (
+                      <AlertTriangle className="w-3 h-3 text-rose-400" />
+                    )}
+                    {pillar.name}
+                  </span>
+                  <span className={`font-mono text-xs font-bold ${pillar.score < 60 ? 'text-rose-400' : 'text-primary'}`}>
+                    {pillar.score.toFixed(0)}%
+                  </span>
                 </div>
-              </ScrollArea>
-            </CardContent>
-          </Card>
-        </CollapsibleContent>
-      </Collapsible>
+                <Slider
+                  value={[pillar.score]}
+                  min={0}
+                  max={100}
+                  step={1}
+                  onValueChange={(val) => onPillarChange(pillar.name, val[0])}
+                  className="h-2"
+                />
+              </div>
+            ))}
+          </div>
+
+          {/* Expandable: More pillars */}
+          <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
+            <CollapsibleTrigger asChild>
+              <Button 
+                variant="outline" 
+                size="sm"
+                className="w-full justify-center gap-2 border-white/10 hover:bg-white/5 text-xs"
+                data-testid="toggle-advanced"
+              >
+                <span>{showAdvanced ? 'Show Less' : `Show All ${pillars.length} Pillars`}</span>
+                <ChevronDown className={`w-3 h-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
+              </Button>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="space-y-3 mt-4 pt-4 border-t border-white/10">
+                {pillars.slice(4).map((pillar) => (
+                  <div key={pillar.name} className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                      <span className="font-medium flex items-center gap-1.5 text-xs">
+                        {pillar.score < 60 && (
+                          <AlertTriangle className="w-3 h-3 text-rose-400" />
+                        )}
+                        {pillar.name}
+                        <span className="text-[10px] text-muted-foreground">({pillar.category})</span>
+                      </span>
+                      <span className={`font-mono text-xs font-bold ${pillar.score < 60 ? 'text-rose-400' : 'text-primary'}`}>
+                        {pillar.score.toFixed(0)}%
+                      </span>
+                    </div>
+                    <Slider
+                      value={[pillar.score]}
+                      min={0}
+                      max={100}
+                      step={1}
+                      onValueChange={(val) => onPillarChange(pillar.name, val[0])}
+                      className="h-2"
+                    />
+                  </div>
+                ))}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+        </CardContent>
+      </Card>
     </div>
   );
 }
