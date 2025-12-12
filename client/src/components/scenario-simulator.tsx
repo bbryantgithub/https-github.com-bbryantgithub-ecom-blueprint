@@ -13,7 +13,8 @@ import {
   BarChart3,
   ChevronDown,
   Sparkles,
-  AlertTriangle
+  AlertTriangle,
+  MousePointer2
 } from "lucide-react";
 import { SCENARIOS, type Scenario, type Pillar, type KPIResult } from "@/lib/simulator-data";
 
@@ -39,6 +40,12 @@ export function ScenarioSimulator({
   onPillarChange
 }: ScenarioSimulatorProps) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [hasInteracted, setHasInteracted] = useState(false);
+
+  const handlePillarChangeWithTracking = (name: string, value: number) => {
+    setHasInteracted(true);
+    onPillarChange(name, value);
+  };
   
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -237,15 +244,38 @@ export function ScenarioSimulator({
               <Sparkles className="w-4 h-4 text-primary" />
               <span className="text-sm font-medium">Fine-Tune Individual Pillars</span>
             </div>
-            <span className="text-xs text-muted-foreground">
-              {pillars.filter(p => p.score < 60).length} need attention
-            </span>
+            <AnimatePresence>
+              {!hasInteracted ? (
+                <motion.div
+                  initial={{ opacity: 0, x: 10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  className="flex items-center gap-1.5 text-xs text-primary bg-primary/10 px-2 py-1 rounded-full"
+                >
+                  <motion.div
+                    animate={{ x: [0, 4, 0] }}
+                    transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
+                  >
+                    <MousePointer2 className="w-3 h-3" />
+                  </motion.div>
+                  <span>Try adjusting</span>
+                </motion.div>
+              ) : (
+                <motion.span 
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="text-xs text-muted-foreground"
+                >
+                  {pillars.filter(p => p.score < 60).length} need attention
+                </motion.span>
+              )}
+            </AnimatePresence>
           </div>
           
           {/* Preview: Show 4 key pillars always visible */}
           <div className="space-y-3 mb-3">
-            {pillars.slice(0, 4).map((pillar) => (
-              <div key={pillar.name} className="space-y-1.5">
+            {pillars.slice(0, 4).map((pillar, idx) => (
+              <div key={pillar.name} className="space-y-1.5 relative">
                 <div className="flex justify-between items-center">
                   <span className="font-medium flex items-center gap-1.5 text-xs">
                     {pillar.score < 60 && (
@@ -257,14 +287,27 @@ export function ScenarioSimulator({
                     {pillar.score.toFixed(0)}%
                   </span>
                 </div>
-                <Slider
-                  value={[pillar.score]}
-                  min={0}
-                  max={100}
-                  step={1}
-                  onValueChange={(val) => onPillarChange(pillar.name, val[0])}
-                  className="h-2"
-                />
+                <div className="relative">
+                  <Slider
+                    value={[pillar.score]}
+                    min={0}
+                    max={100}
+                    step={1}
+                    onValueChange={(val) => handlePillarChangeWithTracking(pillar.name, val[0])}
+                    className="h-2"
+                  />
+                  {/* Animated hint on first slider only */}
+                  {idx === 0 && !hasInteracted && (
+                    <motion.div
+                      className="absolute -right-1 top-1/2 -translate-y-1/2 pointer-events-none"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: [0.5, 1, 0.5], x: [-2, 2, -2] }}
+                      transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
+                    >
+                      <div className="w-4 h-4 rounded-full bg-primary/30 animate-ping" />
+                    </motion.div>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -303,7 +346,7 @@ export function ScenarioSimulator({
                       min={0}
                       max={100}
                       step={1}
-                      onValueChange={(val) => onPillarChange(pillar.name, val[0])}
+                      onValueChange={(val) => handlePillarChangeWithTracking(pillar.name, val[0])}
                       className="h-2"
                     />
                   </div>
