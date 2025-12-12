@@ -164,33 +164,102 @@ export default function Home() {
             </p>
           </div>
 
-          {/* PRISM Potential Calculator Header */}
-          <PotentialCalculatorHeader kpis={kpis} baseRevenue={baseRevenue} />
-
-          {/* Two Column Layout: Radar + Controls */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
-            {/* Radar Chart */}
-            <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden">
-              <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
-              <div className="absolute bottom-0 right-0 w-20 h-20 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
-              
-              <div className="w-full aspect-square max-w-md mx-auto">
-                <BlueprintRadar data={simulatedPillars} />
+          {/* MOBILE LAYOUT */}
+          <div className="lg:hidden">
+            {/* Sticky Radar with Growth % */}
+            <div className="sticky top-16 z-20 bg-background/95 backdrop-blur-md -mx-4 px-4 pb-4 pt-2 border-b border-white/5">
+              <div className="bg-card/20 border border-white/10 rounded-xl p-3 relative overflow-hidden">
+                <BlueprintRadar 
+                  data={simulatedPillars} 
+                  growthPercent={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
+                  compact={true}
+                />
               </div>
             </div>
 
-            {/* Scenario Controls + KPIs */}
-            <div>
-              <ScenarioSimulator
-                selectedScenario={selectedScenario}
-                onScenarioChange={handleScenarioChange}
-                optimizationLevel={optimizationLevel}
-                onOptimizationChange={handleOptimizationChange}
-                kpis={kpis}
-                baseRevenue={baseRevenue}
-                pillars={customPillars}
-                onPillarChange={handlePillarChange}
-              />
+            {/* Condensed Scenario Cards */}
+            <div className="grid grid-cols-2 gap-2 mt-4 mb-4">
+              {[
+                { id: 'current', label: 'As-Is', name: 'Current', desc: 'Today', color: 'bg-muted' },
+                { id: 'conservative', label: '+5%', name: 'Conservative', desc: 'Quick wins', color: 'bg-yellow-500/20 text-yellow-400' },
+                { id: 'moderate', label: '+12%', name: 'Moderate', desc: 'Balanced', color: 'bg-primary/20 text-primary' },
+                { id: 'aggressive', label: '+20%', name: 'Aggressive', desc: 'Full optimization', color: 'bg-green-500/20 text-green-400' },
+              ].map((scenario) => (
+                <button
+                  key={scenario.id}
+                  onClick={() => handleScenarioChange(scenario.id)}
+                  className={`
+                    p-3 rounded-lg border-2 text-left transition-all
+                    ${selectedScenario === scenario.id 
+                      ? 'border-primary bg-primary/10 shadow-[0_0_15px_rgba(0,255,255,0.2)]' 
+                      : 'border-white/10 bg-card/30'}
+                  `}
+                >
+                  <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${scenario.color}`}>
+                    {scenario.label}
+                  </span>
+                  <div className="font-semibold text-sm mt-1">{scenario.name}</div>
+                  <div className="text-[10px] text-muted-foreground">{scenario.desc}</div>
+                </button>
+              ))}
+            </div>
+
+            {/* KPI Summary Cards */}
+            <div className="grid grid-cols-2 gap-2 mb-4">
+              <div className="bg-card/30 border border-white/10 rounded-lg p-3">
+                <div className="text-[10px] text-muted-foreground uppercase">Revenue</div>
+                <div className="text-lg font-mono font-bold text-primary">
+                  ${(kpis.revenue / 1000000).toFixed(1)}M
+                </div>
+              </div>
+              <div className="bg-card/30 border border-white/10 rounded-lg p-3">
+                <div className="text-[10px] text-muted-foreground uppercase">Conversion</div>
+                <div className="text-lg font-mono font-bold text-emerald-400">
+                  {kpis.conversionRate.toFixed(2)}%
+                </div>
+              </div>
+            </div>
+
+            {/* Money Left on Table */}
+            {kpis.revenue > baseRevenue && (
+              <div className="p-3 rounded-lg bg-rose-500/20 border-2 border-rose-500/60 flex items-center justify-between mb-4">
+                <div className="text-sm font-semibold text-rose-400">Money Left on Table</div>
+                <div className="text-lg font-mono font-bold text-rose-400">
+                  ${((kpis.revenue - baseRevenue) / 1000000).toFixed(2)}M
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* DESKTOP LAYOUT */}
+          <div className="hidden lg:block">
+            <PotentialCalculatorHeader kpis={kpis} baseRevenue={baseRevenue} />
+
+            <div className="grid grid-cols-2 gap-8 items-start">
+              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
+                <div className="absolute bottom-0 right-0 w-20 h-20 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
+                
+                <div className="w-full aspect-square max-w-md mx-auto">
+                  <BlueprintRadar 
+                    data={simulatedPillars} 
+                    growthPercent={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <ScenarioSimulator
+                  selectedScenario={selectedScenario}
+                  onScenarioChange={handleScenarioChange}
+                  optimizationLevel={optimizationLevel}
+                  onOptimizationChange={handleOptimizationChange}
+                  kpis={kpis}
+                  baseRevenue={baseRevenue}
+                  pillars={customPillars}
+                  onPillarChange={handlePillarChange}
+                />
+              </div>
             </div>
           </div>
         </div>
