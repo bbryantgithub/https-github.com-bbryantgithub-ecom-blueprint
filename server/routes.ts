@@ -6,6 +6,7 @@ import { z } from "zod";
 import bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
+import { sendLeadNotification } from "./email";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -55,6 +56,11 @@ export async function registerRoutes(
     try {
       const validatedData = insertLeadSchema.parse(req.body);
       const lead = await storage.createLead(validatedData);
+      
+      // Send email notification (don't await - fire and forget)
+      sendLeadNotification(lead).catch(err => {
+        console.error("Email notification failed:", err);
+      });
       
       res.status(201).json({
         success: true,
