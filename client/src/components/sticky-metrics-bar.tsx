@@ -33,7 +33,7 @@ export function StickyMetricsBar({
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: -100, opacity: 0 }}
           transition={{ duration: 0.3, ease: "easeOut" }}
-          className="fixed top-16 left-0 right-0 z-50 bg-gradient-to-r from-background via-card to-background border-b-2 border-primary/40 shadow-[0_4px_30px_rgba(0,255,255,0.15)]"
+          className="hidden lg:block fixed top-16 left-0 right-0 z-50 bg-gradient-to-r from-background via-card to-background border-b-2 border-primary/40 shadow-[0_4px_30px_rgba(0,255,255,0.15)]"
           data-testid="sticky-metrics-bar"
         >
           <div className="container mx-auto px-4 py-4">
