@@ -71,7 +71,7 @@ export function PNLAnalyzer() {
   };
 
   return (
-    <section className="py-24 container mx-auto px-4">
+    <section className="hidden md:block py-24 container mx-auto px-4">
       <div className="max-w-6xl mx-auto">
         {/* Header */}
         <div className="text-center mb-12">
