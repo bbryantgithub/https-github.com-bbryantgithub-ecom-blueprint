@@ -200,31 +200,37 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Condensed Scenario Cards */}
-            <div className="grid grid-cols-2 gap-2 mt-4 mb-4">
-              {[
-                { id: 'current', label: 'As-Is', name: 'Current', desc: 'Today', color: 'bg-muted' },
-                { id: 'conservative', label: '+5%', name: 'Conservative', desc: 'Quick wins', color: 'bg-yellow-500/20 text-yellow-400' },
-                { id: 'moderate', label: '+12%', name: 'Moderate', desc: 'Balanced', color: 'bg-primary/20 text-primary' },
-                { id: 'aggressive', label: '+20%', name: 'Aggressive', desc: 'Full optimization', color: 'bg-green-500/20 text-green-400' },
-              ].map((scenario) => (
-                <button
-                  key={scenario.id}
-                  onClick={() => handleScenarioChange(scenario.id)}
-                  className={`
-                    p-3 rounded-lg border-2 text-left transition-all
-                    ${selectedScenario === scenario.id 
-                      ? 'border-primary bg-primary/10 shadow-[0_0_15px_rgba(0,255,255,0.2)]' 
-                      : 'border-white/10 bg-card/30'}
-                  `}
-                >
-                  <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${scenario.color}`}>
-                    {scenario.label}
-                  </span>
-                  <div className="font-semibold text-sm mt-1">{scenario.name}</div>
-                  <div className="text-[10px] text-muted-foreground">{scenario.desc}</div>
-                </button>
-              ))}
+            {/* Scenario Slider */}
+            <div className="mt-4 mb-4 bg-card/30 border border-white/10 rounded-xl p-4">
+              <div className="flex justify-between text-[10px] text-muted-foreground mb-2">
+                <span>Current</span>
+                <span>Conservative</span>
+                <span>Moderate</span>
+                <span>Aggressive</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="3"
+                step="1"
+                value={['current', 'conservative', 'moderate', 'aggressive'].indexOf(selectedScenario)}
+                onChange={(e) => {
+                  const scenarios = ['current', 'conservative', 'moderate', 'aggressive'];
+                  handleScenarioChange(scenarios[parseInt(e.target.value)]);
+                }}
+                className="w-full h-2 bg-white/10 rounded-full appearance-none cursor-pointer accent-primary"
+                style={{
+                  background: `linear-gradient(to right, hsl(var(--primary)) ${(['current', 'conservative', 'moderate', 'aggressive'].indexOf(selectedScenario) / 3) * 100}%, rgba(255,255,255,0.1) ${(['current', 'conservative', 'moderate', 'aggressive'].indexOf(selectedScenario) / 3) * 100}%)`
+                }}
+              />
+              <div className="mt-3 text-center">
+                <span className="text-xs text-muted-foreground">
+                  {selectedScenario === 'current' && 'As-Is · Today'}
+                  {selectedScenario === 'conservative' && '+5% · Quick wins'}
+                  {selectedScenario === 'moderate' && '+12% · Balanced'}
+                  {selectedScenario === 'aggressive' && '+20% · Full optimization'}
+                </span>
+              </div>
             </div>
           </div>
 
