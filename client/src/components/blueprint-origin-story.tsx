@@ -215,22 +215,54 @@ export function BlueprintOriginStory() {
               </p>
             </div>
 
-            {/* Pillar Categories - Compact on mobile */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 mb-8">
+            {/* Pillar Categories - Bar chart on mobile, cards on desktop */}
+            {/* Mobile: Horizontal bar chart */}
+            <div className="md:hidden space-y-2 mb-8">
+              {[
+                { category: "Traffic", pillars: 4, elements: 72, color: "bg-blue-500", pct: 19 },
+                { category: "Conversion", pillars: 5, elements: 95, color: "bg-green-500", pct: 25 },
+                { category: "Experience", pillars: 4, elements: 68, color: "bg-purple-500", pct: 18 },
+                { category: "Retention", pillars: 4, elements: 76, color: "bg-amber-500", pct: 20 },
+                { category: "Costs", pillars: 4, elements: 69, color: "bg-red-400", pct: 18 },
+              ].map((cat, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <div className="w-20 text-xs text-muted-foreground">{cat.category}</div>
+                  <div className="flex-1 h-6 bg-white/5 rounded-full overflow-hidden relative">
+                    <motion.div 
+                      className={`h-full ${cat.color} rounded-full`}
+                      initial={{ width: 0 }}
+                      whileInView={{ width: `${cat.pct * 4}%` }}
+                      viewport={{ once: true }}
+                      transition={{ delay: idx * 0.1, duration: 0.5 }}
+                    />
+                    <div className="absolute inset-0 flex items-center justify-end pr-2">
+                      <span className="text-[10px] font-mono text-white/80">{cat.pillars}p · {cat.elements}v</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            {/* Desktop: Original cards */}
+            <div className="hidden md:grid md:grid-cols-5 gap-4 mb-8">
               {[
                 { category: "Traffic", pillars: 4, elements: 72, color: "from-blue-500/20 to-blue-500/5 border-blue-500/30" },
                 { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
                 { category: "Experience", pillars: 4, elements: 68, color: "from-purple-500/20 to-purple-500/5 border-purple-500/30" },
                 { category: "Retention", pillars: 4, elements: 76, color: "from-amber-500/20 to-amber-500/5 border-amber-500/30" },
-                { category: "Costs", pillars: 4, elements: 69, color: "from-red-400/40 to-red-400/15 border-red-400/60 col-span-2 md:col-span-1" },
+                { category: "Costs", pillars: 4, elements: 69, color: "from-red-400/40 to-red-400/15 border-red-400/60" },
               ].map((cat, idx) => (
                 <div 
                   key={idx}
-                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-2 md:p-4 text-center ${idx === 4 ? 'col-span-2 md:col-span-1' : ''}`}
+                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-4 text-center`}
                 >
-                  <div className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider mb-1 md:mb-2">{cat.category}</div>
-                  <div className="text-lg md:text-2xl font-display font-bold text-foreground">{cat.pillars} <span className="text-[10px] md:text-xs font-normal text-muted-foreground">pillars</span></div>
-                  <div className="text-xs md:text-sm font-mono text-primary">{cat.elements} <span className="text-[10px] md:text-xs text-muted-foreground">vars</span></div>
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{cat.category}</div>
+                  <div className="text-2xl font-display font-bold text-foreground mb-1">{cat.pillars}</div>
+                  <div className="text-xs text-muted-foreground">pillars</div>
+                  <div className="mt-2 pt-2 border-t border-white/10">
+                    <span className="text-sm font-mono text-primary">{cat.elements}</span>
+                    <span className="text-xs text-muted-foreground ml-1">variables</span>
+                  </div>
                 </div>
               ))}
             </div>
