@@ -215,8 +215,8 @@ export function BlueprintOriginStory() {
               </p>
             </div>
 
-            {/* Pillar Categories - Cards layout */}
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 mb-8">
+            {/* Pillar Categories - Desktop only */}
+            <div className="hidden md:grid md:grid-cols-5 gap-4 mb-8">
               {[
                 { category: "Traffic", pillars: 4, elements: 72, color: "from-blue-500/20 to-blue-500/5 border-blue-500/30" },
                 { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
@@ -226,11 +226,15 @@ export function BlueprintOriginStory() {
               ].map((cat, idx) => (
                 <div 
                   key={idx}
-                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-2 md:p-4 text-center ${idx === 4 ? 'col-span-2 md:col-span-1' : ''}`}
+                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-4 text-center`}
                 >
-                  <div className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider mb-1">{cat.category}</div>
-                  <div className="text-lg md:text-2xl font-display font-bold text-foreground">{cat.pillars} <span className="text-[10px] md:text-xs font-normal text-muted-foreground">pillars</span></div>
-                  <div className="text-xs md:text-sm font-mono text-primary">{cat.elements} <span className="text-[10px] text-muted-foreground">vars</span></div>
+                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{cat.category}</div>
+                  <div className="text-2xl font-display font-bold text-foreground mb-1">{cat.pillars}</div>
+                  <div className="text-xs text-muted-foreground">pillars</div>
+                  <div className="mt-2 pt-2 border-t border-white/10">
+                    <span className="text-sm font-mono text-primary">{cat.elements}</span>
+                    <span className="text-xs text-muted-foreground ml-1">variables</span>
+                  </div>
                 </div>
               ))}
             </div>
