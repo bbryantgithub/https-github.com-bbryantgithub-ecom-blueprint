@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Lightbulb, FlaskConical, Circle, TrendingUp, Layers, Users, ChevronRight } from "lucide-react";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 const stats = [
   { value: "20", label: "Checkout Experiments", suffix: "" },
@@ -215,32 +216,75 @@ export function BlueprintOriginStory() {
               </p>
             </div>
 
-            {/* Pillar Categories - Bar chart on mobile, cards on desktop */}
-            {/* Mobile: Horizontal bar chart */}
-            <div className="md:hidden space-y-2 mb-8">
-              {[
-                { category: "Traffic", pillars: 4, elements: 72, color: "bg-blue-500", pct: 19 },
-                { category: "Conversion", pillars: 5, elements: 95, color: "bg-green-500", pct: 25 },
-                { category: "Experience", pillars: 4, elements: 68, color: "bg-purple-500", pct: 18 },
-                { category: "Retention", pillars: 4, elements: 76, color: "bg-amber-500", pct: 20 },
-                { category: "Costs", pillars: 4, elements: 69, color: "bg-red-400", pct: 18 },
-              ].map((cat, idx) => (
-                <div key={idx} className="flex items-center gap-2">
-                  <div className="w-20 text-xs text-muted-foreground">{cat.category}</div>
-                  <div className="flex-1 h-6 bg-white/5 rounded-full overflow-hidden relative">
-                    <motion.div 
-                      className={`h-full ${cat.color} rounded-full`}
-                      initial={{ width: 0 }}
-                      whileInView={{ width: `${cat.pct * 4}%` }}
-                      viewport={{ once: true }}
-                      transition={{ delay: idx * 0.1, duration: 0.5 }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-end pr-2">
-                      <span className="text-[10px] font-mono text-white/80">{cat.pillars}p · {cat.elements}v</span>
+            {/* Pillar Categories - Pie chart on mobile, cards on desktop */}
+            {/* Mobile: Interactive Pie Chart */}
+            <div className="md:hidden mb-8">
+              <div className="flex flex-col items-center">
+                <div className="w-48 h-48 relative">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: "Traffic", value: 72, pillars: 4 },
+                          { name: "Conversion", value: 95, pillars: 5 },
+                          { name: "Experience", value: 68, pillars: 4 },
+                          { name: "Retention", value: 76, pillars: 4 },
+                          { name: "Costs", value: 69, pillars: 4 },
+                        ]}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={35}
+                        outerRadius={70}
+                        paddingAngle={3}
+                        dataKey="value"
+                        stroke="none"
+                      >
+                        <Cell fill="#3b82f6" />
+                        <Cell fill="#22c55e" />
+                        <Cell fill="#a855f7" />
+                        <Cell fill="#f59e0b" />
+                        <Cell fill="#f87171" />
+                      </Pie>
+                      <Tooltip 
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            const data = payload[0].payload;
+                            return (
+                              <div className="bg-card/95 border border-white/20 rounded-lg px-3 py-2 text-xs">
+                                <div className="font-bold text-foreground">{data.name}</div>
+                                <div className="text-muted-foreground">{data.pillars} pillars · {data.value} variables</div>
+                              </div>
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <div className="text-center">
+                      <div className="text-xl font-display font-bold text-primary">21</div>
+                      <div className="text-[10px] text-muted-foreground">pillars</div>
                     </div>
                   </div>
                 </div>
-              ))}
+                
+                {/* Legend */}
+                <div className="grid grid-cols-3 gap-x-4 gap-y-2 mt-4">
+                  {[
+                    { name: "Traffic", color: "bg-blue-500", pillars: 4, vars: 72 },
+                    { name: "Conversion", color: "bg-green-500", pillars: 5, vars: 95 },
+                    { name: "Experience", color: "bg-purple-500", pillars: 4, vars: 68 },
+                    { name: "Retention", color: "bg-amber-500", pillars: 4, vars: 76 },
+                    { name: "Costs", color: "bg-red-400", pillars: 4, vars: 69 },
+                  ].map((cat, idx) => (
+                    <div key={idx} className="flex items-center gap-1.5">
+                      <div className={`w-2.5 h-2.5 rounded-full ${cat.color}`} />
+                      <span className="text-[11px] text-muted-foreground">{cat.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
             
             {/* Desktop: Original cards */}
