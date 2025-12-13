@@ -166,6 +166,29 @@ export default function Home() {
 
           {/* MOBILE LAYOUT */}
           <div className="lg:hidden">
+            {/* Money Left vs Revenue Gain - Always visible at top */}
+            {(() => {
+              const maxPotentialRevenue = baseRevenue * 1.60; // Aggressive scenario potential
+              const netRevenueGain = kpis.revenue - baseRevenue;
+              const moneyLeftOnTable = maxPotentialRevenue - kpis.revenue;
+              return (
+                <div className="grid grid-cols-2 gap-2 mb-4">
+                  <div className="p-3 rounded-lg bg-rose-500/20 border-2 border-rose-500/60">
+                    <div className="text-[10px] text-rose-300 uppercase">Money Left on Table</div>
+                    <div className="text-xl font-mono font-bold text-rose-400">
+                      ${(moneyLeftOnTable / 1000000).toFixed(2)}M
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-lg bg-emerald-500/20 border-2 border-emerald-500/60">
+                    <div className="text-[10px] text-emerald-300 uppercase">Net Revenue Gain</div>
+                    <div className="text-xl font-mono font-bold text-emerald-400">
+                      +${(netRevenueGain / 1000000).toFixed(2)}M
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Sticky Radar with Growth % */}
             <div className="sticky top-16 z-20 bg-background/95 backdrop-blur-md -mx-4 px-4 pb-4 pt-2 border-b border-white/5">
               <div className="bg-card/20 border border-white/10 rounded-xl p-3 relative overflow-hidden">
@@ -203,32 +226,6 @@ export default function Home() {
                 </button>
               ))}
             </div>
-
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-2 gap-2 mb-4">
-              <div className="bg-card/30 border border-white/10 rounded-lg p-3">
-                <div className="text-[10px] text-muted-foreground uppercase">Revenue</div>
-                <div className="text-lg font-mono font-bold text-primary">
-                  ${(kpis.revenue / 1000000).toFixed(1)}M
-                </div>
-              </div>
-              <div className="bg-card/30 border border-white/10 rounded-lg p-3">
-                <div className="text-[10px] text-muted-foreground uppercase">Conversion</div>
-                <div className="text-lg font-mono font-bold text-emerald-400">
-                  {kpis.conversionRate.toFixed(2)}%
-                </div>
-              </div>
-            </div>
-
-            {/* Money Left on Table */}
-            {kpis.revenue > baseRevenue && (
-              <div className="p-3 rounded-lg bg-rose-500/20 border-2 border-rose-500/60 flex items-center justify-between mb-4">
-                <div className="text-sm font-semibold text-rose-400">Money Left on Table</div>
-                <div className="text-lg font-mono font-bold text-rose-400">
-                  ${((kpis.revenue - baseRevenue) / 1000000).toFixed(2)}M
-                </div>
-              </div>
-            )}
           </div>
 
           {/* DESKTOP LAYOUT */}
