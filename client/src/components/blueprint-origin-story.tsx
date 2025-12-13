@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
 import { Lightbulb, FlaskConical, Circle, TrendingUp, Layers, Users, ChevronRight } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 const stats = [
   { value: "20", label: "Checkout Experiments", suffix: "" },
@@ -216,79 +215,8 @@ export function BlueprintOriginStory() {
               </p>
             </div>
 
-            {/* Pillar Categories - Pie chart on mobile, cards on desktop */}
-            {/* Mobile: Interactive Pie Chart */}
-            <div className="md:hidden mb-8">
-              <div className="flex flex-col items-center">
-                <div className="w-48 h-48 relative">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={[
-                          { name: "Traffic", value: 72, pillars: 4 },
-                          { name: "Conversion", value: 95, pillars: 5 },
-                          { name: "Experience", value: 68, pillars: 4 },
-                          { name: "Retention", value: 76, pillars: 4 },
-                          { name: "Costs", value: 69, pillars: 4 },
-                        ]}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={35}
-                        outerRadius={70}
-                        paddingAngle={3}
-                        dataKey="value"
-                        stroke="none"
-                      >
-                        <Cell fill="#3b82f6" />
-                        <Cell fill="#22c55e" />
-                        <Cell fill="#a855f7" />
-                        <Cell fill="#f59e0b" />
-                        <Cell fill="#f87171" />
-                      </Pie>
-                      <Tooltip 
-                        content={({ active, payload }) => {
-                          if (active && payload && payload.length) {
-                            const data = payload[0].payload;
-                            return (
-                              <div className="bg-card/95 border border-white/20 rounded-lg px-3 py-2 text-xs">
-                                <div className="font-bold text-foreground">{data.name}</div>
-                                <div className="text-muted-foreground">{data.pillars} pillars · {data.value} variables</div>
-                              </div>
-                            );
-                          }
-                          return null;
-                        }}
-                      />
-                    </PieChart>
-                  </ResponsiveContainer>
-                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                    <div className="text-center">
-                      <div className="text-xl font-display font-bold text-primary">21</div>
-                      <div className="text-[10px] text-muted-foreground">pillars</div>
-                    </div>
-                  </div>
-                </div>
-                
-                {/* Legend */}
-                <div className="grid grid-cols-3 gap-x-4 gap-y-2 mt-4">
-                  {[
-                    { name: "Traffic", color: "bg-blue-500", pillars: 4, vars: 72 },
-                    { name: "Conversion", color: "bg-green-500", pillars: 5, vars: 95 },
-                    { name: "Experience", color: "bg-purple-500", pillars: 4, vars: 68 },
-                    { name: "Retention", color: "bg-amber-500", pillars: 4, vars: 76 },
-                    { name: "Costs", color: "bg-red-400", pillars: 4, vars: 69 },
-                  ].map((cat, idx) => (
-                    <div key={idx} className="flex items-center gap-1.5">
-                      <div className={`w-2.5 h-2.5 rounded-full ${cat.color}`} />
-                      <span className="text-[11px] text-muted-foreground">{cat.name}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-            
-            {/* Desktop: Original cards */}
-            <div className="hidden md:grid md:grid-cols-5 gap-4 mb-8">
+            {/* Pillar Categories - Cards layout */}
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2 md:gap-4 mb-8">
               {[
                 { category: "Traffic", pillars: 4, elements: 72, color: "from-blue-500/20 to-blue-500/5 border-blue-500/30" },
                 { category: "Conversion", pillars: 5, elements: 95, color: "from-green-500/20 to-green-500/5 border-green-500/30" },
@@ -298,15 +226,11 @@ export function BlueprintOriginStory() {
               ].map((cat, idx) => (
                 <div 
                   key={idx}
-                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-4 text-center`}
+                  className={`bg-gradient-to-b ${cat.color} border rounded-xl p-2 md:p-4 text-center ${idx === 4 ? 'col-span-2 md:col-span-1' : ''}`}
                 >
-                  <div className="text-xs text-muted-foreground uppercase tracking-wider mb-2">{cat.category}</div>
-                  <div className="text-2xl font-display font-bold text-foreground mb-1">{cat.pillars}</div>
-                  <div className="text-xs text-muted-foreground">pillars</div>
-                  <div className="mt-2 pt-2 border-t border-white/10">
-                    <span className="text-sm font-mono text-primary">{cat.elements}</span>
-                    <span className="text-xs text-muted-foreground ml-1">variables</span>
-                  </div>
+                  <div className="text-[10px] md:text-xs text-muted-foreground uppercase tracking-wider mb-1">{cat.category}</div>
+                  <div className="text-lg md:text-2xl font-display font-bold text-foreground">{cat.pillars} <span className="text-[10px] md:text-xs font-normal text-muted-foreground">pillars</span></div>
+                  <div className="text-xs md:text-sm font-mono text-primary">{cat.elements} <span className="text-[10px] text-muted-foreground">vars</span></div>
                 </div>
               ))}
             </div>
