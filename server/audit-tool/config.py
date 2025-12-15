@@ -72,7 +72,14 @@ class Config:
     viewport_height: int = 1080
     mobile_viewport_width: int = 375
     mobile_viewport_height: int = 812
-    user_agent: str = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+    user_agent: str = ''  # Will be randomly selected from USER_AGENTS pool
+    
+    # Anti-bot settings
+    use_stealth_mode: bool = True
+    randomize_user_agent: bool = True
+    request_stagger_min: float = 0.5  # Min seconds between requests
+    request_stagger_max: float = 2.0  # Max seconds between requests
+    simulate_human_behavior: bool = True
     
     # Screenshot settings
     capture_screenshots: bool = True
@@ -131,6 +138,103 @@ class Config:
         'ozow', 'snapscan', 'zapper', 'masterpass', 'payfast', 'peach payments',
         'yoco', 'ikhokha', 'stitch', 'capitec pay'
     ])
+
+
+# Pool of Chromium-compatible user agents only (since we use Playwright Chromium)
+# Each entry includes the UA string and matching metadata for consistent fingerprinting
+USER_AGENT_PROFILES = [
+    # Chrome on Windows
+    {
+        'ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'platform': 'Win32',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+        'sec_ch_ua_platform': '"Windows"',
+        'version': '120',
+    },
+    {
+        'ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+        'platform': 'Win32',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="121", "Google Chrome";v="121"',
+        'sec_ch_ua_platform': '"Windows"',
+        'version': '121',
+    },
+    {
+        'ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
+        'platform': 'Win32',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="119", "Google Chrome";v="119"',
+        'sec_ch_ua_platform': '"Windows"',
+        'version': '119',
+    },
+    # Chrome on Mac
+    {
+        'ua': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'platform': 'MacIntel',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+        'sec_ch_ua_platform': '"macOS"',
+        'version': '120',
+    },
+    {
+        'ua': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_1) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'platform': 'MacIntel',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="120", "Google Chrome";v="120"',
+        'sec_ch_ua_platform': '"macOS"',
+        'version': '120',
+    },
+    # Edge on Windows (Chromium-based)
+    {
+        'ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
+        'platform': 'Win32',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="120", "Microsoft Edge";v="120"',
+        'sec_ch_ua_platform': '"Windows"',
+        'version': '120',
+    },
+    {
+        'ua': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36 Edg/119.0.0.0',
+        'platform': 'Win32',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="119", "Microsoft Edge";v="119"',
+        'sec_ch_ua_platform': '"Windows"',
+        'version': '119',
+    },
+    # Edge on Mac
+    {
+        'ua': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Edg/120.0.0.0',
+        'platform': 'MacIntel',
+        'sec_ch_ua': '"Not_A Brand";v="8", "Chromium";v="120", "Microsoft Edge";v="120"',
+        'sec_ch_ua_platform': '"macOS"',
+        'version': '120',
+    },
+]
+
+# Backwards compatibility - list of just UA strings
+USER_AGENTS = [p['ua'] for p in USER_AGENT_PROFILES]
+
+# Realistic viewport sizes to rotate
+VIEWPORT_SIZES = [
+    {'width': 1920, 'height': 1080},  # Full HD
+    {'width': 1366, 'height': 768},   # Common laptop
+    {'width': 1536, 'height': 864},   # Laptop scaled
+    {'width': 1440, 'height': 900},   # MacBook Pro
+    {'width': 2560, 'height': 1440},  # QHD
+    {'width': 1680, 'height': 1050},  # Older monitor
+]
+
+# Realistic screen resolutions for fingerprinting
+SCREEN_RESOLUTIONS = [
+    {'width': 1920, 'height': 1080, 'depth': 24},
+    {'width': 1366, 'height': 768, 'depth': 24},
+    {'width': 2560, 'height': 1440, 'depth': 24},
+    {'width': 1536, 'height': 864, 'depth': 24},
+    {'width': 1440, 'height': 900, 'depth': 24},
+]
+
+# Languages to rotate
+ACCEPT_LANGUAGES = [
+    'en-US,en;q=0.9',
+    'en-GB,en;q=0.9,en-US;q=0.8',
+    'en-ZA,en;q=0.9,en-US;q=0.8',
+    'en-AU,en;q=0.9,en-US;q=0.8',
+    'en-US,en;q=0.9,fr;q=0.8',
+]
 
 
 # Sector ID to name mapping

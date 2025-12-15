@@ -2,11 +2,13 @@
 Browser Management and Page Analysis Module
 ============================================
 Handles web page fetching, parsing, and element detection.
+Includes anti-bot detection bypass with browser spoofing and request staggering.
 """
 
 import asyncio
 import re
 import json
+import random
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urljoin
 
@@ -28,40 +30,233 @@ try:
 except ImportError:
     HAS_AIOHTTP = False
 
-from config import Config, Colors
+from config import Config, Colors, USER_AGENT_PROFILES, USER_AGENTS, VIEWPORT_SIZES, ACCEPT_LANGUAGES
 
 
 class BrowserManager:
-    """Manages browser instance for page loading and screenshots."""
+    """Manages browser instance for page loading and screenshots with anti-bot features."""
     
     def __init__(self, config: Config):
         self.config = config
         self.browser: Optional[Browser] = None
         self.page: Optional[Page] = None
+        self.context = None
         self.playwright = None
         self.response_headers = {}
         self._use_playwright = HAS_PLAYWRIGHT
+        
+        # Select random browser profile for consistent fingerprinting
+        self._select_random_profile()
+    
+    def _select_random_profile(self):
+        """Select a random but internally consistent browser profile."""
+        # Select random profile with matching metadata
+        profile = random.choice(USER_AGENT_PROFILES)
+        self.user_agent = profile['ua']
+        self.platform = profile['platform']
+        self.sec_ch_ua = profile['sec_ch_ua']
+        self.sec_ch_ua_platform = profile['sec_ch_ua_platform']
+        
+        # Select random viewport
+        viewport = random.choice(VIEWPORT_SIZES)
+        self.viewport_width = viewport['width']
+        self.viewport_height = viewport['height']
+        
+        # Select random language
+        self.accept_language = random.choice(ACCEPT_LANGUAGES)
     
     async def start(self):
-        """Start the browser instance."""
+        """Start the browser instance with stealth settings."""
         if self._use_playwright:
             try:
                 self.playwright = await async_playwright().start()
+                
+                # Launch with stealth-focused args
                 self.browser = await self.playwright.chromium.launch(
                     headless=self.config.headless,
-                    args=['--no-sandbox', '--disable-setuid-sandbox']
+                    args=[
+                        '--no-sandbox',
+                        '--disable-setuid-sandbox',
+                        '--disable-blink-features=AutomationControlled',
+                        '--disable-dev-shm-usage',
+                        '--disable-infobars',
+                        '--window-size=1920,1080',
+                        '--start-maximized',
+                        '--disable-extensions',
+                        '--disable-gpu',
+                        '--lang=en-US,en',
+                        '--disable-web-security',
+                        '--allow-running-insecure-content',
+                    ]
                 )
-                self.page = await self.browser.new_page(
-                    viewport={'width': self.config.viewport_width, 'height': self.config.viewport_height},
-                    user_agent=self.config.user_agent
+                
+                # Create context with consistent browser profile
+                self.context = await self.browser.new_context(
+                    viewport={'width': self.viewport_width, 'height': self.viewport_height},
+                    user_agent=self.user_agent,
+                    locale='en-US',
+                    timezone_id='America/New_York',
+                    permissions=['geolocation'],
+                    geolocation={'latitude': 40.7128, 'longitude': -74.0060},
+                    color_scheme='light',
+                    extra_http_headers={
+                        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+                        'Accept-Language': self.accept_language,
+                        'Accept-Encoding': 'gzip, deflate, br',
+                        'Cache-Control': 'max-age=0',
+                        'Sec-Ch-Ua': self.sec_ch_ua,
+                        'Sec-Ch-Ua-Mobile': '?0',
+                        'Sec-Ch-Ua-Platform': self.sec_ch_ua_platform,
+                        'Sec-Fetch-Dest': 'document',
+                        'Sec-Fetch-Mode': 'navigate',
+                        'Sec-Fetch-Site': 'none',
+                        'Sec-Fetch-User': '?1',
+                        'Upgrade-Insecure-Requests': '1',
+                    }
                 )
+                
+                self.page = await self.context.new_page()
+                
+                # Inject stealth scripts to avoid detection
+                await self._inject_stealth_scripts()
                 
                 # Set up response listener
                 self.page.on('response', self._handle_response)
                 
+                if self.config.verbose:
+                    print(f"  {Colors.DIM}Using User-Agent: {self.user_agent[:60]}...{Colors.RESET}")
+                    print(f"  {Colors.DIM}Viewport: {self.viewport_width}x{self.viewport_height}{Colors.RESET}")
+                
             except Exception as e:
                 print(f"  {Colors.YELLOW}Playwright not available, using fallback: {e}{Colors.RESET}")
                 self._use_playwright = False
+    
+    async def _inject_stealth_scripts(self):
+        """Inject JavaScript to bypass common bot detection with consistent fingerprint."""
+        if not self.page:
+            return
+        
+        # Build stealth script with dynamic values matching our profile
+        platform = self.platform
+        screen_width = self.viewport_width
+        screen_height = self.viewport_height
+        avail_height = screen_height - 40  # Taskbar height
+        
+        # Parse language from accept_language header
+        lang_parts = self.accept_language.split(',')[0].split('-')
+        primary_lang = lang_parts[0] if lang_parts else 'en'
+        full_lang = self.accept_language.split(',')[0]
+        
+        stealth_script = f"""
+        () => {{
+            // Override navigator.webdriver
+            Object.defineProperty(navigator, 'webdriver', {{
+                get: () => undefined,
+            }});
+            
+            // Override navigator.plugins to show real plugins
+            Object.defineProperty(navigator, 'plugins', {{
+                get: () => [
+                    {{ name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer', description: 'Portable Document Format' }},
+                    {{ name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: '' }},
+                    {{ name: 'Native Client', filename: 'internal-nacl-plugin', description: '' }},
+                ],
+            }});
+            
+            // Override navigator.languages with consistent value
+            Object.defineProperty(navigator, 'languages', {{
+                get: () => ['{full_lang}', '{primary_lang}'],
+            }});
+            
+            // Override navigator.platform with profile-matched value
+            Object.defineProperty(navigator, 'platform', {{
+                get: () => '{platform}',
+            }});
+            
+            // Override navigator.hardwareConcurrency
+            Object.defineProperty(navigator, 'hardwareConcurrency', {{
+                get: () => 8,
+            }});
+            
+            // Override navigator.deviceMemory
+            Object.defineProperty(navigator, 'deviceMemory', {{
+                get: () => 8,
+            }});
+            
+            // Hide automation-related properties in chrome object
+            window.chrome = {{
+                runtime: {{}},
+                loadTimes: function() {{}},
+                csi: function() {{}},
+                app: {{}},
+            }};
+            
+            // Override permissions API
+            const originalQuery = window.navigator.permissions.query;
+            window.navigator.permissions.query = (parameters) => (
+                parameters.name === 'notifications' ?
+                    Promise.resolve({{ state: Notification.permission }}) :
+                    originalQuery(parameters)
+            );
+            
+            // Spoof screen dimensions matching viewport
+            Object.defineProperty(screen, 'availWidth', {{ get: () => {screen_width} }});
+            Object.defineProperty(screen, 'availHeight', {{ get: () => {avail_height} }});
+            Object.defineProperty(screen, 'width', {{ get: () => {screen_width} }});
+            Object.defineProperty(screen, 'height', {{ get: () => {screen_height} }});
+            Object.defineProperty(screen, 'colorDepth', {{ get: () => 24 }});
+            Object.defineProperty(screen, 'pixelDepth', {{ get: () => 24 }});
+            
+            // Remove Selenium/WebDriver traces
+            delete window.callPhantom;
+            delete window._phantom;
+            delete window.phantom;
+            delete window.__nightmare;
+            delete window.domAutomation;
+            delete window.domAutomationController;
+        }}
+        """
+        
+        await self.page.add_init_script(stealth_script)
+    
+    async def _random_delay(self):
+        """Add random delay between requests to simulate human behavior."""
+        if self.config.simulate_human_behavior:
+            delay = random.uniform(
+                self.config.request_stagger_min,
+                self.config.request_stagger_max
+            )
+            await asyncio.sleep(delay)
+    
+    async def _simulate_human_scroll(self):
+        """Simulate human-like scrolling behavior."""
+        if not self.page or not self.config.simulate_human_behavior:
+            return
+        
+        try:
+            # Random scroll steps
+            scroll_steps = random.randint(2, 5)
+            for _ in range(scroll_steps):
+                scroll_amount = random.randint(100, 400)
+                await self.page.evaluate(f'window.scrollBy(0, {scroll_amount})')
+                await asyncio.sleep(random.uniform(0.1, 0.3))
+        except:
+            pass
+    
+    async def _simulate_mouse_movement(self):
+        """Simulate random mouse movements."""
+        if not self.page or not self.config.simulate_human_behavior:
+            return
+        
+        try:
+            # Random mouse movements
+            for _ in range(random.randint(2, 4)):
+                x = random.randint(100, self.viewport_width - 100)
+                y = random.randint(100, self.viewport_height - 100)
+                await self.page.mouse.move(x, y)
+                await asyncio.sleep(random.uniform(0.05, 0.15))
+        except:
+            pass
     
     async def stop(self):
         """Stop the browser instance."""
@@ -75,58 +270,143 @@ class BrowserManager:
         if response.url == self.page.url:
             self.response_headers = dict(response.headers)
     
-    async def load_page(self, url: str) -> Optional[str]:
-        """Load a page and return HTML content."""
+    async def load_page(self, url: str, retry_count: int = 0) -> Optional[str]:
+        """Load a page and return HTML content with anti-bot bypass."""
+        max_retries = self.config.max_retries
+        
         if self._use_playwright and self.page:
             try:
+                # Add initial random delay
+                await self._random_delay()
+                
                 response = await self.page.goto(
                     url,
                     timeout=self.config.timeout * 1000,
-                    wait_until='networkidle'
+                    wait_until='domcontentloaded'  # Use domcontentloaded instead of networkidle for faster loading
                 )
                 
-                if response and response.ok:
-                    # Wait a bit for dynamic content
-                    await asyncio.sleep(1)
-                    return await self.page.content()
+                if response:
+                    status = response.status
+                    
+                    # Handle successful response
+                    if response.ok:
+                        # Wait for dynamic content
+                        await asyncio.sleep(random.uniform(0.5, 1.5))
+                        
+                        # Simulate human behavior to avoid detection
+                        if self.config.simulate_human_behavior:
+                            await self._simulate_mouse_movement()
+                            await self._simulate_human_scroll()
+                        
+                        # Wait for any remaining network activity
+                        try:
+                            await self.page.wait_for_load_state('networkidle', timeout=5000)
+                        except:
+                            pass  # Continue even if networkidle times out
+                        
+                        return await self.page.content()
+                    
+                    # Handle bot detection responses (403, 429, 503)
+                    elif status in [403, 429, 503] and retry_count < max_retries:
+                        print(f"  {Colors.YELLOW}HTTP {status} - Bot detection triggered, retrying with different profile...{Colors.RESET}")
+                        
+                        # Switch to a completely new consistent profile
+                        self._select_random_profile()
+                        
+                        # Wait longer before retry
+                        await asyncio.sleep(random.uniform(2.0, 5.0))
+                        
+                        # Restart browser with new profile
+                        await self.stop()
+                        await self.start()
+                        
+                        return await self.load_page(url, retry_count + 1)
+                    else:
+                        print(f"  {Colors.RED}HTTP {status}{Colors.RESET}")
+                        return None
                 else:
-                    print(f"  {Colors.RED}Page load failed: {response.status if response else 'No response'}{Colors.RESET}")
+                    print(f"  {Colors.RED}No response received{Colors.RESET}")
                     return None
                     
             except Exception as e:
+                if retry_count < max_retries:
+                    print(f"  {Colors.YELLOW}Error, retrying ({retry_count + 1}/{max_retries}): {e}{Colors.RESET}")
+                    await asyncio.sleep(random.uniform(1.0, 3.0))
+                    return await self.load_page(url, retry_count + 1)
                 print(f"  {Colors.RED}Error loading page: {e}{Colors.RESET}")
                 return None
         else:
             # Fallback to aiohttp
-            return await self._fetch_with_aiohttp(url)
+            return await self._fetch_with_aiohttp(url, retry_count)
     
-    async def _fetch_with_aiohttp(self, url: str) -> Optional[str]:
-        """Fetch page using aiohttp (fallback)."""
+    async def _fetch_with_aiohttp(self, url: str, retry_count: int = 0) -> Optional[str]:
+        """Fetch page using aiohttp (fallback) with anti-bot headers."""
         if not HAS_AIOHTTP:
             print(f"  {Colors.RED}No HTTP client available{Colors.RESET}")
             return None
         
+        max_retries = self.config.max_retries
+        
+        # Comprehensive browser-like headers with consistent profile
+        headers = {
+            'User-Agent': self.user_agent,
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+            'Accept-Language': self.accept_language,
+            'Accept-Encoding': 'gzip, deflate, br',
+            'Cache-Control': 'max-age=0',
+            'Connection': 'keep-alive',
+            'Sec-Ch-Ua': self.sec_ch_ua,
+            'Sec-Ch-Ua-Mobile': '?0',
+            'Sec-Ch-Ua-Platform': self.sec_ch_ua_platform,
+            'Sec-Fetch-Dest': 'document',
+            'Sec-Fetch-Mode': 'navigate',
+            'Sec-Fetch-Site': 'none',
+            'Sec-Fetch-User': '?1',
+            'Upgrade-Insecure-Requests': '1',
+        }
+        
         try:
-            headers = {'User-Agent': self.config.user_agent}
-            async with aiohttp.ClientSession() as session:
-                async with session.get(url, headers=headers, timeout=self.config.timeout) as response:
+            await self._random_delay()
+            
+            timeout = aiohttp.ClientTimeout(total=self.config.timeout)
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(url, headers=headers, allow_redirects=True) as response:
                     self.response_headers = dict(response.headers)
+                    
                     if response.status == 200:
                         return await response.text()
+                    elif response.status in [403, 429, 503] and retry_count < max_retries:
+                        print(f"  {Colors.YELLOW}HTTP {response.status} - Retrying with different profile...{Colors.RESET}")
+                        self._select_random_profile()
+                        await asyncio.sleep(random.uniform(2.0, 5.0))
+                        return await self._fetch_with_aiohttp(url, retry_count + 1)
                     else:
                         print(f"  {Colors.RED}HTTP {response.status}{Colors.RESET}")
                         return None
         except Exception as e:
+            if retry_count < max_retries:
+                print(f"  {Colors.YELLOW}Fetch error, retrying: {e}{Colors.RESET}")
+                await asyncio.sleep(random.uniform(1.0, 3.0))
+                return await self._fetch_with_aiohttp(url, retry_count + 1)
             print(f"  {Colors.RED}Fetch error: {e}{Colors.RESET}")
             return None
     
     async def fetch_url(self, url: str) -> Optional[str]:
-        """Fetch a specific URL content."""
+        """Fetch a specific URL content with anti-bot headers."""
         if HAS_AIOHTTP:
             try:
-                headers = {'User-Agent': self.config.user_agent}
-                async with aiohttp.ClientSession() as session:
-                    async with session.get(url, headers=headers, timeout=10) as response:
+                await self._random_delay()
+                
+                headers = {
+                    'User-Agent': self.user_agent,
+                    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+                    'Accept-Language': self.accept_language,
+                    'Accept-Encoding': 'gzip, deflate, br',
+                }
+                
+                timeout = aiohttp.ClientTimeout(total=10)
+                async with aiohttp.ClientSession(timeout=timeout) as session:
+                    async with session.get(url, headers=headers) as response:
                         if response.status == 200:
                             return await response.text()
             except:
