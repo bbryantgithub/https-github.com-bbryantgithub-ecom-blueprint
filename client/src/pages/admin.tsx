@@ -35,7 +35,16 @@ import {
   AlertTriangle,
   TrendingUp,
   Globe,
-  Zap
+  Zap,
+  Eye,
+  ThumbsUp,
+  ThumbsDown,
+  Filter,
+  ChevronDown,
+  ChevronRight,
+  Code,
+  Image,
+  ArrowLeft
 } from "lucide-react";
 
 type Lead = {
@@ -88,6 +97,394 @@ type Audit = {
   finishedAt: string | null;
   createdAt: string;
 };
+
+type AuditFinding = {
+  id: number;
+  auditId: number;
+  featureId: string;
+  featureName: string;
+  sector: string;
+  sectorId: number;
+  passed: number;
+  score: number;
+  maxScore: number;
+  impact: string;
+  tier: string;
+  details: string | null;
+  evidence: string | null;
+  screenshotPath: string | null;
+  recommendation: string | null;
+  detectedTools: string[];
+  autoStatus: "pending" | "passed" | "failed" | "error";
+  manualStatus: "pending" | "approved" | "rejected" | "needs_review";
+  reviewerNotes: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  createdAt: string;
+};
+
+function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => void }) {
+  const queryClient = useQueryClient();
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [filterSector, setFilterSector] = useState<string>("all");
+  const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [noteText, setNoteText] = useState("");
+  const [noteForId, setNoteForId] = useState<number | null>(null);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["/api/admin/audits", auditId, "findings"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/audits/${auditId}/findings`);
+      const data = await res.json();
+      return { findings: data.findings as AuditFinding[], audit: data.audit as Audit };
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ findingId, status, notes }: { findingId: number; status: string; notes?: string }) => {
+      const res = await fetch(`/api/admin/findings/${findingId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, notes }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+    },
+  });
+
+  const batchUpdateMutation = useMutation({
+    mutationFn: async ({ findingIds, status }: { findingIds: number[]; status: string }) => {
+      const res = await fetch("/api/admin/findings/batch-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ findingIds, status }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+    },
+  });
+
+  if (isLoading) return <div className="text-center py-8">Loading findings...</div>;
+
+  const findings = data?.findings || [];
+  const audit = data?.audit;
+  
+  const sectors = [...new Set(findings.map(f => f.sector))];
+  
+  const filteredFindings = findings.filter(f => {
+    if (filterStatus !== "all" && f.manualStatus !== filterStatus) return false;
+    if (filterSector !== "all" && f.sector !== filterSector) return false;
+    return true;
+  });
+
+  const groupedBySector = filteredFindings.reduce((acc, f) => {
+    if (!acc[f.sector]) acc[f.sector] = [];
+    acc[f.sector].push(f);
+    return acc;
+  }, {} as Record<string, AuditFinding[]>);
+
+  const pendingFindings = findings.filter(f => f.manualStatus === "pending");
+  const approvedCount = findings.filter(f => f.manualStatus === "approved").length;
+  const rejectedCount = findings.filter(f => f.manualStatus === "rejected").length;
+
+  const statusColors: Record<string, string> = {
+    pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    approved: "bg-green-500/20 text-green-400 border-green-500/30",
+    rejected: "bg-rose-500/20 text-rose-400 border-rose-500/30",
+    needs_review: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+  };
+
+  const autoStatusColors: Record<string, string> = {
+    passed: "text-green-400",
+    failed: "text-rose-400",
+    error: "text-orange-400",
+    pending: "text-gray-400",
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" size="sm" onClick={onBack} data-testid="button-back-findings">
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Audits
+          </Button>
+          <h2 className="text-xl font-display">
+            Findings Review: {audit?.targetUrl && new URL(audit.targetUrl).hostname}
+          </h2>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <Badge variant="outline" className="text-yellow-400">{pendingFindings.length} pending</Badge>
+          <Badge variant="outline" className="text-green-400">{approvedCount} approved</Badge>
+          <Badge variant="outline" className="text-rose-400">{rejectedCount} rejected</Badge>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-4 items-center">
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-muted-foreground" />
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-40" data-testid="filter-status">
+              <SelectValue placeholder="Filter by status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="approved">Approved</SelectItem>
+              <SelectItem value="rejected">Rejected</SelectItem>
+              <SelectItem value="needs_review">Needs Review</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterSector} onValueChange={setFilterSector}>
+            <SelectTrigger className="w-48" data-testid="filter-sector">
+              <SelectValue placeholder="Filter by sector" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sectors</SelectItem>
+              {sectors.map(s => (
+                <SelectItem key={s} value={s}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        
+        {pendingFindings.length > 0 && (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-green-400 border-green-500/30"
+              onClick={() => batchUpdateMutation.mutate({ 
+                findingIds: pendingFindings.filter(f => f.autoStatus === 'passed').map(f => f.id), 
+                status: "approved" 
+              })}
+              disabled={batchUpdateMutation.isPending}
+              data-testid="button-approve-all-passed"
+            >
+              <ThumbsUp className="w-4 h-4 mr-1" />
+              Approve All Passed
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="text-rose-400 border-rose-500/30"
+              onClick={() => batchUpdateMutation.mutate({ 
+                findingIds: pendingFindings.filter(f => f.autoStatus === 'failed').map(f => f.id), 
+                status: "rejected" 
+              })}
+              disabled={batchUpdateMutation.isPending}
+              data-testid="button-reject-all-failed"
+            >
+              <ThumbsDown className="w-4 h-4 mr-1" />
+              Reject All Failed
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-4">
+        {Object.entries(groupedBySector).map(([sector, sectorFindings]) => (
+          <Card key={sector} className="border-white/10">
+            <CardHeader className="py-3">
+              <CardTitle className="text-lg flex items-center justify-between">
+                <span>{sector}</span>
+                <Badge variant="outline">{sectorFindings.length} checks</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {sectorFindings.map((finding) => (
+                <div 
+                  key={finding.id} 
+                  className="bg-white/5 rounded-lg border border-white/10 overflow-hidden"
+                  data-testid={`finding-${finding.id}`}
+                >
+                  <div 
+                    className="flex items-center justify-between p-3 cursor-pointer hover:bg-white/5"
+                    onClick={() => setExpandedId(expandedId === finding.id ? null : finding.id)}
+                  >
+                    <div className="flex items-center gap-3">
+                      {expandedId === finding.id ? (
+                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                      )}
+                      <div className={`w-2 h-2 rounded-full ${finding.autoStatus === 'passed' ? 'bg-green-400' : finding.autoStatus === 'failed' ? 'bg-rose-400' : 'bg-yellow-400'}`} />
+                      <span className="font-medium">{finding.featureName}</span>
+                      <span className="text-muted-foreground text-sm">{finding.featureId}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-sm ${autoStatusColors[finding.autoStatus]}`}>
+                        {finding.autoStatus}
+                      </span>
+                      <Badge className={statusColors[finding.manualStatus]}>
+                        {finding.manualStatus}
+                      </Badge>
+                      <Badge variant="outline" className="text-xs">{finding.tier}</Badge>
+                    </div>
+                  </div>
+                  
+                  {expandedId === finding.id && (
+                    <div className="border-t border-white/10 p-4 space-y-4">
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="text-muted-foreground">Score:</span>{" "}
+                          <span className="font-medium">{finding.score}/{finding.maxScore}</span>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">Impact:</span>{" "}
+                          <Badge variant="outline" className="capitalize">{finding.impact}</Badge>
+                        </div>
+                      </div>
+                      
+                      {finding.details && (
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1">Details:</div>
+                          <div className="text-sm bg-black/20 rounded p-2">{finding.details}</div>
+                        </div>
+                      )}
+                      
+                      {finding.evidence && (
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1 flex items-center gap-1">
+                            <Code className="w-4 h-4" /> Evidence:
+                          </div>
+                          <pre className="text-xs bg-black/30 rounded p-2 overflow-x-auto max-h-40 whitespace-pre-wrap">
+                            {finding.evidence}
+                          </pre>
+                        </div>
+                      )}
+                      
+                      {finding.screenshotPath && (
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1 flex items-center gap-1">
+                            <Image className="w-4 h-4" /> Screenshot:
+                          </div>
+                          <a 
+                            href={finding.screenshotPath} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="text-primary hover:underline text-sm"
+                          >
+                            View Screenshot
+                          </a>
+                        </div>
+                      )}
+                      
+                      {finding.detectedTools && finding.detectedTools.length > 0 && (
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1">Detected Tools:</div>
+                          <div className="flex flex-wrap gap-1">
+                            {finding.detectedTools.map((tool, idx) => (
+                              <Badge key={idx} variant="secondary" className="text-xs">{tool}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {finding.recommendation && (
+                        <div>
+                          <div className="text-sm text-muted-foreground mb-1">Recommendation:</div>
+                          <div className="text-sm bg-primary/10 rounded p-2">
+                            {typeof finding.recommendation === 'string' 
+                              ? JSON.parse(finding.recommendation)?.description || finding.recommendation
+                              : finding.recommendation}
+                          </div>
+                        </div>
+                      )}
+                      
+                      {finding.reviewerNotes && (
+                        <div className="bg-blue-500/10 border border-blue-500/20 rounded p-2">
+                          <div className="text-sm text-blue-400 mb-1">Reviewer Notes:</div>
+                          <div className="text-sm">{finding.reviewerNotes}</div>
+                        </div>
+                      )}
+                      
+                      <div className="flex items-center gap-2 pt-2 border-t border-white/10">
+                        <Button
+                          size="sm"
+                          variant={finding.manualStatus === "approved" ? "default" : "outline"}
+                          className="text-green-400 border-green-500/30"
+                          onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "approved" })}
+                          disabled={updateStatusMutation.isPending}
+                          data-testid={`button-approve-${finding.id}`}
+                        >
+                          <ThumbsUp className="w-4 h-4 mr-1" />
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={finding.manualStatus === "rejected" ? "default" : "outline"}
+                          className="text-rose-400 border-rose-500/30"
+                          onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "rejected" })}
+                          disabled={updateStatusMutation.isPending}
+                          data-testid={`button-reject-${finding.id}`}
+                        >
+                          <ThumbsDown className="w-4 h-4 mr-1" />
+                          Reject
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setNoteForId(finding.id);
+                            setNoteText(finding.reviewerNotes || "");
+                          }}
+                          data-testid={`button-add-note-${finding.id}`}
+                        >
+                          <Edit className="w-4 h-4 mr-1" />
+                          Add Note
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ))}
+        
+        {filteredFindings.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground">
+            No findings match the current filters.
+          </div>
+        )}
+      </div>
+      
+      <Dialog open={noteForId !== null} onOpenChange={(open) => !open && setNoteForId(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add Reviewer Notes</DialogTitle>
+          </DialogHeader>
+          <Textarea
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            placeholder="Add notes about this finding..."
+            className="min-h-[100px]"
+          />
+          <Button 
+            onClick={() => {
+              if (noteForId) {
+                updateStatusMutation.mutate({ 
+                  findingId: noteForId, 
+                  status: findings.find(f => f.id === noteForId)?.manualStatus || "needs_review",
+                  notes: noteText 
+                });
+                setNoteForId(null);
+              }
+            }}
+            disabled={updateStatusMutation.isPending}
+          >
+            Save Notes
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
 function AdminLogin({ onLogin }: { onLogin: () => void }) {
   const [username, setUsername] = useState("");
@@ -635,11 +1032,17 @@ function AuditsTable() {
   const queryClient = useQueryClient();
   const [isRunOpen, setIsRunOpen] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
+  const [findingsAuditId, setFindingsAuditId] = useState<number | null>(null);
   const [auditForm, setAuditForm] = useState({
     clientId: "",
     targetUrl: "",
     mode: "standard" as "quick" | "standard" | "deep",
   });
+  
+  // If viewing findings, render the FindingsViewer instead
+  if (findingsAuditId !== null) {
+    return <FindingsViewer auditId={findingsAuditId} onBack={() => setFindingsAuditId(null)} />;
+  }
 
   const { data: audits, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/audits"],
@@ -949,6 +1352,19 @@ function AuditsTable() {
                         </div>
                       </CardContent>
                     </Card>
+                  </div>
+
+                  <div className="flex justify-center">
+                    <Button 
+                      onClick={() => {
+                        setSelectedAudit(null);
+                        setFindingsAuditId(selectedAudit.id);
+                      }}
+                      data-testid="button-review-findings"
+                    >
+                      <Eye className="w-4 h-4 mr-2" />
+                      Review All Findings ({selectedAudit.featuresChecked || 0} checks)
+                    </Button>
                   </div>
 
                   {selectedAudit.issuesCritical !== null && selectedAudit.issuesCritical > 0 && (
