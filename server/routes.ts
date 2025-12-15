@@ -1,12 +1,13 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum } from "@shared/schema";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { sendLeadNotification } from "./email";
+import { runAudit } from "./audit-runner";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -315,6 +316,94 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting client:", error);
       res.status(500).json({ success: false, error: "Failed to delete client" });
+    }
+  });
+
+  // ========================
+  // AUDIT ENDPOINTS
+  // ========================
+
+  // Start a new audit for a client
+  app.post("/api/admin/audits", requireAdmin, async (req, res) => {
+    try {
+      const { clientId, targetUrl, mode } = req.body;
+
+      if (!clientId || !targetUrl) {
+        return res.status(400).json({ success: false, error: "clientId and targetUrl are required" });
+      }
+
+      const validMode = auditModeEnum.safeParse(mode || "standard");
+      if (!validMode.success) {
+        return res.status(400).json({ success: false, error: "Invalid mode. Must be quick, standard, or deep" });
+      }
+
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      const audit = await storage.createAudit({
+        clientId,
+        targetUrl,
+        mode: validMode.data,
+        status: "pending",
+        triggeredBy: req.session.userId,
+      });
+
+      runAudit(audit.id, targetUrl, validMode.data).catch(err => {
+        console.error(`Background audit ${audit.id} failed:`, err);
+      });
+
+      res.status(201).json({ success: true, audit });
+    } catch (error) {
+      console.error("Error starting audit:", error);
+      res.status(500).json({ success: false, error: "Failed to start audit" });
+    }
+  });
+
+  // Get all audits
+  app.get("/api/admin/audits", requireAdmin, async (req, res) => {
+    try {
+      const audits = await storage.getAllAudits();
+      res.json({ success: true, audits });
+    } catch (error) {
+      console.error("Error fetching audits:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch audits" });
+    }
+  });
+
+  // Get single audit
+  app.get("/api/admin/audits/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const audit = await storage.getAudit(id);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      res.json({ success: true, audit });
+    } catch (error) {
+      console.error("Error fetching audit:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch audit" });
+    }
+  });
+
+  // Get audits for a specific client
+  app.get("/api/admin/clients/:id/audits", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.id);
+      const client = await storage.getClient(clientId);
+      
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      const audits = await storage.getAuditsByClient(clientId);
+      res.json({ success: true, audits });
+    } catch (error) {
+      console.error("Error fetching client audits:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch client audits" });
     }
   });
 

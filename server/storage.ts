@@ -1,4 +1,4 @@
-import { users, leads, clients, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus } from "@shared/schema";
+import { users, leads, clients, audits, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -25,6 +25,13 @@ export interface IStorage {
   
   // Lead to Client conversion
   convertLeadToClient(leadId: number): Promise<Client | undefined>;
+  
+  // Audit operations
+  createAudit(audit: InsertAudit): Promise<Audit>;
+  getAudit(id: number): Promise<Audit | undefined>;
+  getAuditsByClient(clientId: number): Promise<Audit[]>;
+  getAllAudits(): Promise<Audit[]>;
+  updateAudit(id: number, data: Partial<Omit<Audit, 'id' | 'createdAt'>>): Promise<Audit | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -141,6 +148,37 @@ export class DatabaseStorage implements IStorage {
     await this.updateLeadStatus(leadId, "converted");
 
     return client;
+  }
+
+  // Audit operations
+  async createAudit(insertAudit: InsertAudit): Promise<Audit> {
+    const [audit] = await db
+      .insert(audits)
+      .values(insertAudit)
+      .returning();
+    return audit;
+  }
+
+  async getAudit(id: number): Promise<Audit | undefined> {
+    const [audit] = await db.select().from(audits).where(eq(audits.id, id));
+    return audit || undefined;
+  }
+
+  async getAuditsByClient(clientId: number): Promise<Audit[]> {
+    return db.select().from(audits).where(eq(audits.clientId, clientId)).orderBy(desc(audits.createdAt));
+  }
+
+  async getAllAudits(): Promise<Audit[]> {
+    return db.select().from(audits).orderBy(desc(audits.createdAt));
+  }
+
+  async updateAudit(id: number, data: Partial<Omit<Audit, 'id' | 'createdAt'>>): Promise<Audit | undefined> {
+    const [audit] = await db
+      .update(audits)
+      .set(data)
+      .where(eq(audits.id, id))
+      .returning();
+    return audit || undefined;
   }
 }
 
