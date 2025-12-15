@@ -25,7 +25,17 @@ import {
   DollarSign,
   Trash2,
   Edit,
-  Plus
+  Plus,
+  FileSearch,
+  Play,
+  CheckCircle,
+  XCircle,
+  Loader2,
+  ExternalLink,
+  AlertTriangle,
+  TrendingUp,
+  Globe,
+  Zap
 } from "lucide-react";
 
 type Lead = {
@@ -48,6 +58,34 @@ type Client = {
   phone: string | null;
   linkedLeadId: number | null;
   notes: string | null;
+  createdAt: string;
+};
+
+type Audit = {
+  id: number;
+  clientId: number;
+  targetUrl: string;
+  mode: "quick" | "standard" | "deep";
+  status: "pending" | "running" | "completed" | "failed";
+  overallScore: number | null;
+  grade: string | null;
+  platform: string | null;
+  region: string | null;
+  featuresChecked: number | null;
+  featuresPassed: number | null;
+  issuesCritical: number | null;
+  issuesWarning: number | null;
+  sectorScores: Record<string, number> | null;
+  technologies: Record<string, string[]> | null;
+  topRecommendations: Array<{
+    title: string;
+    description: string;
+    sector: string;
+    impact: string;
+  }> | null;
+  errorMessage: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
   createdAt: string;
 };
 
@@ -593,6 +631,399 @@ function ClientsTable() {
   );
 }
 
+function AuditsTable() {
+  const queryClient = useQueryClient();
+  const [isRunOpen, setIsRunOpen] = useState(false);
+  const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
+  const [auditForm, setAuditForm] = useState({
+    clientId: "",
+    targetUrl: "",
+    mode: "standard" as "quick" | "standard" | "deep",
+  });
+
+  const { data: audits, isLoading, refetch } = useQuery({
+    queryKey: ["/api/admin/audits"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/audits");
+      const data = await res.json();
+      return data.audits as Audit[];
+    },
+    refetchInterval: 5000,
+  });
+
+  const { data: clients } = useQuery({
+    queryKey: ["/api/admin/clients"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/clients");
+      const data = await res.json();
+      return data.clients as Client[];
+    },
+  });
+
+  const runAuditMutation = useMutation({
+    mutationFn: async (data: typeof auditForm) => {
+      const res = await fetch("/api/admin/audits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, clientId: parseInt(data.clientId) }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits"] });
+      setIsRunOpen(false);
+      setAuditForm({ clientId: "", targetUrl: "", mode: "standard" });
+    },
+  });
+
+  const statusConfig: Record<string, { icon: typeof CheckCircle; color: string; label: string }> = {
+    pending: { icon: Clock, color: "text-yellow-400", label: "Pending" },
+    running: { icon: Loader2, color: "text-blue-400", label: "Running" },
+    completed: { icon: CheckCircle, color: "text-green-400", label: "Completed" },
+    failed: { icon: XCircle, color: "text-rose-400", label: "Failed" },
+  };
+
+  const gradeColors: Record<string, string> = {
+    "A+": "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+    "A": "bg-emerald-500/20 text-emerald-400 border-emerald-500/30",
+    "B+": "bg-green-500/20 text-green-400 border-green-500/30",
+    "B": "bg-green-500/20 text-green-400 border-green-500/30",
+    "C+": "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    "C": "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    "D+": "bg-orange-500/20 text-orange-400 border-orange-500/30",
+    "D": "bg-orange-500/20 text-orange-400 border-orange-500/30",
+    "F": "bg-rose-500/20 text-rose-400 border-rose-500/30",
+  };
+
+  const getClientName = (clientId: number) => {
+    const client = clients?.find((c) => c.id === clientId);
+    return client ? `${client.name} (${client.company})` : `Client #${clientId}`;
+  };
+
+  if (isLoading) return <div className="text-center py-8">Loading...</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center">
+        <h2 className="text-xl font-display">Audits ({audits?.length || 0})</h2>
+        <div className="flex gap-2">
+          <Dialog open={isRunOpen} onOpenChange={setIsRunOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" data-testid="button-run-audit">
+                <Play className="w-4 h-4 mr-2" />
+                Run Audit
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Run Website Audit</DialogTitle>
+              </DialogHeader>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runAuditMutation.mutate(auditForm);
+                }}
+                className="space-y-4"
+              >
+                <div>
+                  <Label>Client</Label>
+                  <Select
+                    value={auditForm.clientId}
+                    onValueChange={(value) => setAuditForm({ ...auditForm, clientId: value })}
+                  >
+                    <SelectTrigger data-testid="select-audit-client">
+                      <SelectValue placeholder="Select a client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clients?.map((client) => (
+                        <SelectItem key={client.id} value={client.id.toString()}>
+                          {client.name} ({client.company})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Website URL</Label>
+                  <Input
+                    type="url"
+                    placeholder="https://example.com"
+                    value={auditForm.targetUrl}
+                    onChange={(e) => setAuditForm({ ...auditForm, targetUrl: e.target.value })}
+                    data-testid="input-audit-url"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label>Audit Mode</Label>
+                  <Select
+                    value={auditForm.mode}
+                    onValueChange={(value: "quick" | "standard" | "deep") =>
+                      setAuditForm({ ...auditForm, mode: value })
+                    }
+                  >
+                    <SelectTrigger data-testid="select-audit-mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="quick">Quick (~2-3 min)</SelectItem>
+                      <SelectItem value="standard">Standard (~5-8 min)</SelectItem>
+                      <SelectItem value="deep">Deep (~10-15 min)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={runAuditMutation.isPending || !auditForm.clientId || !auditForm.targetUrl}
+                  data-testid="button-submit-audit"
+                >
+                  {runAuditMutation.isPending ? "Starting..." : "Start Audit"}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full">
+          <thead>
+            <tr className="border-b border-white/10">
+              <th className="text-left p-3 text-muted-foreground font-medium">Client</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">URL</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Mode</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Status</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Score</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Issues</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Date</th>
+              <th className="text-left p-3 text-muted-foreground font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {audits?.map((audit) => {
+              const StatusIcon = statusConfig[audit.status]?.icon || Clock;
+              return (
+                <tr key={audit.id} className="border-b border-white/5 hover:bg-white/5" data-testid={`row-audit-${audit.id}`}>
+                  <td className="p-3 font-medium">{getClientName(audit.clientId)}</td>
+                  <td className="p-3">
+                    <a
+                      href={audit.targetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline flex items-center gap-1"
+                    >
+                      {new URL(audit.targetUrl).hostname}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </td>
+                  <td className="p-3">
+                    <Badge variant="outline" className="capitalize">
+                      {audit.mode}
+                    </Badge>
+                  </td>
+                  <td className="p-3">
+                    <div className={`flex items-center gap-2 ${statusConfig[audit.status]?.color}`}>
+                      <StatusIcon className={`w-4 h-4 ${audit.status === "running" ? "animate-spin" : ""}`} />
+                      {statusConfig[audit.status]?.label}
+                    </div>
+                  </td>
+                  <td className="p-3">
+                    {audit.status === "completed" && audit.grade ? (
+                      <Badge className={`${gradeColors[audit.grade] || "bg-gray-500/20"}`}>
+                        {audit.grade} ({audit.overallScore}%)
+                      </Badge>
+                    ) : audit.status === "failed" ? (
+                      <span className="text-rose-400 text-sm">Error</span>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </td>
+                  <td className="p-3">
+                    {audit.status === "completed" ? (
+                      <div className="flex gap-2 text-sm">
+                        {audit.issuesCritical !== null && audit.issuesCritical > 0 && (
+                          <span className="text-rose-400">{audit.issuesCritical} critical</span>
+                        )}
+                        {audit.issuesWarning !== null && audit.issuesWarning > 0 && (
+                          <span className="text-yellow-400">{audit.issuesWarning} warnings</span>
+                        )}
+                        {(audit.issuesCritical === 0 || audit.issuesCritical === null) &&
+                          (audit.issuesWarning === 0 || audit.issuesWarning === null) && (
+                            <span className="text-green-400">None</span>
+                          )}
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">-</span>
+                    )}
+                  </td>
+                  <td className="p-3 text-muted-foreground text-sm">
+                    {new Date(audit.createdAt).toLocaleDateString()}
+                  </td>
+                  <td className="p-3">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedAudit(audit)}
+                      disabled={audit.status !== "completed" && audit.status !== "failed"}
+                      data-testid={`button-view-audit-${audit.id}`}
+                    >
+                      <FileSearch className="w-4 h-4" />
+                    </Button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {(!audits || audits.length === 0) && (
+          <div className="text-center py-12 text-muted-foreground">
+            No audits yet. Run an audit on a client's website to get started.
+          </div>
+        )}
+      </div>
+
+      <Dialog open={!!selectedAudit} onOpenChange={(open) => !open && setSelectedAudit(null)}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileSearch className="w-5 h-5" />
+              Audit Results: {selectedAudit?.targetUrl && new URL(selectedAudit.targetUrl).hostname}
+            </DialogTitle>
+          </DialogHeader>
+          {selectedAudit && (
+            <div className="space-y-6">
+              {selectedAudit.status === "failed" ? (
+                <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4">
+                  <div className="flex items-center gap-2 text-rose-400 mb-2">
+                    <XCircle className="w-5 h-5" />
+                    <span className="font-medium">Audit Failed</span>
+                  </div>
+                  <p className="text-muted-foreground">{selectedAudit.errorMessage || "Unknown error occurred"}</p>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <Card className="border-white/10">
+                      <CardContent className="pt-4">
+                        <div className="text-center">
+                          <div className={`text-3xl font-bold ${gradeColors[selectedAudit.grade || ""] ? gradeColors[selectedAudit.grade || ""].split(" ")[1] : "text-white"}`}>
+                            {selectedAudit.grade || "-"}
+                          </div>
+                          <div className="text-muted-foreground text-sm">Grade</div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-white/10">
+                      <CardContent className="pt-4">
+                        <div className="text-center">
+                          <div className="text-3xl font-bold text-primary">
+                            {selectedAudit.overallScore || 0}%
+                          </div>
+                          <div className="text-muted-foreground text-sm">Score</div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-white/10">
+                      <CardContent className="pt-4">
+                        <div className="text-center">
+                          <div className="text-3xl font-bold text-green-400">
+                            {selectedAudit.featuresPassed || 0}/{selectedAudit.featuresChecked || 0}
+                          </div>
+                          <div className="text-muted-foreground text-sm">Features Passed</div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="border-white/10">
+                      <CardContent className="pt-4">
+                        <div className="text-center flex items-center justify-center gap-2">
+                          <Globe className="w-5 h-5 text-muted-foreground" />
+                          <div>
+                            <div className="font-medium">{selectedAudit.platform || "Unknown"}</div>
+                            <div className="text-muted-foreground text-sm">{selectedAudit.region || "-"}</div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+
+                  {selectedAudit.issuesCritical !== null && selectedAudit.issuesCritical > 0 && (
+                    <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4">
+                      <div className="flex items-center gap-2 text-rose-400 mb-2">
+                        <AlertTriangle className="w-5 h-5" />
+                        <span className="font-medium">{selectedAudit.issuesCritical} Critical Issues Found</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedAudit.sectorScores && Object.keys(selectedAudit.sectorScores).length > 0 && (
+                    <div>
+                      <h3 className="font-medium mb-3 flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4" />
+                        Sector Scores
+                      </h3>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        {Object.entries(selectedAudit.sectorScores).map(([sector, score]) => (
+                          <div key={sector} className="bg-white/5 rounded-lg p-3 flex justify-between items-center">
+                            <span className="text-sm">{sector}</span>
+                            <Badge variant="outline" className={score >= 70 ? "text-green-400" : score >= 40 ? "text-yellow-400" : "text-rose-400"}>
+                              {score}%
+                            </Badge>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedAudit.topRecommendations && selectedAudit.topRecommendations.length > 0 && (
+                    <div>
+                      <h3 className="font-medium mb-3 flex items-center gap-2">
+                        <Zap className="w-4 h-4" />
+                        Top Recommendations
+                      </h3>
+                      <div className="space-y-3">
+                        {selectedAudit.topRecommendations.slice(0, 5).map((rec, idx) => (
+                          <div key={idx} className="bg-white/5 rounded-lg p-4">
+                            <div className="flex items-start justify-between mb-2">
+                              <span className="font-medium">{rec.title}</span>
+                              <Badge variant="outline" className="ml-2">{rec.sector}</Badge>
+                            </div>
+                            <p className="text-muted-foreground text-sm">{rec.description}</p>
+                            <p className="text-primary text-sm mt-2">Impact: {rec.impact}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {selectedAudit.technologies && Object.keys(selectedAudit.technologies).length > 0 && (
+                    <div>
+                      <h3 className="font-medium mb-3">Detected Technologies</h3>
+                      <div className="flex flex-wrap gap-2">
+                        {Object.entries(selectedAudit.technologies).flatMap(([category, techs]) =>
+                          techs.map((tech) => (
+                            <Badge key={`${category}-${tech}`} variant="secondary">
+                              {tech}
+                            </Badge>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -653,6 +1084,10 @@ export default function AdminPage() {
               <Users className="w-4 h-4" />
               Clients
             </TabsTrigger>
+            <TabsTrigger value="audits" className="flex items-center gap-2" data-testid="tab-audits">
+              <FileSearch className="w-4 h-4" />
+              Audits
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -667,6 +1102,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <ClientsTable />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="audits">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <AuditsTable />
               </CardContent>
             </Card>
           </TabsContent>
