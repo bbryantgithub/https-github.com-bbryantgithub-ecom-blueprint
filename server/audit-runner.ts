@@ -45,13 +45,19 @@ export async function runAudit(
     startedAt: new Date(),
   });
 
-  const pythonProcess = spawn("python3", [
+  const args = [
     path.join(auditToolPath, "main.py"),
     targetUrl,
-    "--mode", mode,
-    "--output", "json",
-    "--quiet"
-  ], {
+    "--format", "json",
+  ];
+  
+  if (mode === "quick") {
+    args.push("--quick");
+  } else if (mode === "deep") {
+    args.push("--deep");
+  }
+
+  const pythonProcess = spawn("python3", args, {
     cwd: auditToolPath,
     env: { ...process.env }
   });
@@ -79,11 +85,22 @@ export async function runAudit(
         return;
       }
 
-      const result: AuditResult = JSON.parse(stdout);
+      const files = fs.readdirSync(reportsDir)
+        .filter(f => f.endsWith('.json'))
+        .map(f => ({ name: f, time: fs.statSync(path.join(reportsDir, f)).mtime.getTime() }))
+        .sort((a, b) => b.time - a.time);
+
+      if (files.length === 0) {
+        throw new Error("No JSON report file found");
+      }
+
+      const jsonReportPath = path.join(reportsDir, files[0].name);
+      const jsonContent = fs.readFileSync(jsonReportPath, 'utf-8');
+      const result = JSON.parse(jsonContent);
 
       await storage.updateAudit(auditId, {
         status: "completed",
-        overallScore: result.overall_score,
+        overallScore: Math.round(result.overall_score),
         grade: result.grade,
         platform: result.platform,
         region: result.region,
@@ -92,11 +109,10 @@ export async function runAudit(
         issuesCritical: result.issues_critical,
         issuesWarning: result.issues_warning,
         sectorScores: result.sector_scores,
-        technologies: result.technologies,
-        topRecommendations: result.top_recommendations,
-        fullResults: result.full_results,
-        htmlReportPath: result.html_report_path,
-        jsonReportPath: result.json_report_path,
+        technologies: result.technologies || {},
+        topRecommendations: result.top_recommendations || [],
+        fullResults: result,
+        jsonReportPath: jsonReportPath,
         finishedAt: new Date(),
       });
 
