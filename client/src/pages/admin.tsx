@@ -1005,11 +1005,11 @@ function AuditsTable() {
                       <h3 className="font-medium mb-3">Detected Technologies</h3>
                       <div className="flex flex-wrap gap-2">
                         {Object.entries(selectedAudit.technologies).flatMap(([category, techs]) =>
-                          techs.map((tech) => (
+                          Array.isArray(techs) ? techs.map((tech) => (
                             <Badge key={`${category}-${tech}`} variant="secondary">
                               {tech}
                             </Badge>
-                          ))
+                          )) : []
                         )}
                       </div>
                     </div>
