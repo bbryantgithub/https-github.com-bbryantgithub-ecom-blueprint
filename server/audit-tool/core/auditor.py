@@ -26,32 +26,38 @@ class AuditResult:
         self.feature_id = feature_id
         self.name = name
         self.sector_id = sector_id
+        self.sector_name = ''
         self.passed = False
         self.score = 0.0
         self.max_score = 0.0
         self.tier = 'T1-AUTO'
         self.details = ''
         self.evidence = None
+        self.evidence_html = None
         self.screenshot = None
         self.recommendation = None
         self.impact = 'medium'
         self.detected_tools = []
+        self.auto_status = 'pending'
     
     def to_dict(self) -> dict:
         return {
             'feature_id': self.feature_id,
             'name': self.name,
             'sector_id': self.sector_id,
+            'sector_name': self.sector_name,
             'passed': self.passed,
             'score': self.score,
             'max_score': self.max_score,
             'tier': self.tier,
             'details': self.details,
             'evidence': self.evidence,
+            'evidence_html': self.evidence_html,
             'screenshot': self.screenshot,
             'recommendation': self.recommendation,
             'impact': self.impact,
             'detected_tools': self.detected_tools,
+            'auto_status': self.auto_status,
         }
 
 
@@ -100,6 +106,18 @@ class EcomAuditor:
             # Collect page data
             print(f"  {Colors.DIM}Analyzing page structure...{Colors.RESET}")
             self.page_data = await self._collect_page_data()
+            
+            # Capture main page screenshot
+            self.main_screenshot = None
+            if self.browser.page:
+                import os
+                screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                os.makedirs(screenshot_dir, exist_ok=True)
+                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                screenshot_path = os.path.join(screenshot_dir, f'{self.domain.replace(".", "_")}_{timestamp}.png')
+                if await self.browser.take_screenshot(screenshot_path):
+                    self.main_screenshot = screenshot_path
+                    print(f"  {Colors.DIM}Screenshot captured{Colors.RESET}")
             
             # Run sector audits
             await self._run_all_sectors()
@@ -308,6 +326,7 @@ class EcomAuditor:
     async def _audit_sector(self, sector_id: int, sector_data: dict):
         """Audit a single sector."""
         features = sector_data.get('features', {})
+        sector_name = sector_data.get('sector_name', f'Sector {sector_id}')
         
         for feature_id, feature in features.items():
             # Check tier filter (quick mode only does T1-AUTO)
@@ -323,6 +342,7 @@ class EcomAuditor:
                 name=feature.get('name', 'Unknown'),
                 sector_id=sector_id
             )
+            result.sector_name = sector_name
             result.tier = tier
             result.max_score = feature.get('scoring', {}).get('max', 0)
             result.impact = feature.get('scoring', {}).get('weight', 'medium')
@@ -330,8 +350,11 @@ class EcomAuditor:
             # Run the check
             try:
                 await self._run_feature_check(result, feature)
+                # Set auto_status based on pass/fail
+                result.auto_status = 'passed' if result.passed else 'failed'
             except Exception as e:
                 result.details = f"Check failed: {str(e)}"
+                result.auto_status = 'error'
                 if self.config.verbose:
                     print(f"    {Colors.RED}Error checking {feature_id}: {e}{Colors.RESET}")
             
@@ -694,6 +717,8 @@ class EcomAuditor:
             },
             'technologies': self.technologies,
             'results': [r.to_dict() for r in self.results],
+            'findings': [r.to_dict() for r in self.results],
+            'main_screenshot': getattr(self, 'main_screenshot', None),
             'top_recommendations': recommendations[:10],
             'all_recommendations': recommendations,
             'industry_benchmarks': INDUSTRY_BENCHMARKS,

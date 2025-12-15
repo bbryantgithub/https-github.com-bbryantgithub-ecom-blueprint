@@ -407,5 +407,72 @@ export async function registerRoutes(
     }
   });
 
+  // Get findings for an audit
+  app.get("/api/admin/audits/:id/findings", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      res.json({ success: true, findings, audit });
+    } catch (error) {
+      console.error("Error fetching audit findings:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch audit findings" });
+    }
+  });
+
+  // Update finding status (approve/reject)
+  app.patch("/api/admin/findings/:id/status", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.id);
+      const { status, notes } = req.body;
+      
+      if (!status || !['pending', 'approved', 'rejected', 'needs_review'].includes(status)) {
+        return res.status(400).json({ success: false, error: "Invalid status" });
+      }
+
+      const userId = (req.session as any)?.userId;
+      const finding = await storage.updateFindingStatus(findingId, status, notes, userId);
+      
+      if (!finding) {
+        return res.status(404).json({ success: false, error: "Finding not found" });
+      }
+
+      res.json({ success: true, finding });
+    } catch (error) {
+      console.error("Error updating finding status:", error);
+      res.status(500).json({ success: false, error: "Failed to update finding status" });
+    }
+  });
+
+  // Batch update finding statuses
+  app.post("/api/admin/findings/batch-status", requireAdmin, async (req, res) => {
+    try {
+      const { findingIds, status, notes } = req.body;
+      
+      if (!Array.isArray(findingIds) || findingIds.length === 0) {
+        return res.status(400).json({ success: false, error: "findingIds array is required" });
+      }
+      
+      if (!status || !['pending', 'approved', 'rejected', 'needs_review'].includes(status)) {
+        return res.status(400).json({ success: false, error: "Invalid status" });
+      }
+
+      const userId = (req.session as any)?.userId;
+      const results = await Promise.all(
+        findingIds.map((id: number) => storage.updateFindingStatus(id, status, notes, userId))
+      );
+
+      res.json({ success: true, updated: results.filter(Boolean).length });
+    } catch (error) {
+      console.error("Error batch updating findings:", error);
+      res.status(500).json({ success: false, error: "Failed to batch update findings" });
+    }
+  });
+
   return httpServer;
 }

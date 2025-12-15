@@ -3,6 +3,24 @@ import { storage } from "./storage";
 import path from "path";
 import fs from "fs";
 
+interface AuditFinding {
+  feature_id: string;
+  name: string;
+  sector_id: number;
+  sector_name: string;
+  passed: boolean;
+  score: number;
+  max_score: number;
+  tier: string;
+  details: string;
+  evidence: string | null;
+  screenshot: string | null;
+  recommendation: any;
+  impact: string;
+  detected_tools: string[];
+  auto_status: string;
+}
+
 interface AuditResult {
   target_url: string;
   overall_score: number;
@@ -23,6 +41,8 @@ interface AuditResult {
     expected_impact?: Record<string, string>;
     best_tools?: string[];
   }>;
+  findings: AuditFinding[];
+  main_screenshot: string | null;
   full_results: any;
   html_report_path?: string;
   json_report_path?: string;
@@ -115,6 +135,36 @@ export async function runAudit(
         jsonReportPath: jsonReportPath,
         finishedAt: new Date(),
       });
+
+      // Save individual findings to database for manual review
+      if (result.findings && Array.isArray(result.findings)) {
+        const findingsToInsert = result.findings.map((f: AuditFinding) => ({
+          auditId: auditId,
+          featureId: f.feature_id,
+          featureName: f.name,
+          sector: f.sector_name || 'Unknown',
+          sectorId: f.sector_id,
+          passed: f.passed ? 1 : 0,
+          score: Math.round(f.score),
+          maxScore: Math.round(f.max_score),
+          impact: f.impact || 'medium',
+          tier: f.tier || 'T1-AUTO',
+          details: f.details || null,
+          evidence: f.evidence || null,
+          screenshotPath: f.screenshot || null,
+          recommendation: f.recommendation ? JSON.stringify(f.recommendation) : null,
+          detectedTools: f.detected_tools || [],
+          autoStatus: f.auto_status || 'pending',
+          manualStatus: 'pending' as const,
+        }));
+
+        try {
+          await storage.createAuditFindings(findingsToInsert);
+          console.log(`Saved ${findingsToInsert.length} findings for audit ${auditId}`);
+        } catch (findingsError) {
+          console.error(`Failed to save findings for audit ${auditId}:`, findingsError);
+        }
+      }
 
       console.log(`Audit ${auditId} completed successfully with score ${result.overall_score}`);
     } catch (parseError) {
