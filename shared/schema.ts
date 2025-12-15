@@ -128,3 +128,41 @@ export const insertAuditSchema = createInsertSchema(audits).omit({
 
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;
+
+// Finding status for manual review
+export const findingStatusEnum = z.enum(["pending", "approved", "rejected", "needs_review"]);
+export type FindingStatus = z.infer<typeof findingStatusEnum>;
+
+// Audit Findings - Individual check results with evidence
+export const auditFindings = pgTable("audit_findings", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  featureId: text("feature_id").notNull(),
+  featureName: text("feature_name").notNull(),
+  sector: text("sector").notNull(),
+  sectorId: integer("sector_id").notNull(),
+  passed: integer("passed").notNull(),
+  score: integer("score").default(0),
+  maxScore: integer("max_score").default(100),
+  impact: text("impact").default("medium"),
+  tier: text("tier").default("T1-AUTO"),
+  details: text("details"),
+  evidence: text("evidence"),
+  screenshotPath: text("screenshot_path"),
+  recommendation: text("recommendation"),
+  detectedTools: jsonb("detected_tools").$type<string[]>(),
+  autoStatus: text("auto_status").default("pending"),
+  manualStatus: text("manual_status").$type<FindingStatus>().default("pending"),
+  reviewerNotes: text("reviewer_notes"),
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAuditFindingSchema = createInsertSchema(auditFindings).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAuditFinding = z.infer<typeof insertAuditFindingSchema>;
+export type AuditFinding = typeof auditFindings.$inferSelect;

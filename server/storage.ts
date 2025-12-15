@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -32,6 +32,13 @@ export interface IStorage {
   getAuditsByClient(clientId: number): Promise<Audit[]>;
   getAllAudits(): Promise<Audit[]>;
   updateAudit(id: number, data: Partial<Omit<Audit, 'id' | 'createdAt'>>): Promise<Audit | undefined>;
+  
+  // Audit Findings operations
+  createAuditFinding(finding: InsertAuditFinding): Promise<AuditFinding>;
+  createAuditFindings(findings: InsertAuditFinding[]): Promise<AuditFinding[]>;
+  getAuditFindings(auditId: number): Promise<AuditFinding[]>;
+  getAuditFinding(id: number): Promise<AuditFinding | undefined>;
+  updateFindingStatus(id: number, status: FindingStatus, reviewerNotes?: string, reviewedBy?: string): Promise<AuditFinding | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -179,6 +186,46 @@ export class DatabaseStorage implements IStorage {
       .where(eq(audits.id, id))
       .returning();
     return audit || undefined;
+  }
+
+  // Audit Findings operations
+  async createAuditFinding(finding: InsertAuditFinding): Promise<AuditFinding> {
+    const [result] = await db
+      .insert(auditFindings)
+      .values(finding)
+      .returning();
+    return result;
+  }
+
+  async createAuditFindings(findings: InsertAuditFinding[]): Promise<AuditFinding[]> {
+    if (findings.length === 0) return [];
+    return db
+      .insert(auditFindings)
+      .values(findings)
+      .returning();
+  }
+
+  async getAuditFindings(auditId: number): Promise<AuditFinding[]> {
+    return db.select().from(auditFindings).where(eq(auditFindings.auditId, auditId)).orderBy(auditFindings.sectorId, auditFindings.featureId);
+  }
+
+  async getAuditFinding(id: number): Promise<AuditFinding | undefined> {
+    const [finding] = await db.select().from(auditFindings).where(eq(auditFindings.id, id));
+    return finding || undefined;
+  }
+
+  async updateFindingStatus(id: number, status: FindingStatus, reviewerNotes?: string, reviewedBy?: string): Promise<AuditFinding | undefined> {
+    const [finding] = await db
+      .update(auditFindings)
+      .set({ 
+        manualStatus: status, 
+        reviewerNotes: reviewerNotes || null,
+        reviewedBy: reviewedBy || null,
+        reviewedAt: new Date()
+      })
+      .where(eq(auditFindings.id, id))
+      .returning();
+    return finding || undefined;
   }
 }
 
