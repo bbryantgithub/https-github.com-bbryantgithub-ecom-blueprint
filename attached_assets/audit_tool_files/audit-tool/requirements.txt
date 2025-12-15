@@ -1,0 +1,24 @@
+# eComBlueprint Audit Tool v5.0 - Dependencies
+# Optimized for Replit deployment
+
+# Core HTTP/Web
+aiohttp>=3.9.0
+beautifulsoup4>=4.12.0
+lxml>=4.9.0
+
+# Browser automation (optional - for deep audits)
+# Uncomment if you need full browser automation
+# playwright>=1.40.0
+
+# Report generation
+weasyprint>=60.0  # For PDF reports (optional)
+
+# Data handling
+python-dateutil>=2.8.0
+
+# CLI enhancements
+colorama>=0.4.6  # Windows color support
+
+# Development tools (optional)
+# pytest>=7.4.0
+# black>=23.0.0

@@ -77,3 +77,54 @@ export const insertClientSchema = createInsertSchema(clients).omit({
 
 export type InsertClient = z.infer<typeof insertClientSchema>;
 export type Client = typeof clients.$inferSelect;
+
+// Audit status
+export const auditStatusEnum = z.enum(["pending", "running", "completed", "failed"]);
+export type AuditStatus = z.infer<typeof auditStatusEnum>;
+
+// Audit mode
+export const auditModeEnum = z.enum(["quick", "standard", "deep"]);
+export type AuditMode = z.infer<typeof auditModeEnum>;
+
+// Audits - Store website audit results for clients
+export const audits = pgTable("audits", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull(),
+  targetUrl: text("target_url").notNull(),
+  mode: text("mode").$type<AuditMode>().default("standard").notNull(),
+  status: text("status").$type<AuditStatus>().default("pending").notNull(),
+  overallScore: integer("overall_score"),
+  grade: text("grade"),
+  platform: text("platform"),
+  region: text("region"),
+  featuresChecked: integer("features_checked"),
+  featuresPassed: integer("features_passed"),
+  issuesCritical: integer("issues_critical"),
+  issuesWarning: integer("issues_warning"),
+  sectorScores: jsonb("sector_scores").$type<Record<string, number>>(),
+  technologies: jsonb("technologies").$type<Record<string, string[]>>(),
+  topRecommendations: jsonb("top_recommendations").$type<Array<{
+    title: string;
+    description: string;
+    sector: string;
+    impact: string;
+    expected_impact?: Record<string, string>;
+    best_tools?: string[];
+  }>>(),
+  fullResults: jsonb("full_results"),
+  htmlReportPath: text("html_report_path"),
+  jsonReportPath: text("json_report_path"),
+  errorMessage: text("error_message"),
+  triggeredBy: varchar("triggered_by"),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAuditSchema = createInsertSchema(audits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAudit = z.infer<typeof insertAuditSchema>;
+export type Audit = typeof audits.$inferSelect;

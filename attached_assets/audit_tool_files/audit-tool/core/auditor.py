@@ -1,0 +1,759 @@
+"""
+Main Auditor Module for eComBlueprint
+======================================
+Orchestrates all audit checks across 31 sectors with 522 features.
+"""
+
+import asyncio
+import json
+import re
+from datetime import datetime
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import urlparse, urljoin
+
+from config import (
+    Config, Colors, SECTOR_NAMES, TECH_CATEGORIES, SELECTORS,
+    get_grade, print_progress, print_check_result, print_section
+)
+from core.browser import BrowserManager, PageAnalyzer
+from data.element_definitions import ALL_SECTORS, INDUSTRY_BENCHMARKS
+
+
+class AuditResult:
+    """Container for audit results."""
+    
+    def __init__(self, feature_id: str, name: str, sector_id: int):
+        self.feature_id = feature_id
+        self.name = name
+        self.sector_id = sector_id
+        self.passed = False
+        self.score = 0.0
+        self.max_score = 0.0
+        self.tier = 'T1-AUTO'
+        self.details = ''
+        self.evidence = None
+        self.screenshot = None
+        self.recommendation = None
+        self.impact = 'medium'
+        self.detected_tools = []
+    
+    def to_dict(self) -> dict:
+        return {
+            'feature_id': self.feature_id,
+            'name': self.name,
+            'sector_id': self.sector_id,
+            'passed': self.passed,
+            'score': self.score,
+            'max_score': self.max_score,
+            'tier': self.tier,
+            'details': self.details,
+            'evidence': self.evidence,
+            'screenshot': self.screenshot,
+            'recommendation': self.recommendation,
+            'impact': self.impact,
+            'detected_tools': self.detected_tools,
+        }
+
+
+class EcomAuditor:
+    """Main e-commerce auditor class."""
+    
+    def __init__(self, config: Config):
+        self.config = config
+        self.browser = None
+        self.page_analyzer = None
+        self.results: List[AuditResult] = []
+        self.technologies = {}
+        self.page_data = {}
+        self.start_time = None
+    
+    async def audit(self, url: str) -> dict:
+        """Run full audit on the given URL."""
+        self.start_time = datetime.now()
+        self.url = url
+        self.domain = urlparse(url).netloc
+        
+        # Detect region from domain
+        self._detect_region()
+        
+        # Initialize browser
+        print(f"\n  {Colors.DIM}Initializing browser...{Colors.RESET}")
+        self.browser = BrowserManager(self.config)
+        await self.browser.start()
+        
+        try:
+            # Load main page
+            print(f"  {Colors.DIM}Loading {url}...{Colors.RESET}")
+            page_html = await self.browser.load_page(url)
+            
+            if not page_html:
+                print(f"  {Colors.RED}Failed to load page{Colors.RESET}")
+                return None
+            
+            # Initialize page analyzer
+            self.page_analyzer = PageAnalyzer(page_html, url)
+            
+            # Fetch technology data (BuiltWith API if available)
+            print(f"  {Colors.DIM}Detecting technologies...{Colors.RESET}")
+            await self._detect_technologies()
+            
+            # Collect page data
+            print(f"  {Colors.DIM}Analyzing page structure...{Colors.RESET}")
+            self.page_data = await self._collect_page_data()
+            
+            # Run sector audits
+            await self._run_all_sectors()
+            
+            # Calculate scores
+            final_results = self._calculate_final_scores()
+            
+            return final_results
+            
+        finally:
+            await self.browser.stop()
+    
+    def _detect_region(self):
+        """Detect region from domain TLD."""
+        tld = self.domain.split('.')[-1].lower()
+        
+        # South African domains
+        if tld == 'za' or self.domain.endswith('.co.za'):
+            self.config.region = 'ZA'
+            self.config.currency = 'ZAR'
+        elif tld in ['uk', 'co.uk']:
+            self.config.region = 'UK'
+            self.config.currency = 'GBP'
+        elif tld in ['au', 'com.au']:
+            self.config.region = 'AU'
+            self.config.currency = 'AUD'
+        elif tld in ['eu', 'de', 'fr', 'nl', 'be']:
+            self.config.region = 'EU'
+            self.config.currency = 'EUR'
+        else:
+            self.config.region = 'US'
+            self.config.currency = 'USD'
+        
+        if self.config.verbose:
+            print(f"  {Colors.DIM}Detected region: {self.config.region}{Colors.RESET}")
+    
+    async def _detect_technologies(self):
+        """Detect technologies using BuiltWith API and page analysis."""
+        self.technologies = {
+            'platform': None,
+            'analytics': [],
+            'marketing': [],
+            'payments': [],
+            'cdn': [],
+            'other': [],
+        }
+        
+        # Try BuiltWith API first
+        if self.config.builtwith_api_key:
+            try:
+                bw_data = await self._call_builtwith_api()
+                if bw_data:
+                    self._parse_builtwith_response(bw_data)
+            except Exception as e:
+                if self.config.verbose:
+                    print(f"  {Colors.DIM}BuiltWith API error: {e}{Colors.RESET}")
+        
+        # Supplement with page analysis
+        await self._detect_technologies_from_page()
+    
+    async def _call_builtwith_api(self) -> Optional[dict]:
+        """Call BuiltWith API for technology detection."""
+        import aiohttp
+        
+        api_url = f"https://api.builtwith.com/free1/api.json?KEY={self.config.builtwith_api_key}&LOOKUP={self.domain}"
+        
+        async with aiohttp.ClientSession() as session:
+            async with session.get(api_url, timeout=10) as response:
+                if response.status == 200:
+                    return await response.json()
+        return None
+    
+    def _parse_builtwith_response(self, data: dict):
+        """Parse BuiltWith API response."""
+        results = data.get('Results', [])
+        if not results:
+            return
+        
+        for result in results:
+            paths = result.get('Result', {}).get('Paths', [])
+            for path in paths:
+                technologies = path.get('Technologies', [])
+                for tech in technologies:
+                    name = tech.get('Name', '').lower()
+                    categories = tech.get('Categories', [])
+                    
+                    # Categorize the technology
+                    self._categorize_technology(name, categories)
+    
+    def _categorize_technology(self, name: str, categories: list):
+        """Categorize a detected technology."""
+        name_lower = name.lower()
+        
+        # Check against our tech categories
+        for category, tech_list in TECH_CATEGORIES.items():
+            for tech in tech_list:
+                if tech in name_lower:
+                    if category == 'platform':
+                        self.technologies['platform'] = name
+                    elif category in ['analytics', 'attribution']:
+                        self.technologies['analytics'].append(name)
+                    elif category in ['email_marketing', 'sms_marketing', 'popup', 'personalization']:
+                        self.technologies['marketing'].append(name)
+                    elif category in ['payment', 'bnpl']:
+                        self.technologies['payments'].append(name)
+                    elif category == 'cdn':
+                        self.technologies['cdn'].append(name)
+                    else:
+                        self.technologies['other'].append(name)
+                    return
+    
+    async def _detect_technologies_from_page(self):
+        """Detect technologies from page source analysis."""
+        html = self.page_analyzer.html
+        
+        # Platform detection
+        if 'shopify' in html.lower() or 'cdn.shopify.com' in html:
+            self.technologies['platform'] = self.technologies['platform'] or 'Shopify'
+        elif 'magento' in html.lower():
+            self.technologies['platform'] = self.technologies['platform'] or 'Magento'
+        elif 'woocommerce' in html.lower() or 'wc-' in html:
+            self.technologies['platform'] = self.technologies['platform'] or 'WooCommerce'
+        elif 'bigcommerce' in html.lower():
+            self.technologies['platform'] = self.technologies['platform'] or 'BigCommerce'
+        
+        # Script-based detection
+        script_patterns = {
+            'google analytics': [r'gtag\(', r'google-analytics\.com', r'googletagmanager\.com'],
+            'facebook pixel': [r'fbevents\.js', r'connect\.facebook\.net'],
+            'klaviyo': [r'klaviyo\.com', r'a\.klaviyo\.com'],
+            'hotjar': [r'hotjar\.com', r'static\.hotjar\.com'],
+            'clarity': [r'clarity\.ms'],
+            'intercom': [r'intercom\.io', r'widget\.intercom\.io'],
+            'zendesk': [r'zendesk\.com', r'zdassets\.com'],
+            'gorgias': [r'gorgias\.chat'],
+            'yotpo': [r'yotpo\.com', r'staticw2\.yotpo\.com'],
+            'judge.me': [r'judge\.me'],
+            'stamped': [r'stamped\.io'],
+            'cloudflare': [r'cloudflare\.com', r'cdnjs\.cloudflare\.com'],
+            'stripe': [r'stripe\.com', r'js\.stripe\.com'],
+            'paypal': [r'paypal\.com', r'paypalobjects\.com'],
+            'klarna': [r'klarna\.com', r'x\.klarnacdn\.net'],
+            'afterpay': [r'afterpay\.com', r'static\.afterpay\.com'],
+            'affirm': [r'affirm\.com', r'cdn1\.affirm\.com'],
+        }
+        
+        for tech_name, patterns in script_patterns.items():
+            for pattern in patterns:
+                if re.search(pattern, html, re.IGNORECASE):
+                    # Add to appropriate category
+                    if 'analytics' in tech_name or 'pixel' in tech_name or 'clarity' in tech_name or 'hotjar' in tech_name:
+                        if tech_name not in self.technologies['analytics']:
+                            self.technologies['analytics'].append(tech_name)
+                    elif any(x in tech_name for x in ['stripe', 'paypal', 'klarna', 'afterpay', 'affirm']):
+                        if tech_name not in self.technologies['payments']:
+                            self.technologies['payments'].append(tech_name)
+                    elif 'cloudflare' in tech_name:
+                        if tech_name not in self.technologies['cdn']:
+                            self.technologies['cdn'].append(tech_name)
+                    else:
+                        if tech_name not in self.technologies['marketing']:
+                            self.technologies['marketing'].append(tech_name)
+                    break
+    
+    async def _collect_page_data(self) -> dict:
+        """Collect various page data for analysis."""
+        data = {
+            'title': self.page_analyzer.get_title(),
+            'meta_description': self.page_analyzer.get_meta_description(),
+            'canonical': self.page_analyzer.get_canonical(),
+            'h1_tags': self.page_analyzer.get_h1_tags(),
+            'images': self.page_analyzer.get_images(),
+            'links': self.page_analyzer.get_links(),
+            'scripts': self.page_analyzer.get_scripts(),
+            'structured_data': self.page_analyzer.get_structured_data(),
+            'has_ssl': self.url.startswith('https'),
+            'response_headers': await self.browser.get_response_headers(),
+        }
+        
+        # Check for specific elements
+        for selector_name, selectors in SELECTORS.items():
+            data[f'has_{selector_name}'] = self.page_analyzer.has_any_selector(selectors)
+        
+        return data
+    
+    async def _run_all_sectors(self):
+        """Run audits for all sectors."""
+        total_sectors = len(ALL_SECTORS)
+        
+        for idx, (sector_id, sector_data) in enumerate(ALL_SECTORS.items()):
+            sector_name = sector_data.get('sector_name', f'Sector {sector_id}')
+            
+            # Check sector filter
+            if self.config.sector_filter:
+                sector_key = sector_name.lower().replace(' ', '_').replace('&', '').replace('/', '_')
+                if not any(f in sector_key for f in self.config.sector_filter):
+                    continue
+            
+            print_progress(idx + 1, total_sectors, f"Auditing:", sector_name)
+            
+            # Run sector checks
+            await self._audit_sector(sector_id, sector_data)
+        
+        print()  # Newline after progress
+    
+    async def _audit_sector(self, sector_id: int, sector_data: dict):
+        """Audit a single sector."""
+        features = sector_data.get('features', {})
+        
+        for feature_id, feature in features.items():
+            # Check tier filter (quick mode only does T1-AUTO)
+            tier = feature.get('tier', 'T3-HUMAN')
+            if self.config.audit_mode == 'quick' and tier != 'T1-AUTO':
+                continue
+            if self.config.audit_mode == 'standard' and tier == 'T3-HUMAN':
+                continue
+            
+            # Create result object
+            result = AuditResult(
+                feature_id=feature_id,
+                name=feature.get('name', 'Unknown'),
+                sector_id=sector_id
+            )
+            result.tier = tier
+            result.max_score = feature.get('scoring', {}).get('max', 0)
+            result.impact = feature.get('scoring', {}).get('weight', 'medium')
+            
+            # Run the check
+            try:
+                await self._run_feature_check(result, feature)
+            except Exception as e:
+                result.details = f"Check failed: {str(e)}"
+                if self.config.verbose:
+                    print(f"    {Colors.RED}Error checking {feature_id}: {e}{Colors.RESET}")
+            
+            self.results.append(result)
+    
+    async def _run_feature_check(self, result: AuditResult, feature: dict):
+        """Run a single feature check."""
+        detection = feature.get('detection_method', {})
+        detection_type = detection.get('type', 'manual')
+        
+        # Route to appropriate check method
+        if detection_type == 'builtwith':
+            self._check_via_builtwith(result, feature)
+        elif detection_type == 'builtwith + scraper':
+            self._check_via_builtwith_and_scraper(result, feature)
+        elif detection_type == 'scraper':
+            self._check_via_scraper(result, feature)
+        elif detection_type == 'file_fetch':
+            await self._check_via_file_fetch(result, feature)
+        elif detection_type == 'api':
+            await self._check_via_api(result, feature)
+        elif detection_type == 'technical':
+            self._check_technical(result, feature)
+        elif detection_type == 'viewport_test':
+            await self._check_viewport(result, feature)
+        elif detection_type == 'behavioral_test':
+            await self._check_behavioral(result, feature)
+        elif detection_type == 'page_analysis':
+            self._check_page_analysis(result, feature)
+        else:
+            # Manual check - flag for review
+            result.details = "Requires manual verification"
+            result.score = result.max_score * 0.5  # Assume average
+    
+    def _check_via_builtwith(self, result: AuditResult, feature: dict):
+        """Check using BuiltWith detected technologies."""
+        detection = feature.get('detection_method', {})
+        tech_list = detection.get('technologies', [])
+        
+        # Check if any technology is detected
+        all_detected = []
+        for tech_list_item in self.technologies.values():
+            if isinstance(tech_list_item, list):
+                all_detected.extend([t.lower() for t in tech_list_item])
+            elif tech_list_item:
+                all_detected.append(tech_list_item.lower())
+        
+        found = []
+        for tech in tech_list:
+            if any(tech.lower() in detected for detected in all_detected):
+                found.append(tech)
+        
+        if found:
+            result.passed = True
+            result.score = result.max_score
+            result.detected_tools = found
+            result.details = f"Detected: {', '.join(found)}"
+        else:
+            result.passed = False
+            result.score = 0
+            result.recommendation = feature.get('best_tools', [])
+    
+    def _check_via_builtwith_and_scraper(self, result: AuditResult, feature: dict):
+        """Check using both BuiltWith and DOM scraping."""
+        detection = feature.get('detection_method', {})
+        
+        # First try BuiltWith
+        self._check_via_builtwith(result, feature)
+        
+        # If not found, try scraping
+        if not result.passed:
+            selectors = detection.get('selectors', [])
+            text_patterns = detection.get('text_patterns', [])
+            
+            # Check selectors
+            if selectors and self.page_analyzer.has_any_selector(selectors):
+                result.passed = True
+                result.score = result.max_score
+                result.details = "Detected via page elements"
+                return
+            
+            # Check text patterns
+            if text_patterns:
+                html_lower = self.page_analyzer.html.lower()
+                for pattern in text_patterns:
+                    if pattern.lower() in html_lower:
+                        result.passed = True
+                        result.score = result.max_score
+                        result.details = f"Detected text pattern: {pattern}"
+                        return
+    
+    def _check_via_scraper(self, result: AuditResult, feature: dict):
+        """Check using DOM scraping only."""
+        detection = feature.get('detection_method', {})
+        selectors = detection.get('selectors', [])
+        patterns = detection.get('patterns', detection.get('text_patterns', []))
+        
+        # Check selectors
+        if selectors:
+            found_selector = self.page_analyzer.find_selector(selectors)
+            if found_selector:
+                result.passed = True
+                result.score = result.max_score
+                result.details = f"Found element: {found_selector}"
+                return
+        
+        # Check text patterns
+        if patterns:
+            html_lower = self.page_analyzer.html.lower()
+            for pattern in patterns:
+                if pattern.lower() in html_lower:
+                    result.passed = True
+                    result.score = result.max_score
+                    result.details = f"Found pattern: {pattern}"
+                    return
+        
+        result.passed = False
+        result.score = 0
+    
+    async def _check_via_file_fetch(self, result: AuditResult, feature: dict):
+        """Check by fetching a specific file (robots.txt, sitemap.xml, etc)."""
+        detection = feature.get('detection_method', {})
+        file_path = detection.get('url', '')
+        
+        if not file_path:
+            return
+        
+        full_url = urljoin(self.url, file_path)
+        
+        try:
+            content = await self.browser.fetch_url(full_url)
+            if content:
+                result.passed = True
+                result.score = result.max_score
+                result.details = f"File found: {file_path}"
+                
+                # Additional validation
+                if 'sitemap' in file_path and '<?xml' not in content:
+                    result.score = result.max_score * 0.5
+                    result.details = "Sitemap exists but may have issues"
+            else:
+                result.passed = False
+                result.score = 0
+                result.details = f"File not found: {file_path}"
+        except Exception as e:
+            result.details = f"Error checking {file_path}: {e}"
+    
+    async def _check_via_api(self, result: AuditResult, feature: dict):
+        """Check using external API (PageSpeed, etc)."""
+        detection = feature.get('detection_method', {})
+        api_source = detection.get('source', '')
+        
+        if 'pagespeed' in api_source.lower():
+            await self._check_pagespeed(result, feature)
+        else:
+            result.details = "API check not implemented"
+    
+    async def _check_pagespeed(self, result: AuditResult, feature: dict):
+        """Check PageSpeed Insights metrics."""
+        import aiohttp
+        
+        api_key = self.config.pagespeed_api_key or ''
+        strategy = 'mobile'  # or 'desktop'
+        
+        api_url = f"https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url={self.url}&strategy={strategy}"
+        if api_key:
+            api_url += f"&key={api_key}"
+        
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(api_url, timeout=60) as response:
+                    if response.status == 200:
+                        data = await response.json()
+                        
+                        # Extract Core Web Vitals
+                        lighthouse = data.get('lighthouseResult', {})
+                        audits = lighthouse.get('audits', {})
+                        
+                        # Get specific metric based on feature
+                        metric_map = {
+                            'LCP': 'largest-contentful-paint',
+                            'INP': 'interactive',  # Closest proxy
+                            'CLS': 'cumulative-layout-shift',
+                            'FCP': 'first-contentful-paint',
+                            'TTFB': 'server-response-time',
+                            'TBT': 'total-blocking-time',
+                        }
+                        
+                        feature_name = feature.get('name', '')
+                        for metric_key, audit_key in metric_map.items():
+                            if metric_key in feature_name:
+                                audit = audits.get(audit_key, {})
+                                score = audit.get('score', 0)
+                                display_value = audit.get('displayValue', 'N/A')
+                                
+                                result.passed = score >= 0.75
+                                result.score = result.max_score * score
+                                result.details = f"{metric_key}: {display_value}"
+                                return
+                        
+                        # Default: use overall performance score
+                        perf_score = lighthouse.get('categories', {}).get('performance', {}).get('score', 0)
+                        result.passed = perf_score >= 0.75
+                        result.score = result.max_score * perf_score
+                        result.details = f"Performance score: {perf_score * 100:.0f}%"
+                    else:
+                        result.details = f"PageSpeed API error: {response.status}"
+        except Exception as e:
+            result.details = f"PageSpeed check failed: {e}"
+    
+    def _check_technical(self, result: AuditResult, feature: dict):
+        """Technical infrastructure checks."""
+        detection = feature.get('detection_method', {})
+        check_type = detection.get('check', '')
+        
+        if 'https' in check_type.lower() or 'ssl' in check_type.lower():
+            result.passed = self.page_data.get('has_ssl', False)
+            result.score = result.max_score if result.passed else 0
+            result.details = "HTTPS enabled" if result.passed else "HTTPS not enabled"
+        
+        elif 'http/2' in check_type.lower() or 'http/3' in check_type.lower():
+            # Check response headers for protocol
+            headers = self.page_data.get('response_headers', {})
+            # This would need actual HTTP/2 detection which requires browser-level access
+            result.details = "HTTP protocol check requires advanced detection"
+        
+        elif 'gzip' in check_type.lower() or 'brotli' in check_type.lower():
+            headers = self.page_data.get('response_headers', {})
+            content_encoding = headers.get('content-encoding', '').lower()
+            result.passed = 'gzip' in content_encoding or 'br' in content_encoding
+            result.score = result.max_score if result.passed else 0
+            result.details = f"Compression: {content_encoding or 'none detected'}"
+    
+    async def _check_viewport(self, result: AuditResult, feature: dict):
+        """Check mobile viewport compatibility."""
+        # This would ideally use a mobile viewport test
+        # For now, check for viewport meta tag
+        html = self.page_analyzer.html
+        
+        has_viewport = 'viewport' in html.lower() and 'width=device-width' in html.lower()
+        
+        result.passed = has_viewport
+        result.score = result.max_score if result.passed else 0
+        result.details = "Viewport meta tag configured" if result.passed else "Missing viewport configuration"
+    
+    async def _check_behavioral(self, result: AuditResult, feature: dict):
+        """Check behavioral elements (popups, exit intent, etc)."""
+        detection = feature.get('detection_method', {})
+        check_desc = detection.get('check', '')
+        
+        # For behavioral checks, we look for the scripts/elements that would trigger them
+        if 'popup' in check_desc.lower() or 'exit' in check_desc.lower():
+            # Check for popup tools
+            popup_detected = False
+            for tech in self.technologies.get('marketing', []):
+                if any(x in tech.lower() for x in ['privy', 'justuno', 'optinmonster', 'wheelio', 'popup']):
+                    popup_detected = True
+                    result.detected_tools.append(tech)
+            
+            # Also check DOM
+            if self.page_data.get('has_popup', False):
+                popup_detected = True
+            
+            result.passed = popup_detected
+            result.score = result.max_score if result.passed else 0
+            result.details = "Popup functionality detected" if result.passed else "No popup tools detected"
+    
+    def _check_page_analysis(self, result: AuditResult, feature: dict):
+        """Deep page content analysis."""
+        detection = feature.get('detection_method', {})
+        indicators = detection.get('indicators', [])
+        
+        found_indicators = []
+        html_lower = self.page_analyzer.html.lower()
+        
+        for indicator in indicators:
+            if indicator.lower() in html_lower:
+                found_indicators.append(indicator)
+        
+        if found_indicators:
+            result.passed = True
+            result.score = result.max_score * (len(found_indicators) / len(indicators))
+            result.details = f"Found: {', '.join(found_indicators)}"
+        else:
+            result.passed = False
+            result.score = 0
+    
+    def _calculate_final_scores(self) -> dict:
+        """Calculate final scores and generate summary."""
+        sector_scores = {}
+        sector_max_scores = {}
+        
+        # Calculate per-sector scores
+        for result in self.results:
+            sector_name = SECTOR_NAMES.get(result.sector_id, f'Sector {result.sector_id}')
+            
+            if sector_name not in sector_scores:
+                sector_scores[sector_name] = 0
+                sector_max_scores[sector_name] = 0
+            
+            sector_scores[sector_name] += result.score
+            sector_max_scores[sector_name] += result.max_score
+        
+        # Calculate percentages
+        sector_percentages = {}
+        for sector_name in sector_scores:
+            max_score = sector_max_scores[sector_name]
+            if max_score > 0:
+                sector_percentages[sector_name] = (sector_scores[sector_name] / max_score) * 100
+            else:
+                sector_percentages[sector_name] = 0
+        
+        # Calculate weighted overall score
+        total_weighted_score = 0
+        total_weight = 0
+        
+        for sector_name, percentage in sector_percentages.items():
+            # Find sector weight
+            weight = 1.0
+            for sector_id, name in SECTOR_NAMES.items():
+                if name == sector_name:
+                    weight = ALL_SECTORS.get(sector_id, {}).get('sector_weight', 1.0)
+                    break
+            
+            total_weighted_score += percentage * weight
+            total_weight += weight
+        
+        overall_score = total_weighted_score / total_weight if total_weight > 0 else 0
+        grade, grade_desc = get_grade(overall_score)
+        
+        # Count issues
+        critical_issues = sum(1 for r in self.results if not r.passed and r.impact == 'critical')
+        warning_issues = sum(1 for r in self.results if not r.passed and r.impact in ['high', 'medium'])
+        
+        # Generate recommendations
+        recommendations = self._generate_recommendations()
+        
+        return {
+            'url': self.url,
+            'domain': self.domain,
+            'region': self.config.region,
+            'audit_date': datetime.now().isoformat(),
+            'audit_mode': self.config.audit_mode,
+            'platform': self.technologies.get('platform', 'Unknown'),
+            'overall_score': overall_score,
+            'grade': grade,
+            'grade_description': grade_desc,
+            'features_checked': len(self.results),
+            'features_passed': sum(1 for r in self.results if r.passed),
+            'issues_critical': critical_issues,
+            'issues_warning': warning_issues,
+            'sector_scores': sector_percentages,
+            'sector_details': {
+                sector_name: {
+                    'score': sector_scores[sector_name],
+                    'max_score': sector_max_scores[sector_name],
+                    'percentage': sector_percentages[sector_name],
+                }
+                for sector_name in sector_scores
+            },
+            'technologies': self.technologies,
+            'results': [r.to_dict() for r in self.results],
+            'top_recommendations': recommendations[:10],
+            'all_recommendations': recommendations,
+            'industry_benchmarks': INDUSTRY_BENCHMARKS,
+        }
+    
+    def _generate_recommendations(self) -> list:
+        """Generate prioritized recommendations from failed checks."""
+        recommendations = []
+        
+        for result in self.results:
+            if not result.passed:
+                # Get feature data
+                feature = None
+                for sector_data in ALL_SECTORS.values():
+                    features = sector_data.get('features', {})
+                    if result.feature_id in features:
+                        feature = features[result.feature_id]
+                        break
+                
+                if not feature:
+                    continue
+                
+                # Build recommendation
+                rec = {
+                    'feature_id': result.feature_id,
+                    'title': result.name,
+                    'sector': SECTOR_NAMES.get(result.sector_id, 'Unknown'),
+                    'impact': result.impact,
+                    'description': feature.get('why_it_matters', feature.get('definition', '')),
+                    'expected_impact': feature.get('expected_impact', {}),
+                    'best_tools': feature.get('best_tools', []),
+                    'benchmark': feature.get('typical_benchmark', {}),
+                    'priority_score': self._calculate_priority(result, feature),
+                }
+                recommendations.append(rec)
+        
+        # Sort by priority
+        recommendations.sort(key=lambda x: x['priority_score'], reverse=True)
+        
+        return recommendations
+    
+    def _calculate_priority(self, result: AuditResult, feature: dict) -> float:
+        """Calculate recommendation priority score."""
+        # Base score on impact level
+        impact_scores = {
+            'critical': 100,
+            'high': 75,
+            'medium': 50,
+            'low': 25,
+        }
+        score = impact_scores.get(result.impact, 50)
+        
+        # Boost for high max_score features
+        score += result.max_score * 2
+        
+        # Boost based on expected impact
+        expected = feature.get('expected_impact', {})
+        if 'conversion' in str(expected).lower():
+            score += 20
+        if 'revenue' in str(expected).lower():
+            score += 25
+        
+        return score
