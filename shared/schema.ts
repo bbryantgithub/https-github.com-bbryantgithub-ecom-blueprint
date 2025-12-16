@@ -133,6 +133,10 @@ export type Audit = typeof audits.$inferSelect;
 export const findingStatusEnum = z.enum(["pending", "approved", "rejected", "needs_review"]);
 export type FindingStatus = z.infer<typeof findingStatusEnum>;
 
+// Evidence source enum - tracks where evidence came from
+export const evidenceSourceEnum = z.enum(["dom_detection", "api_response", "screenshot_analysis", "manual_input", "html_content", "network_request", "javascript_check"]);
+export type EvidenceSource = z.infer<typeof evidenceSourceEnum>;
+
 // Audit Findings - Individual check results with evidence
 export const auditFindings = pgTable("audit_findings", {
   id: serial("id").primaryKey(),
@@ -148,6 +152,7 @@ export const auditFindings = pgTable("audit_findings", {
   tier: text("tier").default("T1-AUTO"),
   details: text("details"),
   evidence: text("evidence"),
+  evidenceSource: text("evidence_source").$type<EvidenceSource>().default("dom_detection"),
   screenshotPath: text("screenshot_path"),
   recommendation: text("recommendation"),
   detectedTools: jsonb("detected_tools").$type<string[]>(),

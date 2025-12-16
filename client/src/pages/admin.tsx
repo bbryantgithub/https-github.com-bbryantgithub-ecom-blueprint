@@ -52,7 +52,9 @@ import {
   History,
   Send,
   Target,
-  RotateCcw
+  RotateCcw,
+  LayoutGrid,
+  FileText
 } from "lucide-react";
 
 type Lead = {
@@ -106,6 +108,8 @@ type Audit = {
   createdAt: string;
 };
 
+type EvidenceSource = "dom_detection" | "api_response" | "screenshot_analysis" | "manual_input" | "html_content" | "network_request" | "javascript_check";
+
 type AuditFinding = {
   id: number;
   auditId: number;
@@ -120,6 +124,7 @@ type AuditFinding = {
   tier: string;
   details: string | null;
   evidence: string | null;
+  evidenceSource: EvidenceSource | null;
   screenshotPath: string | null;
   recommendation: string | null;
   detectedTools: string[];
@@ -684,6 +689,107 @@ function ValidationPanel({
   );
 }
 
+function EvidenceCell({ finding, compact = false }: { finding: AuditFinding; compact?: boolean }) {
+  const [showPreview, setShowPreview] = useState(false);
+  
+  const sourceLabels: Record<string, { label: string; color: string }> = {
+    dom_detection: { label: "DOM", color: "bg-blue-500/20 text-blue-400" },
+    api_response: { label: "API", color: "bg-purple-500/20 text-purple-400" },
+    screenshot_analysis: { label: "Screenshot", color: "bg-cyan-500/20 text-cyan-400" },
+    manual_input: { label: "Manual", color: "bg-orange-500/20 text-orange-400" },
+    html_content: { label: "HTML", color: "bg-green-500/20 text-green-400" },
+    network_request: { label: "Network", color: "bg-pink-500/20 text-pink-400" },
+    javascript_check: { label: "JS", color: "bg-yellow-500/20 text-yellow-400" },
+  };
+  
+  const source = finding.evidenceSource || "dom_detection";
+  const sourceInfo = sourceLabels[source] || sourceLabels.dom_detection;
+  
+  if (compact) {
+    return (
+      <div className="flex items-center gap-2">
+        {finding.screenshotPath && (
+          <Dialog open={showPreview} onOpenChange={setShowPreview}>
+            <DialogTrigger asChild>
+              <button className="relative w-10 h-10 bg-black/30 rounded border border-white/10 overflow-hidden hover:border-primary/50 transition-colors">
+                <img 
+                  src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+                  alt="Evidence"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 hover:opacity-100 transition-opacity">
+                  <Eye className="w-4 h-4" />
+                </div>
+              </button>
+            </DialogTrigger>
+            <DialogContent className="max-w-4xl">
+              <DialogHeader>
+                <DialogTitle>{finding.featureName} - Evidence Screenshot</DialogTitle>
+              </DialogHeader>
+              <img 
+                src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+                alt="Full evidence"
+                className="w-full rounded-lg"
+              />
+            </DialogContent>
+          </Dialog>
+        )}
+        {finding.evidence && (
+          <div className="flex-1 min-w-0">
+            <div className="text-xs text-muted-foreground truncate max-w-[200px]" title={finding.evidence}>
+              {finding.evidence.slice(0, 50)}{finding.evidence.length > 50 ? "..." : ""}
+            </div>
+          </div>
+        )}
+        {!finding.screenshotPath && !finding.evidence && (
+          <span className="text-xs text-muted-foreground">No evidence</span>
+        )}
+      </div>
+    );
+  }
+  
+  return (
+    <div className="space-y-2">
+      {finding.screenshotPath && (
+        <div className="relative bg-black/30 rounded-lg overflow-hidden">
+          <img 
+            src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+            alt={`Screenshot showing ${finding.featureName}`}
+            className="max-w-full max-h-64 object-contain mx-auto"
+          />
+        </div>
+      )}
+      {finding.evidence && (
+        <pre className="text-xs bg-black/30 rounded p-2 overflow-x-auto max-h-40 whitespace-pre-wrap">
+          {finding.evidence}
+        </pre>
+      )}
+    </div>
+  );
+}
+
+function SourceBadge({ finding }: { finding: AuditFinding }) {
+  const sourceLabels: Record<string, { label: string; color: string }> = {
+    dom_detection: { label: "DOM", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+    api_response: { label: "API", color: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
+    screenshot_analysis: { label: "Screenshot", color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
+    manual_input: { label: "Manual", color: "bg-orange-500/20 text-orange-400 border-orange-500/30" },
+    html_content: { label: "HTML", color: "bg-green-500/20 text-green-400 border-green-500/30" },
+    network_request: { label: "Network", color: "bg-pink-500/20 text-pink-400 border-pink-500/30" },
+    javascript_check: { label: "JS", color: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" },
+  };
+  
+  const source = finding.evidenceSource || "dom_detection";
+  const sourceInfo = sourceLabels[source] || sourceLabels.dom_detection;
+  
+  return (
+    <div className="flex flex-col gap-1">
+      <Badge className={`${sourceInfo.color} text-xs`}>{sourceInfo.label}</Badge>
+      <Badge variant="outline" className="text-xs">{finding.tier}</Badge>
+    </div>
+  );
+}
+
 function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => void }) {
   const queryClient = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -692,6 +798,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const [noteText, setNoteText] = useState("");
   const [noteForId, setNoteForId] = useState<number | null>(null);
   const [validationFinding, setValidationFinding] = useState<AuditFinding | null>(null);
+  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
 
   const { data, isLoading } = useQuery({
     queryKey: ["/api/admin/audits", auditId, "findings"],
@@ -735,7 +842,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const findings = data?.findings || [];
   const audit = data?.audit;
   
-  const sectors = [...new Set(findings.map(f => f.sector))];
+  const sectors = Array.from(new Set(findings.map(f => f.sector)));
   
   const filteredFindings = findings.filter(f => {
     if (filterStatus !== "all" && f.manualStatus !== filterStatus) return false;
@@ -852,9 +959,162 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             </Button>
           </div>
         )}
+        
+        <div className="flex gap-1 ml-auto">
+          <Button
+            size="sm"
+            variant={viewMode === "table" ? "default" : "ghost"}
+            onClick={() => setViewMode("table")}
+            data-testid="button-view-table"
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant={viewMode === "cards" ? "default" : "ghost"}
+            onClick={() => setViewMode("cards")}
+            data-testid="button-view-cards"
+          >
+            <FileText className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
 
-      <div className="space-y-4">
+      {viewMode === "table" ? (
+        <div className="border border-white/10 rounded-lg overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-white/5 border-b border-white/10">
+                <tr>
+                  <th className="text-left p-3 font-medium">Test</th>
+                  <th className="text-left p-3 font-medium">Result</th>
+                  <th className="text-left p-3 font-medium">Scoring</th>
+                  <th className="text-left p-3 font-medium">Sector</th>
+                  <th className="text-left p-3 font-medium">Evidence</th>
+                  <th className="text-left p-3 font-medium">Source</th>
+                  <th className="text-left p-3 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredFindings.map((finding) => (
+                  <tr 
+                    key={finding.id} 
+                    className="border-b border-white/5 hover:bg-white/5"
+                    data-testid={`row-finding-${finding.id}`}
+                  >
+                    <td className="p-3">
+                      <div className="flex flex-col">
+                        <span className="font-medium">{finding.featureName}</span>
+                        <span className="text-xs text-muted-foreground">{finding.featureId}</span>
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center gap-2">
+                          <div className={`w-2 h-2 rounded-full ${finding.autoStatus === 'passed' ? 'bg-green-400' : finding.autoStatus === 'failed' ? 'bg-rose-400' : 'bg-yellow-400'}`} />
+                          <span className={autoStatusColors[finding.autoStatus]}>{finding.autoStatus}</span>
+                        </div>
+                        <Badge className={`${statusColors[finding.manualStatus]} text-xs w-fit`}>
+                          {finding.manualStatus}
+                        </Badge>
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <div className="flex flex-col">
+                        <span className="font-medium">{finding.score}/{finding.maxScore}</span>
+                        <div className="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                          <div 
+                            className={`h-full rounded-full ${finding.score >= finding.maxScore * 0.7 ? 'bg-green-400' : finding.score >= finding.maxScore * 0.4 ? 'bg-yellow-400' : 'bg-rose-400'}`}
+                            style={{ width: `${(finding.score / finding.maxScore) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                    </td>
+                    <td className="p-3">
+                      <EvidenceCell finding={finding} compact />
+                    </td>
+                    <td className="p-3">
+                      <SourceBadge finding={finding} />
+                    </td>
+                    <td className="p-3">
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-green-400"
+                          onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "approved" })}
+                          disabled={updateStatusMutation.isPending}
+                          data-testid={`button-approve-${finding.id}`}
+                        >
+                          <ThumbsUp className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-rose-400"
+                          onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "rejected" })}
+                          disabled={updateStatusMutation.isPending}
+                          data-testid={`button-reject-${finding.id}`}
+                        >
+                          <ThumbsDown className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-cyan-400"
+                          onClick={() => setValidationFinding(finding)}
+                          data-testid={`button-validate-${finding.id}`}
+                        >
+                          <Target className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          onClick={() => setExpandedId(expandedId === finding.id ? null : finding.id)}
+                          data-testid={`button-expand-${finding.id}`}
+                        >
+                          {expandedId === finding.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                        </Button>
+                      </div>
+                      {expandedId === finding.id && (
+                        <div className="mt-2 p-2 bg-white/5 rounded text-xs space-y-2">
+                          {finding.details && <div><span className="text-muted-foreground">Details:</span> {finding.details}</div>}
+                          {finding.recommendation && (
+                            <div>
+                              <span className="text-muted-foreground">Recommendation:</span>{" "}
+                              {typeof finding.recommendation === 'string' 
+                                ? (finding.recommendation.startsWith('{') ? JSON.parse(finding.recommendation)?.description : finding.recommendation)
+                                : finding.recommendation}
+                            </div>
+                          )}
+                          {finding.detectedTools && finding.detectedTools.length > 0 && (
+                            <div className="flex gap-1 flex-wrap">
+                              <span className="text-muted-foreground">Tools:</span>
+                              {finding.detectedTools.map((tool, idx) => (
+                                <Badge key={idx} variant="secondary" className="text-xs">{tool}</Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {filteredFindings.length === 0 && (
+            <div className="text-center py-12 text-muted-foreground">
+              No findings match the current filters.
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-4">
         {Object.entries(groupedBySector).map(([sector, sectorFindings]) => (
           <Card key={sector} className="border-white/10">
             <CardHeader className="py-3">
@@ -1050,6 +1310,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </div>
         )}
       </div>
+      )}
       
       <Dialog open={noteForId !== null} onOpenChange={(open) => !open && setNoteForId(null)}>
         <DialogContent>
