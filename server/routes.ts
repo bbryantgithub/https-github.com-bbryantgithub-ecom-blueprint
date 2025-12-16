@@ -474,5 +474,31 @@ export async function registerRoutes(
     }
   });
 
+  // Serve screenshot files
+  app.get("/api/screenshots/*", requireAdmin, async (req, res) => {
+    try {
+      const filePath = decodeURIComponent(req.params[0] || "");
+      
+      // Security: prevent path traversal
+      if (filePath.includes("..") || !filePath.includes("screenshots")) {
+        return res.status(400).json({ success: false, error: "Invalid path" });
+      }
+      
+      const path = await import("path");
+      const fs = await import("fs");
+      
+      // Check if file exists
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ success: false, error: "Screenshot not found" });
+      }
+      
+      // Send the file
+      res.sendFile(path.resolve(filePath));
+    } catch (error) {
+      console.error("Error serving screenshot:", error);
+      res.status(500).json({ success: false, error: "Failed to serve screenshot" });
+    }
+  });
+
   return httpServer;
 }

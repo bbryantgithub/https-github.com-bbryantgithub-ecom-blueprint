@@ -417,15 +417,122 @@ class BrowserManager:
         """Get response headers from last page load."""
         return self.response_headers
     
-    async def take_screenshot(self, path: str) -> bool:
+    async def take_screenshot(self, path: str, full_page: bool = True) -> bool:
         """Take a screenshot of current page."""
         if self._use_playwright and self.page:
             try:
-                await self.page.screenshot(path=path, full_page=True)
+                await self.page.screenshot(path=path, full_page=full_page)
                 return True
             except:
                 pass
         return False
+    
+    async def get_element_bounds(self, selector: str) -> Optional[Dict]:
+        """Get bounding box of an element by CSS selector."""
+        if self._use_playwright and self.page:
+            try:
+                element = await self.page.query_selector(selector)
+                if element:
+                    box = await element.bounding_box()
+                    if box:
+                        return {
+                            'x': box['x'],
+                            'y': box['y'],
+                            'width': box['width'],
+                            'height': box['height']
+                        }
+            except:
+                pass
+        return None
+    
+    async def get_all_element_bounds(self, selector: str) -> List[Dict]:
+        """Get bounding boxes for all matching elements."""
+        bounds = []
+        if self._use_playwright and self.page:
+            try:
+                elements = await self.page.query_selector_all(selector)
+                for element in elements[:10]:  # Limit to first 10 to avoid performance issues
+                    box = await element.bounding_box()
+                    if box:
+                        bounds.append({
+                            'x': box['x'],
+                            'y': box['y'],
+                            'width': box['width'],
+                            'height': box['height']
+                        })
+            except:
+                pass
+        return bounds
+    
+    async def take_annotated_screenshot(self, path: str, annotations: List[Dict]) -> bool:
+        """Take a screenshot and annotate it with circles/boxes around detected elements.
+        
+        annotations: List of dicts with keys:
+            - bounds: {x, y, width, height}
+            - color: tuple (R, G, B) default red
+            - label: optional text label
+            - type: 'circle' or 'box' (default box)
+        """
+        if not self._use_playwright or not self.page:
+            return False
+        
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+            import io
+            
+            # Take raw screenshot as bytes
+            screenshot_bytes = await self.page.screenshot(full_page=False)
+            
+            # Open with PIL
+            img = Image.open(io.BytesIO(screenshot_bytes))
+            draw = ImageDraw.Draw(img)
+            
+            # Draw each annotation
+            for ann in annotations:
+                bounds = ann.get('bounds', {})
+                if not bounds:
+                    continue
+                
+                x = bounds.get('x', 0)
+                y = bounds.get('y', 0)
+                w = bounds.get('width', 0)
+                h = bounds.get('height', 0)
+                
+                color = ann.get('color', (255, 0, 0))  # Red default
+                ann_type = ann.get('type', 'box')
+                label = ann.get('label', '')
+                
+                if ann_type == 'circle':
+                    # Draw ellipse around element with padding
+                    padding = 10
+                    draw.ellipse(
+                        [x - padding, y - padding, x + w + padding, y + h + padding],
+                        outline=color,
+                        width=3
+                    )
+                else:
+                    # Draw rectangle
+                    draw.rectangle(
+                        [x, y, x + w, y + h],
+                        outline=color,
+                        width=3
+                    )
+                
+                # Add label if provided
+                if label:
+                    try:
+                        font = ImageFont.load_default()
+                        draw.text((x, y - 20), label, fill=color, font=font)
+                    except:
+                        pass
+            
+            # Save annotated image
+            img.save(path, 'PNG')
+            return True
+            
+        except Exception as e:
+            print(f"Error creating annotated screenshot: {e}")
+            return False
     
     async def scroll_page(self, percentage: float = 0.5):
         """Scroll page to trigger lazy loading."""
@@ -632,6 +739,20 @@ class PageAnalyzer:
         for selector in selectors:
             if self.has_any_selector([selector]):
                 return selector
+        return None
+    
+    def get_element_html(self, selector: str, max_length: int = 500) -> Optional[str]:
+        """Get the outer HTML of an element matching the selector."""
+        if self.soup:
+            try:
+                element = self.soup.select_one(selector)
+                if element:
+                    html = str(element)
+                    if len(html) > max_length:
+                        return html[:max_length] + '...'
+                    return html
+            except:
+                pass
         return None
     
     def get_all_text(self) -> str:

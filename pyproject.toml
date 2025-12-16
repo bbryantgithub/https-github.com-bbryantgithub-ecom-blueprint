@@ -9,5 +9,6 @@ dependencies = [
     "brotli>=1.2.0",
     "colorama>=0.4.6",
     "lxml>=6.0.2",
+    "pillow>=12.0.0",
     "python-dateutil>=2.9.0.post0",
 ]

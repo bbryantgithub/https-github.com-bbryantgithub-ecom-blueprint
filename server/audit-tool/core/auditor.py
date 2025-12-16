@@ -39,6 +39,8 @@ class AuditResult:
         self.impact = 'medium'
         self.detected_tools = []
         self.auto_status = 'pending'
+        self.found_selector = None  # Store selector for screenshot annotation
+        self.requires_human = False  # Flag for items needing manual review
     
     def to_dict(self) -> dict:
         return {
@@ -58,6 +60,8 @@ class AuditResult:
             'impact': self.impact,
             'detected_tools': self.detected_tools,
             'auto_status': self.auto_status,
+            'requires_human': self.requires_human,
+            'found_selector': self.found_selector,
         }
 
 
@@ -352,6 +356,40 @@ class EcomAuditor:
                 await self._run_feature_check(result, feature)
                 # Set auto_status based on pass/fail
                 result.auto_status = 'passed' if result.passed else 'failed'
+                
+                # Mark T2-HUMAN and T3-HUMAN items for human verification
+                if tier in ('T2-HUMAN', 'T3-HUMAN'):
+                    result.requires_human = True
+                    
+                    # Capture annotated screenshot for items that need visual verification
+                    if result.passed and result.found_selector and self.browser.page:
+                        try:
+                            import os
+                            screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                            os.makedirs(screenshot_dir, exist_ok=True)
+                            
+                            # Get element bounds for annotation
+                            bounds = await self.browser.get_element_bounds(result.found_selector)
+                            if bounds:
+                                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                                screenshot_path = os.path.join(
+                                    screenshot_dir, 
+                                    f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
+                                )
+                                
+                                annotations = [{
+                                    'bounds': bounds,
+                                    'color': (255, 0, 0),  # Red circle
+                                    'type': 'circle',
+                                    'label': result.name
+                                }]
+                                
+                                if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
+                                    result.screenshot = screenshot_path
+                        except Exception as screenshot_error:
+                            if self.config.verbose:
+                                print(f"    {Colors.DIM}Could not capture screenshot: {screenshot_error}{Colors.RESET}")
+                                
             except Exception as e:
                 result.details = f"Check failed: {str(e)}"
                 result.auto_status = 'error'
@@ -459,6 +497,10 @@ class EcomAuditor:
                 result.passed = True
                 result.score = result.max_score
                 result.details = f"Found element: {found_selector}"
+                # Capture evidence - the matching HTML snippet
+                result.evidence = self.page_analyzer.get_element_html(found_selector)
+                # Store selector for potential screenshot annotation
+                result.found_selector = found_selector
                 return
         
         # Check text patterns
@@ -469,6 +511,11 @@ class EcomAuditor:
                     result.passed = True
                     result.score = result.max_score
                     result.details = f"Found pattern: {pattern}"
+                    # Capture evidence - surrounding context
+                    idx = html_lower.find(pattern.lower())
+                    start = max(0, idx - 100)
+                    end = min(len(self.page_analyzer.html), idx + len(pattern) + 100)
+                    result.evidence = self.page_analyzer.html[start:end]
                     return
         
         result.passed = False

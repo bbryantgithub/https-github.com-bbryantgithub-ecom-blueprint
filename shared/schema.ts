@@ -153,6 +153,7 @@ export const auditFindings = pgTable("audit_findings", {
   detectedTools: jsonb("detected_tools").$type<string[]>(),
   autoStatus: text("auto_status").default("pending"),
   manualStatus: text("manual_status").$type<FindingStatus>().default("pending"),
+  requiresHuman: integer("requires_human").default(0),
   reviewerNotes: text("reviewer_notes"),
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),

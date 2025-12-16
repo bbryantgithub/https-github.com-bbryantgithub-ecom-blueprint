@@ -121,6 +121,7 @@ type AuditFinding = {
   reviewedBy: string | null;
   reviewedAt: string | null;
   createdAt: string;
+  requiresHuman: boolean;
 };
 
 function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => void }) {
@@ -188,6 +189,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   }, {} as Record<string, AuditFinding[]>);
 
   const pendingFindings = findings.filter(f => f.manualStatus === "pending");
+  const humanReviewFindings = findings.filter(f => f.requiresHuman && f.manualStatus === "pending");
   const approvedCount = findings.filter(f => f.manualStatus === "approved").length;
   const rejectedCount = findings.filter(f => f.manualStatus === "rejected").length;
 
@@ -218,6 +220,11 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </h2>
         </div>
         <div className="flex items-center gap-2 text-sm">
+          {humanReviewFindings.length > 0 && (
+            <Badge variant="outline" className="text-purple-400 border-purple-500/30 bg-purple-500/10">
+              {humanReviewFindings.length} need human review
+            </Badge>
+          )}
           <Badge variant="outline" className="text-yellow-400">{pendingFindings.length} pending</Badge>
           <Badge variant="outline" className="text-green-400">{approvedCount} approved</Badge>
           <Badge variant="outline" className="text-rose-400">{rejectedCount} rejected</Badge>
@@ -324,6 +331,12 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                         {finding.manualStatus}
                       </Badge>
                       <Badge variant="outline" className="text-xs">{finding.tier}</Badge>
+                      {finding.requiresHuman && (
+                        <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/30 text-xs">
+                          <Eye className="w-3 h-3 mr-1" />
+                          Human Review
+                        </Badge>
+                      )}
                     </div>
                   </div>
                   
@@ -360,17 +373,30 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       
                       {finding.screenshotPath && (
                         <div>
-                          <div className="text-sm text-muted-foreground mb-1 flex items-center gap-1">
-                            <Image className="w-4 h-4" /> Screenshot:
+                          <div className="text-sm text-muted-foreground mb-2 flex items-center gap-1">
+                            <Image className="w-4 h-4" /> Annotated Screenshot (circled element):
                           </div>
-                          <a 
-                            href={finding.screenshotPath} 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline text-sm"
-                          >
-                            View Screenshot
-                          </a>
+                          <div className="relative bg-black/30 rounded-lg overflow-hidden">
+                            <img 
+                              src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+                              alt={`Screenshot showing ${finding.featureName}`}
+                              className="max-w-full max-h-64 object-contain mx-auto"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                e.currentTarget.nextElementSibling?.classList.remove('hidden');
+                              }}
+                            />
+                            <div className="hidden p-4 text-center text-muted-foreground">
+                              <a 
+                                href={finding.screenshotPath} 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="text-primary hover:underline text-sm"
+                              >
+                                Open Screenshot File
+                              </a>
+                            </div>
+                          </div>
                         </div>
                       )}
                       

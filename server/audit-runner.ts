@@ -19,6 +19,7 @@ interface AuditFinding {
   impact: string;
   detected_tools: string[];
   auto_status: string;
+  requires_human: boolean;
 }
 
 interface AuditResult {
@@ -156,6 +157,7 @@ export async function runAudit(
           detectedTools: f.detected_tools || [],
           autoStatus: f.auto_status || 'pending',
           manualStatus: 'pending' as const,
+          requiresHuman: f.requires_human ? 1 : 0,
         }));
 
         try {
