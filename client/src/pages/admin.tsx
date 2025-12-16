@@ -11,6 +11,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Switch } from "@/components/ui/switch";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   Users, 
   Mail, 
@@ -44,7 +47,12 @@ import {
   ChevronRight,
   Code,
   Image,
-  ArrowLeft
+  ArrowLeft,
+  Settings,
+  History,
+  Send,
+  Target,
+  RotateCcw
 } from "lucide-react";
 
 type Lead = {
@@ -124,6 +132,558 @@ type AuditFinding = {
   requiresHuman: boolean;
 };
 
+type ValidationState = {
+  id: number;
+  findingId: number;
+  proofRequired: number;
+  screenshotMode: "none" | "auto" | "manual";
+  reviewMode: "auto" | "human";
+  status: "pending" | "passed" | "failed" | "needs_fix" | "in_progress";
+  iterationCount: number;
+  objective: string | null;
+  expectedResult: string | null;
+  proofDelivered: number;
+};
+
+type ValidationIteration = {
+  id: number;
+  findingId: number;
+  iterationNumber: number;
+  passed: number;
+  score: number;
+  previousScore: number;
+  evidence: string | null;
+  screenshotPath: string | null;
+  details: string | null;
+  objective: string | null;
+  expectedResult: string | null;
+  adjustmentsMade: string | null;
+  runDuration: number | null;
+  createdAt: string;
+};
+
+type ImprovementSession = {
+  id: number;
+  findingId: number;
+  objective: string;
+  expectedResult: string;
+  status: "pending" | "passed" | "failed" | "needs_fix" | "in_progress";
+  chatHistory: Array<{ role: "user" | "assistant" | "system"; content: string; timestamp: string }>;
+  adjustments: Array<{ type: string; description: string; applied: boolean }>;
+  resolvedAt: string | null;
+  createdAt: string;
+};
+
+function ValidationPanel({ 
+  finding, 
+  isOpen, 
+  onClose 
+}: { 
+  finding: AuditFinding | null; 
+  isOpen: boolean; 
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState("settings");
+  const [objective, setObjective] = useState("");
+  const [expectedResult, setExpectedResult] = useState("");
+  const [chatMessage, setChatMessage] = useState("");
+  const [activeSessionId, setActiveSessionId] = useState<number | null>(null);
+
+  // Fetch validation state
+  const { data: stateData } = useQuery({
+    queryKey: ["/api/admin/validation/findings", finding?.id, "state"],
+    queryFn: async () => {
+      if (!finding) return null;
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/state`);
+      return res.json();
+    },
+    enabled: !!finding,
+  });
+
+  // Fetch iterations
+  const { data: iterationsData } = useQuery({
+    queryKey: ["/api/admin/validation/findings", finding?.id, "iterations"],
+    queryFn: async () => {
+      if (!finding) return { iterations: [] };
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/iterations`);
+      return res.json();
+    },
+    enabled: !!finding,
+  });
+
+  // Fetch improvement sessions
+  const { data: sessionsData } = useQuery({
+    queryKey: ["/api/admin/validation/findings", finding?.id, "sessions"],
+    queryFn: async () => {
+      if (!finding) return { sessions: [] };
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/sessions`);
+      return res.json();
+    },
+    enabled: !!finding,
+  });
+
+  const validationState = stateData?.state as ValidationState | null;
+  const iterations = (iterationsData?.iterations || []) as ValidationIteration[];
+  const sessions = (sessionsData?.sessions || []) as ImprovementSession[];
+  const activeSession = sessions.find(s => s.id === activeSessionId);
+
+  // Update validation state mutation
+  const updateStateMutation = useMutation({
+    mutationFn: async (data: Partial<ValidationState>) => {
+      if (!finding) return;
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/state`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "state"] });
+    },
+  });
+
+  // Create session mutation
+  const createSessionMutation = useMutation({
+    mutationFn: async () => {
+      if (!finding) return;
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/sessions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ objective, expectedResult }),
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "sessions"] });
+      if (data?.session?.id) {
+        setActiveSessionId(data.session.id);
+      }
+      setObjective("");
+      setExpectedResult("");
+    },
+  });
+
+  // Add chat message mutation
+  const addMessageMutation = useMutation({
+    mutationFn: async () => {
+      if (!activeSessionId) return;
+      const res = await fetch(`/api/admin/validation/sessions/${activeSessionId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "user", content: chatMessage }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "sessions"] });
+      setChatMessage("");
+    },
+  });
+
+  // Resolve session mutation
+  const resolveSessionMutation = useMutation({
+    mutationFn: async (status: string) => {
+      if (!activeSessionId) return;
+      const res = await fetch(`/api/admin/validation/sessions/${activeSessionId}/resolve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "sessions"] });
+      setActiveSessionId(null);
+    },
+  });
+
+  // Create iteration (rerun) mutation
+  const createIterationMutation = useMutation({
+    mutationFn: async (adjustments: string) => {
+      if (!finding) return;
+      const res = await fetch(`/api/admin/validation/findings/${finding.id}/iterations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          objective: validationState?.objective || objective,
+          expectedResult: validationState?.expectedResult || expectedResult,
+          adjustmentsMade: adjustments
+        }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "iterations"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation/findings", finding?.id, "state"] });
+    },
+  });
+
+  const statusColors: Record<string, string> = {
+    pending: "bg-yellow-500/20 text-yellow-400",
+    passed: "bg-green-500/20 text-green-400",
+    failed: "bg-rose-500/20 text-rose-400",
+    needs_fix: "bg-orange-500/20 text-orange-400",
+    in_progress: "bg-blue-500/20 text-blue-400",
+  };
+
+  if (!finding) return null;
+
+  return (
+    <Sheet open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="w-[500px] sm:w-[600px] overflow-hidden flex flex-col">
+        <SheetHeader className="border-b border-white/10 pb-4">
+          <SheetTitle className="flex items-center gap-2">
+            <Target className="w-5 h-5 text-primary" />
+            Validate: {finding.featureName}
+          </SheetTitle>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Badge variant="outline">{finding.featureId}</Badge>
+            <Badge variant="outline">{finding.sector}</Badge>
+            {validationState && (
+              <Badge className={statusColors[validationState.status]}>
+                {validationState.status}
+              </Badge>
+            )}
+          </div>
+        </SheetHeader>
+
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
+          <TabsList className="grid w-full grid-cols-3 mt-4">
+            <TabsTrigger value="settings" data-testid="tab-settings">
+              <Settings className="w-4 h-4 mr-2" />
+              Settings
+            </TabsTrigger>
+            <TabsTrigger value="remediation" data-testid="tab-remediation">
+              <MessageSquare className="w-4 h-4 mr-2" />
+              Remediation
+            </TabsTrigger>
+            <TabsTrigger value="iterations" data-testid="tab-iterations">
+              <History className="w-4 h-4 mr-2" />
+              Iterations ({iterations.length})
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="settings" className="flex-1 overflow-auto space-y-4 mt-4">
+            <Card className="border-white/10">
+              <CardContent className="pt-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm font-medium">Proof Required</Label>
+                    <p className="text-xs text-muted-foreground">Require evidence before passing</p>
+                  </div>
+                  <Switch
+                    checked={validationState?.proofRequired === 1}
+                    onCheckedChange={(checked) => updateStateMutation.mutate({ proofRequired: checked ? 1 : 0 })}
+                    data-testid="switch-proof-required"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm font-medium">Screenshot Mode</Label>
+                    <p className="text-xs text-muted-foreground">How screenshots are handled</p>
+                  </div>
+                  <Select 
+                    value={validationState?.screenshotMode || "auto"} 
+                    onValueChange={(v) => updateStateMutation.mutate({ screenshotMode: v as any })}
+                  >
+                    <SelectTrigger className="w-32" data-testid="select-screenshot-mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">None</SelectItem>
+                      <SelectItem value="auto">Auto</SelectItem>
+                      <SelectItem value="manual">Manual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label className="text-sm font-medium">Review Mode</Label>
+                    <p className="text-xs text-muted-foreground">Automated or human review</p>
+                  </div>
+                  <Select 
+                    value={validationState?.reviewMode || "auto"} 
+                    onValueChange={(v) => updateStateMutation.mutate({ reviewMode: v as any })}
+                  >
+                    <SelectTrigger className="w-32" data-testid="select-review-mode">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="auto">Automated</SelectItem>
+                      <SelectItem value="human">Human</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {validationState?.proofRequired === 1 && (
+                  <div className="flex items-center justify-between pt-2 border-t border-white/10">
+                    <div>
+                      <Label className="text-sm font-medium">Proof Delivered</Label>
+                      <p className="text-xs text-muted-foreground">Mark evidence as provided</p>
+                    </div>
+                    <Switch
+                      checked={validationState?.proofDelivered === 1}
+                      onCheckedChange={(checked) => updateStateMutation.mutate({ proofDelivered: checked ? 1 : 0 })}
+                      data-testid="switch-proof-delivered"
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="border-white/10">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Objective & Expected Result</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Objective</Label>
+                  <Textarea
+                    value={validationState?.objective || ""}
+                    onChange={(e) => updateStateMutation.mutate({ objective: e.target.value })}
+                    placeholder="What should this check accomplish?"
+                    className="mt-1 h-20"
+                    data-testid="input-objective"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Expected Result</Label>
+                  <Textarea
+                    value={validationState?.expectedResult || ""}
+                    onChange={(e) => updateStateMutation.mutate({ expectedResult: e.target.value })}
+                    placeholder="What does success look like?"
+                    className="mt-1 h-20"
+                    data-testid="input-expected-result"
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="remediation" className="flex-1 flex flex-col overflow-hidden mt-4">
+            {!activeSessionId && sessions.length === 0 ? (
+              <Card className="border-white/10">
+                <CardHeader>
+                  <CardTitle className="text-sm">Start Improvement Session</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Objective</Label>
+                    <Textarea
+                      value={objective}
+                      onChange={(e) => setObjective(e.target.value)}
+                      placeholder="What do you want to fix or improve?"
+                      className="mt-1"
+                      data-testid="input-session-objective"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Expected Result</Label>
+                    <Textarea
+                      value={expectedResult}
+                      onChange={(e) => setExpectedResult(e.target.value)}
+                      placeholder="What should the outcome be?"
+                      className="mt-1"
+                      data-testid="input-session-expected"
+                    />
+                  </div>
+                  <Button 
+                    onClick={() => createSessionMutation.mutate()}
+                    disabled={!objective || !expectedResult || createSessionMutation.isPending}
+                    className="w-full"
+                    data-testid="button-start-session"
+                  >
+                    <MessageSquare className="w-4 h-4 mr-2" />
+                    Start Session
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="flex flex-col h-full">
+                {!activeSessionId && sessions.length > 0 && (
+                  <div className="space-y-2 mb-4">
+                    <Label className="text-sm">Previous Sessions</Label>
+                    <ScrollArea className="h-32">
+                      {sessions.map((session) => (
+                        <div
+                          key={session.id}
+                          className="p-2 rounded bg-white/5 hover:bg-white/10 cursor-pointer mb-2"
+                          onClick={() => setActiveSessionId(session.id)}
+                          data-testid={`session-${session.id}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm truncate">{session.objective}</span>
+                            <Badge className={statusColors[session.status]} variant="outline">
+                              {session.status}
+                            </Badge>
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {session.chatHistory?.length || 0} messages
+                          </div>
+                        </div>
+                      ))}
+                    </ScrollArea>
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={() => {
+                        setObjective("");
+                        setExpectedResult("");
+                      }}
+                      data-testid="button-new-session"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      New Session
+                    </Button>
+                  </div>
+                )}
+
+                {activeSession && (
+                  <>
+                    <div className="bg-white/5 rounded-lg p-3 mb-4">
+                      <div className="text-xs text-muted-foreground">Objective</div>
+                      <div className="text-sm">{activeSession.objective}</div>
+                      <div className="text-xs text-muted-foreground mt-2">Expected Result</div>
+                      <div className="text-sm">{activeSession.expectedResult}</div>
+                    </div>
+
+                    <ScrollArea className="flex-1 mb-4">
+                      <div className="space-y-3 pr-4">
+                        {activeSession.chatHistory?.map((msg, idx) => (
+                          <div 
+                            key={idx}
+                            className={`p-3 rounded-lg ${
+                              msg.role === "user" 
+                                ? "bg-primary/20 ml-8" 
+                                : msg.role === "assistant"
+                                ? "bg-white/10 mr-8"
+                                : "bg-yellow-500/10 text-center text-xs"
+                            }`}
+                          >
+                            <div className="text-xs text-muted-foreground mb-1">
+                              {msg.role === "user" ? "You" : msg.role === "assistant" ? "System" : "Info"}
+                            </div>
+                            <div className="text-sm whitespace-pre-wrap">{msg.content}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </ScrollArea>
+
+                    {activeSession.status === "in_progress" && (
+                      <>
+                        <div className="flex gap-2 mb-2">
+                          <Textarea
+                            value={chatMessage}
+                            onChange={(e) => setChatMessage(e.target.value)}
+                            placeholder="Describe what to fix or adjust..."
+                            className="flex-1"
+                            data-testid="input-chat-message"
+                          />
+                          <Button 
+                            size="icon"
+                            onClick={() => addMessageMutation.mutate()}
+                            disabled={!chatMessage || addMessageMutation.isPending}
+                            data-testid="button-send-message"
+                          >
+                            <Send className="w-4 h-4" />
+                          </Button>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 text-green-400 border-green-500/30"
+                            onClick={() => resolveSessionMutation.mutate("passed")}
+                            data-testid="button-resolve-passed"
+                          >
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                            Mark Passed
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 text-rose-400 border-rose-500/30"
+                            onClick={() => resolveSessionMutation.mutate("failed")}
+                            data-testid="button-resolve-failed"
+                          >
+                            <XCircle className="w-4 h-4 mr-2" />
+                            Mark Failed
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => createIterationMutation.mutate(chatMessage || "Manual rerun")}
+                            disabled={createIterationMutation.isPending}
+                            data-testid="button-rerun"
+                          >
+                            <RotateCcw className="w-4 h-4 mr-2" />
+                            Rerun
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="iterations" className="flex-1 overflow-auto mt-4">
+            <ScrollArea className="h-full">
+              {iterations.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  No iterations yet. Start a remediation session to begin.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {iterations.map((iter) => (
+                    <Card key={iter.id} className="border-white/10">
+                      <CardContent className="pt-4">
+                        <div className="flex items-center justify-between mb-2">
+                          <Badge variant="outline">Iteration #{iter.iterationNumber}</Badge>
+                          <Badge className={iter.passed ? "bg-green-500/20 text-green-400" : "bg-rose-500/20 text-rose-400"}>
+                            {iter.passed ? "Passed" : "Failed"}
+                          </Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-sm mb-2">
+                          <div>
+                            <span className="text-muted-foreground">Score:</span>{" "}
+                            <span className={iter.score > iter.previousScore ? "text-green-400" : iter.score < iter.previousScore ? "text-rose-400" : ""}>
+                              {iter.score}
+                            </span>
+                            {iter.previousScore !== iter.score && (
+                              <span className="text-muted-foreground ml-1">
+                                ({iter.score > iter.previousScore ? "+" : ""}{iter.score - iter.previousScore})
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-muted-foreground text-xs">
+                            {new Date(iter.createdAt).toLocaleString()}
+                          </div>
+                        </div>
+                        {iter.adjustmentsMade && (
+                          <div className="text-xs bg-white/5 rounded p-2 mt-2">
+                            <span className="text-muted-foreground">Adjustments:</span>{" "}
+                            {iter.adjustmentsMade}
+                          </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </ScrollArea>
+          </TabsContent>
+        </Tabs>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
 function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => void }) {
   const queryClient = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -131,6 +691,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteForId, setNoteForId] = useState<number | null>(null);
+  const [validationFinding, setValidationFinding] = useState<AuditFinding | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["/api/admin/audits", auditId, "findings"],
@@ -464,6 +1025,16 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                           <Edit className="w-4 h-4 mr-1" />
                           Add Note
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-cyan-400 border-cyan-500/30"
+                          onClick={() => setValidationFinding(finding)}
+                          data-testid={`button-validate-${finding.id}`}
+                        >
+                          <Target className="w-4 h-4 mr-1" />
+                          Validate
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -508,6 +1079,12 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </Button>
         </DialogContent>
       </Dialog>
+
+      <ValidationPanel
+        finding={validationFinding}
+        isOpen={validationFinding !== null}
+        onClose={() => setValidationFinding(null)}
+      />
     </div>
   );
 }
