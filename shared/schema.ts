@@ -133,6 +133,19 @@ export type Audit = typeof audits.$inferSelect;
 export const findingStatusEnum = z.enum(["pending", "approved", "rejected", "needs_review"]);
 export type FindingStatus = z.infer<typeof findingStatusEnum>;
 
+// Auto status enum - granular test result status to distinguish real results from access issues
+export const autoStatusEnum = z.enum([
+  "pending",      // Not yet tested
+  "passed",       // Test passed - feature detected
+  "failed",       // Test failed - feature not detected
+  "blocked",      // Bot protection blocked access
+  "no_access",    // Could not access website/page
+  "timeout",      // Request timed out
+  "error",        // Test encountered an error
+  "skipped"       // Test was skipped (dependency failed)
+]);
+export type AutoStatus = z.infer<typeof autoStatusEnum>;
+
 // Evidence source enum - tracks where evidence came from
 export const evidenceSourceEnum = z.enum(["dom_detection", "api_response", "screenshot_analysis", "manual_input", "html_content", "network_request", "javascript_check"]);
 export type EvidenceSource = z.infer<typeof evidenceSourceEnum>;
@@ -156,7 +169,7 @@ export const auditFindings = pgTable("audit_findings", {
   screenshotPath: text("screenshot_path"),
   recommendation: text("recommendation"),
   detectedTools: jsonb("detected_tools").$type<string[]>(),
-  autoStatus: text("auto_status").default("pending"),
+  autoStatus: text("auto_status").$type<AutoStatus>().default("pending"),
   manualStatus: text("manual_status").$type<FindingStatus>().default("pending"),
   requiresHuman: integer("requires_human").default(0),
   reviewerNotes: text("reviewer_notes"),

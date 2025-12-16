@@ -110,6 +110,8 @@ type Audit = {
 
 type EvidenceSource = "dom_detection" | "api_response" | "screenshot_analysis" | "manual_input" | "html_content" | "network_request" | "javascript_check";
 
+type AutoStatus = "pending" | "passed" | "failed" | "blocked" | "no_access" | "timeout" | "error" | "skipped";
+
 type AuditFinding = {
   id: number;
   auditId: number;
@@ -128,7 +130,7 @@ type AuditFinding = {
   screenshotPath: string | null;
   recommendation: string | null;
   detectedTools: string[];
-  autoStatus: "pending" | "passed" | "failed" | "error";
+  autoStatus: AutoStatus;
   manualStatus: "pending" | "approved" | "rejected" | "needs_review";
   reviewerNotes: string | null;
   reviewedBy: string | null;
@@ -794,11 +796,14 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const queryClient = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
+  const [filterAutoStatus, setFilterAutoStatus] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [noteText, setNoteText] = useState("");
   const [noteForId, setNoteForId] = useState<number | null>(null);
   const [validationFinding, setValidationFinding] = useState<AuditFinding | null>(null);
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkAction, setBulkAction] = useState<string>("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["/api/admin/audits", auditId, "findings"],
@@ -847,8 +852,12 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const filteredFindings = findings.filter(f => {
     if (filterStatus !== "all" && f.manualStatus !== filterStatus) return false;
     if (filterSector !== "all" && f.sector !== filterSector) return false;
+    if (filterAutoStatus !== "all" && f.autoStatus !== filterAutoStatus) return false;
     return true;
   });
+  
+  const accessIssues = findings.filter(f => ["blocked", "no_access", "timeout", "error", "skipped"].includes(f.autoStatus));
+  const actualResults = findings.filter(f => ["passed", "failed"].includes(f.autoStatus));
 
   const groupedBySector = filteredFindings.reduce((acc, f) => {
     if (!acc[f.sector]) acc[f.sector] = [];
@@ -868,11 +877,43 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     needs_review: "bg-blue-500/20 text-blue-400 border-blue-500/30",
   };
 
-  const autoStatusColors: Record<string, string> = {
-    passed: "text-green-400",
-    failed: "text-rose-400",
-    error: "text-orange-400",
-    pending: "text-gray-400",
+  const autoStatusColors: Record<string, { text: string; bg: string; label: string }> = {
+    pending: { text: "text-gray-400", bg: "bg-gray-500/20", label: "Pending" },
+    passed: { text: "text-green-400", bg: "bg-green-500/20", label: "Passed" },
+    failed: { text: "text-rose-400", bg: "bg-rose-500/20", label: "Failed" },
+    blocked: { text: "text-orange-400", bg: "bg-orange-500/20", label: "Blocked" },
+    no_access: { text: "text-yellow-400", bg: "bg-yellow-500/20", label: "No Access" },
+    timeout: { text: "text-purple-400", bg: "bg-purple-500/20", label: "Timeout" },
+    error: { text: "text-red-400", bg: "bg-red-500/20", label: "Error" },
+    skipped: { text: "text-slate-400", bg: "bg-slate-500/20", label: "Skipped" },
+  };
+  
+  const toggleSelection = (id: number) => {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedIds(newSelected);
+  };
+  
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredFindings.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredFindings.map(f => f.id)));
+    }
+  };
+  
+  const handleBulkAction = () => {
+    if (!bulkAction || selectedIds.size === 0) return;
+    batchUpdateMutation.mutate({ 
+      findingIds: Array.from(selectedIds), 
+      status: bulkAction 
+    });
+    setSelectedIds(new Set());
+    setBulkAction("");
   };
 
   return (
@@ -887,7 +928,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             Findings Review: {audit?.targetUrl && new URL(audit.targetUrl).hostname}
           </h2>
         </div>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-sm flex-wrap">
           {humanReviewFindings.length > 0 && (
             <Badge variant="outline" className="text-purple-400 border-purple-500/30 bg-purple-500/10">
               {humanReviewFindings.length} need human review
@@ -896,18 +937,26 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           <Badge variant="outline" className="text-yellow-400">{pendingFindings.length} pending</Badge>
           <Badge variant="outline" className="text-green-400">{approvedCount} approved</Badge>
           <Badge variant="outline" className="text-rose-400">{rejectedCount} rejected</Badge>
+          {accessIssues.length > 0 && (
+            <Badge variant="outline" className="text-orange-400 border-orange-500/30 bg-orange-500/10">
+              {accessIssues.length} access issues ({Math.round(accessIssues.length / findings.length * 100)}%)
+            </Badge>
+          )}
+          <Badge variant="outline" className="text-cyan-400">
+            {actualResults.length} actual results
+          </Badge>
         </div>
       </div>
 
       <div className="flex flex-wrap gap-4 items-center">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <Filter className="w-4 h-4 text-muted-foreground" />
           <Select value={filterStatus} onValueChange={setFilterStatus}>
             <SelectTrigger className="w-40" data-testid="filter-status">
-              <SelectValue placeholder="Filter by status" />
+              <SelectValue placeholder="Review Status" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
+              <SelectItem value="all">All Review Status</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
               <SelectItem value="rejected">Rejected</SelectItem>
@@ -916,13 +965,29 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </Select>
           <Select value={filterSector} onValueChange={setFilterSector}>
             <SelectTrigger className="w-48" data-testid="filter-sector">
-              <SelectValue placeholder="Filter by sector" />
+              <SelectValue placeholder="Sector" />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Sectors</SelectItem>
               {sectors.map(s => (
                 <SelectItem key={s} value={s}>{s}</SelectItem>
               ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterAutoStatus} onValueChange={setFilterAutoStatus}>
+            <SelectTrigger className="w-44" data-testid="filter-auto-status">
+              <SelectValue placeholder="Test Result" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Results</SelectItem>
+              <SelectItem value="passed">Passed</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+              <SelectItem value="blocked">Blocked</SelectItem>
+              <SelectItem value="no_access">No Access</SelectItem>
+              <SelectItem value="timeout">Timeout</SelectItem>
+              <SelectItem value="error">Error</SelectItem>
+              <SelectItem value="skipped">Skipped</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -960,6 +1025,38 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </div>
         )}
         
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2 bg-primary/10 border border-primary/30 rounded-lg px-3 py-1.5">
+            <span className="text-sm font-medium">{selectedIds.size} selected</span>
+            <Select value={bulkAction} onValueChange={setBulkAction}>
+              <SelectTrigger className="w-36 h-8" data-testid="bulk-action-select">
+                <SelectValue placeholder="Bulk Action" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="approved">Approve All</SelectItem>
+                <SelectItem value="rejected">Reject All</SelectItem>
+                <SelectItem value="needs_review">Mark for Review</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button 
+              size="sm" 
+              onClick={handleBulkAction}
+              disabled={!bulkAction || batchUpdateMutation.isPending}
+              data-testid="button-apply-bulk"
+            >
+              Apply
+            </Button>
+            <Button 
+              size="sm" 
+              variant="ghost"
+              onClick={() => setSelectedIds(new Set())}
+              data-testid="button-clear-selection"
+            >
+              Clear
+            </Button>
+          </div>
+        )}
+        
         <div className="flex gap-1 ml-auto">
           <Button
             size="sm"
@@ -986,6 +1083,15 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             <table className="w-full text-sm">
               <thead className="bg-white/5 border-b border-white/10">
                 <tr>
+                  <th className="p-3 w-10">
+                    <input 
+                      type="checkbox" 
+                      checked={selectedIds.size === filteredFindings.length && filteredFindings.length > 0}
+                      onChange={toggleSelectAll}
+                      className="w-4 h-4 rounded border-white/20"
+                      data-testid="checkbox-select-all"
+                    />
+                  </th>
                   <th className="text-left p-3 font-medium">Test</th>
                   <th className="text-left p-3 font-medium">Result</th>
                   <th className="text-left p-3 font-medium">Scoring</th>
@@ -996,12 +1102,23 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                 </tr>
               </thead>
               <tbody>
-                {filteredFindings.map((finding) => (
+                {filteredFindings.map((finding) => {
+                  const statusInfo = autoStatusColors[finding.autoStatus] || autoStatusColors.pending;
+                  return (
                   <tr 
                     key={finding.id} 
-                    className="border-b border-white/5 hover:bg-white/5"
+                    className={`border-b border-white/5 hover:bg-white/5 ${selectedIds.has(finding.id) ? 'bg-primary/5' : ''}`}
                     data-testid={`row-finding-${finding.id}`}
                   >
+                    <td className="p-3">
+                      <input 
+                        type="checkbox" 
+                        checked={selectedIds.has(finding.id)}
+                        onChange={() => toggleSelection(finding.id)}
+                        className="w-4 h-4 rounded border-white/20"
+                        data-testid={`checkbox-finding-${finding.id}`}
+                      />
+                    </td>
                     <td className="p-3">
                       <div className="flex flex-col">
                         <span className="font-medium">{finding.featureName}</span>
@@ -1010,10 +1127,9 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                     </td>
                     <td className="p-3">
                       <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                          <div className={`w-2 h-2 rounded-full ${finding.autoStatus === 'passed' ? 'bg-green-400' : finding.autoStatus === 'failed' ? 'bg-rose-400' : 'bg-yellow-400'}`} />
-                          <span className={autoStatusColors[finding.autoStatus]}>{finding.autoStatus}</span>
-                        </div>
+                        <Badge className={`${statusInfo.bg} ${statusInfo.text} text-xs w-fit`}>
+                          {statusInfo.label}
+                        </Badge>
                         <Badge className={`${statusColors[finding.manualStatus]} text-xs w-fit`}>
                           {finding.manualStatus}
                         </Badge>
@@ -1103,7 +1219,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
