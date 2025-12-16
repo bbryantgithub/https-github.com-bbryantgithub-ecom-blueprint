@@ -707,5 +707,198 @@ export async function registerRoutes(
     }
   });
 
+  // =============================================================================
+  // MASTER AUDIT CONFIGURATION ROUTES
+  // =============================================================================
+
+  // Get all master sectors
+  app.get("/api/admin/master/sectors", requireAdmin, async (req, res) => {
+    try {
+      const sectors = await storage.getAllMasterSectors();
+      res.json({ success: true, sectors });
+    } catch (error) {
+      console.error("Error fetching master sectors:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sectors" });
+    }
+  });
+
+  // Create master sector
+  app.post("/api/admin/master/sectors", requireAdmin, async (req, res) => {
+    try {
+      const sector = await storage.createMasterSector(req.body);
+      res.json({ success: true, sector });
+    } catch (error) {
+      console.error("Error creating master sector:", error);
+      res.status(500).json({ success: false, error: "Failed to create sector" });
+    }
+  });
+
+  // Update master sector
+  app.patch("/api/admin/master/sectors/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const sector = await storage.updateMasterSector(id, req.body);
+      if (!sector) {
+        return res.status(404).json({ success: false, error: "Sector not found" });
+      }
+      res.json({ success: true, sector });
+    } catch (error) {
+      console.error("Error updating master sector:", error);
+      res.status(500).json({ success: false, error: "Failed to update sector" });
+    }
+  });
+
+  // Delete master sector
+  app.delete("/api/admin/master/sectors/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMasterSector(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting master sector:", error);
+      res.status(500).json({ success: false, error: "Failed to delete sector" });
+    }
+  });
+
+  // Get all master features
+  app.get("/api/admin/master/features", requireAdmin, async (req, res) => {
+    try {
+      const sectorId = req.query.sectorId ? parseInt(req.query.sectorId as string) : undefined;
+      let features;
+      if (sectorId) {
+        features = await storage.getMasterFeaturesBySector(sectorId);
+      } else {
+        features = await storage.getAllMasterFeatures();
+      }
+      res.json({ success: true, features });
+    } catch (error) {
+      console.error("Error fetching master features:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch features" });
+    }
+  });
+
+  // Get master feature stats
+  app.get("/api/admin/master/features/stats", requireAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getMasterFeatureStats();
+      res.json({ success: true, stats });
+    } catch (error) {
+      console.error("Error fetching feature stats:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch stats" });
+    }
+  });
+
+  // Get single master feature
+  app.get("/api/admin/master/features/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const feature = await storage.getMasterFeature(id);
+      if (!feature) {
+        return res.status(404).json({ success: false, error: "Feature not found" });
+      }
+      res.json({ success: true, feature });
+    } catch (error) {
+      console.error("Error fetching master feature:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch feature" });
+    }
+  });
+
+  // Create master feature
+  app.post("/api/admin/master/features", requireAdmin, async (req, res) => {
+    try {
+      const feature = await storage.createMasterFeature(req.body);
+      res.json({ success: true, feature });
+    } catch (error) {
+      console.error("Error creating master feature:", error);
+      res.status(500).json({ success: false, error: "Failed to create feature" });
+    }
+  });
+
+  // Bulk create master features
+  app.post("/api/admin/master/features/bulk", requireAdmin, async (req, res) => {
+    try {
+      const { features } = req.body;
+      if (!Array.isArray(features)) {
+        return res.status(400).json({ success: false, error: "features array required" });
+      }
+      const created = await storage.createMasterFeatures(features);
+      res.json({ success: true, count: created.length, features: created });
+    } catch (error) {
+      console.error("Error bulk creating features:", error);
+      res.status(500).json({ success: false, error: "Failed to create features" });
+    }
+  });
+
+  // Update master feature
+  app.patch("/api/admin/master/features/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const feature = await storage.updateMasterFeature(id, req.body);
+      if (!feature) {
+        return res.status(404).json({ success: false, error: "Feature not found" });
+      }
+      res.json({ success: true, feature });
+    } catch (error) {
+      console.error("Error updating master feature:", error);
+      res.status(500).json({ success: false, error: "Failed to update feature" });
+    }
+  });
+
+  // Delete master feature
+  app.delete("/api/admin/master/features/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteMasterFeature(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting master feature:", error);
+      res.status(500).json({ success: false, error: "Failed to delete feature" });
+    }
+  });
+
+  // Seed master data from Python definitions (admin utility)
+  app.post("/api/admin/master/seed", requireAdmin, async (req, res) => {
+    try {
+      const { sectors, features } = req.body;
+      
+      // Create sectors first
+      const createdSectors = [];
+      for (const sector of (sectors || [])) {
+        try {
+          const existing = await storage.getMasterSectorBySectorId(sector.sectorId);
+          if (!existing) {
+            const created = await storage.createMasterSector(sector);
+            createdSectors.push(created);
+          }
+        } catch (e) {
+          console.log(`Sector ${sector.sectorId} may already exist`);
+        }
+      }
+      
+      // Create features
+      const createdFeatures = [];
+      for (const feature of (features || [])) {
+        try {
+          const existing = await storage.getMasterFeatureByFeatureId(feature.featureId);
+          if (!existing) {
+            const created = await storage.createMasterFeature(feature);
+            createdFeatures.push(created);
+          }
+        } catch (e) {
+          console.log(`Feature ${feature.featureId} may already exist`);
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        sectorsCreated: createdSectors.length,
+        featuresCreated: createdFeatures.length
+      });
+    } catch (error) {
+      console.error("Error seeding master data:", error);
+      res.status(500).json({ success: false, error: "Failed to seed data" });
+    }
+  });
+
   return httpServer;
 }

@@ -309,3 +309,80 @@ export const insertImprovementSessionSchema = createInsertSchema(improvementSess
 
 export type InsertImprovementSession = z.infer<typeof insertImprovementSessionSchema>;
 export type ImprovementSession = typeof improvementSessions.$inferSelect;
+
+// =============================================================================
+// MASTER AUDIT CONFIGURATION TABLES
+// =============================================================================
+
+// Tier enum for feature automation level
+export const featureTierEnum = z.enum(["T1-AUTO", "T2-FLAG", "T3-HUMAN"]);
+export type FeatureTier = z.infer<typeof featureTierEnum>;
+
+// Weight/impact enum
+export const featureWeightEnum = z.enum(["critical", "high", "medium", "low"]);
+export type FeatureWeight = z.infer<typeof featureWeightEnum>;
+
+// Master Sectors - The 31 audit sectors
+export const masterSectors = pgTable("master_sectors", {
+  id: serial("id").primaryKey(),
+  sectorId: integer("sector_id").notNull().unique(),
+  name: text("name").notNull(),
+  slug: text("slug").notNull().unique(),
+  description: text("description"),
+  weight: text("weight").default("1.0"),
+  whyCritical: text("why_critical"),
+  typicalImpact: text("typical_impact"),
+  featureCount: integer("feature_count").default(0),
+  isActive: integer("is_active").default(1),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertMasterSectorSchema = createInsertSchema(masterSectors).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMasterSector = z.infer<typeof insertMasterSectorSchema>;
+export type MasterSector = typeof masterSectors.$inferSelect;
+
+// Master Features - The 522 audit features/checks
+export const masterFeatures = pgTable("master_features", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull().unique(),
+  sectorId: integer("sector_id").notNull(),
+  name: text("name").notNull(),
+  definition: text("definition"),
+  whyItMatters: text("why_it_matters"),
+  typicalBenchmark: jsonb("typical_benchmark").$type<Record<string, string>>(),
+  expectedImpact: jsonb("expected_impact").$type<Record<string, string>>(),
+  bestTools: jsonb("best_tools").$type<string[]>(),
+  detectionMethod: jsonb("detection_method").$type<{
+    type: string;
+    check?: string;
+    selectors?: string[];
+    technologies?: string[];
+    indicators?: string[];
+  }>(),
+  tier: text("tier").$type<FeatureTier>().default("T1-AUTO"),
+  maxScore: integer("max_score").default(10),
+  weight: text("weight").$type<FeatureWeight>().default("medium"),
+  requiresHumanReview: integer("requires_human_review").default(0),
+  evidenceRequired: integer("evidence_required").default(1),
+  screenshotRequired: integer("screenshot_required").default(0),
+  isActive: integer("is_active").default(1),
+  sortOrder: integer("sort_order").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertMasterFeatureSchema = createInsertSchema(masterFeatures).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertMasterFeature = z.infer<typeof insertMasterFeatureSchema>;
+export type MasterFeature = typeof masterFeatures.$inferSelect;

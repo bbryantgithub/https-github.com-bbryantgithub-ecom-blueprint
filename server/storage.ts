@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -61,6 +61,25 @@ export interface IStorage {
   getImprovementSessionsByFinding(findingId: number): Promise<ImprovementSession[]>;
   updateImprovementSession(id: number, data: Partial<InsertImprovementSession>): Promise<ImprovementSession | undefined>;
   addChatMessage(sessionId: number, role: "user" | "assistant" | "system", content: string): Promise<ImprovementSession | undefined>;
+  
+  // Master Sector operations
+  createMasterSector(sector: InsertMasterSector): Promise<MasterSector>;
+  getAllMasterSectors(): Promise<MasterSector[]>;
+  getMasterSector(id: number): Promise<MasterSector | undefined>;
+  getMasterSectorBySectorId(sectorId: number): Promise<MasterSector | undefined>;
+  updateMasterSector(id: number, data: Partial<InsertMasterSector>): Promise<MasterSector | undefined>;
+  deleteMasterSector(id: number): Promise<boolean>;
+  
+  // Master Feature operations
+  createMasterFeature(feature: InsertMasterFeature): Promise<MasterFeature>;
+  createMasterFeatures(features: InsertMasterFeature[]): Promise<MasterFeature[]>;
+  getAllMasterFeatures(): Promise<MasterFeature[]>;
+  getMasterFeaturesBySector(sectorId: number): Promise<MasterFeature[]>;
+  getMasterFeature(id: number): Promise<MasterFeature | undefined>;
+  getMasterFeatureByFeatureId(featureId: string): Promise<MasterFeature | undefined>;
+  updateMasterFeature(id: number, data: Partial<InsertMasterFeature>): Promise<MasterFeature | undefined>;
+  deleteMasterFeature(id: number): Promise<boolean>;
+  getMasterFeatureStats(): Promise<{ totalFeatures: number; bySector: Record<number, number>; byTier: Record<string, number> }>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -361,6 +380,113 @@ export class DatabaseStorage implements IStorage {
       .where(eq(improvementSessions.id, sessionId))
       .returning();
     return updated || undefined;
+  }
+
+  // Master Sector operations
+  async createMasterSector(sector: InsertMasterSector): Promise<MasterSector> {
+    const [result] = await db
+      .insert(masterSectors)
+      .values(sector as any)
+      .returning();
+    return result;
+  }
+
+  async getAllMasterSectors(): Promise<MasterSector[]> {
+    return db.select().from(masterSectors).orderBy(masterSectors.sortOrder);
+  }
+
+  async getMasterSector(id: number): Promise<MasterSector | undefined> {
+    const [sector] = await db.select().from(masterSectors).where(eq(masterSectors.id, id));
+    return sector || undefined;
+  }
+
+  async getMasterSectorBySectorId(sectorId: number): Promise<MasterSector | undefined> {
+    const [sector] = await db.select().from(masterSectors).where(eq(masterSectors.sectorId, sectorId));
+    return sector || undefined;
+  }
+
+  async updateMasterSector(id: number, data: Partial<InsertMasterSector>): Promise<MasterSector | undefined> {
+    const [sector] = await db
+      .update(masterSectors)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(masterSectors.id, id))
+      .returning();
+    return sector || undefined;
+  }
+
+  async deleteMasterSector(id: number): Promise<boolean> {
+    const result = await db.delete(masterSectors).where(eq(masterSectors.id, id));
+    return true;
+  }
+
+  // Master Feature operations
+  async createMasterFeature(feature: InsertMasterFeature): Promise<MasterFeature> {
+    const [result] = await db
+      .insert(masterFeatures)
+      .values(feature as any)
+      .returning();
+    return result;
+  }
+
+  async createMasterFeatures(features: InsertMasterFeature[]): Promise<MasterFeature[]> {
+    if (features.length === 0) return [];
+    const results = await db
+      .insert(masterFeatures)
+      .values(features as any[])
+      .returning();
+    return results;
+  }
+
+  async getAllMasterFeatures(): Promise<MasterFeature[]> {
+    return db.select().from(masterFeatures).orderBy(masterFeatures.sectorId, masterFeatures.sortOrder);
+  }
+
+  async getMasterFeaturesBySector(sectorId: number): Promise<MasterFeature[]> {
+    return db.select().from(masterFeatures)
+      .where(eq(masterFeatures.sectorId, sectorId))
+      .orderBy(masterFeatures.sortOrder);
+  }
+
+  async getMasterFeature(id: number): Promise<MasterFeature | undefined> {
+    const [feature] = await db.select().from(masterFeatures).where(eq(masterFeatures.id, id));
+    return feature || undefined;
+  }
+
+  async getMasterFeatureByFeatureId(featureId: string): Promise<MasterFeature | undefined> {
+    const [feature] = await db.select().from(masterFeatures).where(eq(masterFeatures.featureId, featureId));
+    return feature || undefined;
+  }
+
+  async updateMasterFeature(id: number, data: Partial<InsertMasterFeature>): Promise<MasterFeature | undefined> {
+    const [feature] = await db
+      .update(masterFeatures)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(masterFeatures.id, id))
+      .returning();
+    return feature || undefined;
+  }
+
+  async deleteMasterFeature(id: number): Promise<boolean> {
+    await db.delete(masterFeatures).where(eq(masterFeatures.id, id));
+    return true;
+  }
+
+  async getMasterFeatureStats(): Promise<{ totalFeatures: number; bySector: Record<number, number>; byTier: Record<string, number> }> {
+    const allFeatures = await this.getAllMasterFeatures();
+    const bySector: Record<number, number> = {};
+    const byTier: Record<string, number> = {};
+    
+    for (const f of allFeatures) {
+      bySector[f.sectorId] = (bySector[f.sectorId] || 0) + 1;
+      const tier = f.tier || "T1-AUTO";
+      byTier[tier] = (byTier[tier] || 0) + 1;
+    }
+    
+    return {
+      totalFeatures: allFeatures.length,
+      bySector,
+      byTier
+    };
   }
 }
 
