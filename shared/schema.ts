@@ -135,16 +135,23 @@ export type FindingStatus = z.infer<typeof findingStatusEnum>;
 
 // Auto status enum - granular test result status to distinguish real results from access issues
 export const autoStatusEnum = z.enum([
-  "pending",      // Not yet tested
-  "passed",       // Test passed - feature detected
-  "failed",       // Test failed - feature not detected
-  "blocked",      // Bot protection blocked access
-  "no_access",    // Could not access website/page
-  "timeout",      // Request timed out
-  "error",        // Test encountered an error
-  "skipped"       // Test was skipped (dependency failed)
+  "pending",       // Not yet tested
+  "passed",        // Test passed - feature detected
+  "failed",        // Test failed - feature not detected
+  "blocked",       // Bot protection blocked access (generic)
+  "no_access",     // Could not access website/page
+  "timeout",       // Request timed out
+  "rate_limited",  // Rate limited by server (429 or similar)
+  "bot_detected",  // Bot detection triggered (Cloudflare, CAPTCHA, etc)
+  "dns_error",     // DNS resolution failed
+  "error",         // Test encountered an error
+  "skipped"        // Test was skipped (dependency failed)
 ]);
 export type AutoStatus = z.infer<typeof autoStatusEnum>;
+
+// Helper to identify access issues vs actual test results
+export const accessIssueStatuses: AutoStatus[] = ["blocked", "no_access", "timeout", "rate_limited", "bot_detected", "dns_error", "error", "skipped"];
+export const actualResultStatuses: AutoStatus[] = ["passed", "failed"];
 
 // Evidence source enum - tracks where evidence came from
 export const evidenceSourceEnum = z.enum(["dom_detection", "api_response", "screenshot_analysis", "manual_input", "html_content", "network_request", "javascript_check"]);

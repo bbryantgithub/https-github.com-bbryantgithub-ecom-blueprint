@@ -1,6 +1,12 @@
 import { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { 
+  type AutoStatus, 
+  type EvidenceSource,
+  accessIssueStatuses as SHARED_ACCESS_ISSUE_STATUSES, 
+  actualResultStatuses as SHARED_ACTUAL_RESULT_STATUSES 
+} from "@shared/schema";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -108,9 +114,8 @@ type Audit = {
   createdAt: string;
 };
 
-type EvidenceSource = "dom_detection" | "api_response" | "screenshot_analysis" | "manual_input" | "html_content" | "network_request" | "javascript_check";
-
-type AutoStatus = "pending" | "passed" | "failed" | "blocked" | "no_access" | "timeout" | "error" | "skipped";
+// Use shared types from schema - AutoStatus and EvidenceSource are imported
+// Access issue statuses and actual result statuses are imported as SHARED_ACCESS_ISSUE_STATUSES and SHARED_ACTUAL_RESULT_STATUSES
 
 type AuditFinding = {
   id: number;
@@ -852,12 +857,18 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const filteredFindings = findings.filter(f => {
     if (filterStatus !== "all" && f.manualStatus !== filterStatus) return false;
     if (filterSector !== "all" && f.sector !== filterSector) return false;
-    if (filterAutoStatus !== "all" && f.autoStatus !== filterAutoStatus) return false;
+    if (filterAutoStatus === "actual_results") {
+      if (!SHARED_ACTUAL_RESULT_STATUSES.includes(f.autoStatus as AutoStatus)) return false;
+    } else if (filterAutoStatus === "access_issues") {
+      if (!SHARED_ACCESS_ISSUE_STATUSES.includes(f.autoStatus as AutoStatus)) return false;
+    } else if (filterAutoStatus !== "all" && f.autoStatus !== filterAutoStatus) {
+      return false;
+    }
     return true;
   });
   
-  const accessIssues = findings.filter(f => ["blocked", "no_access", "timeout", "error", "skipped"].includes(f.autoStatus));
-  const actualResults = findings.filter(f => ["passed", "failed"].includes(f.autoStatus));
+  const accessIssues = findings.filter(f => SHARED_ACCESS_ISSUE_STATUSES.includes(f.autoStatus as AutoStatus));
+  const actualResults = findings.filter(f => SHARED_ACTUAL_RESULT_STATUSES.includes(f.autoStatus as AutoStatus));
 
   const groupedBySector = filteredFindings.reduce((acc, f) => {
     if (!acc[f.sector]) acc[f.sector] = [];
@@ -884,6 +895,9 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     blocked: { text: "text-orange-400", bg: "bg-orange-500/20", label: "Blocked" },
     no_access: { text: "text-yellow-400", bg: "bg-yellow-500/20", label: "No Access" },
     timeout: { text: "text-purple-400", bg: "bg-purple-500/20", label: "Timeout" },
+    rate_limited: { text: "text-amber-400", bg: "bg-amber-500/20", label: "Rate Limited" },
+    bot_detected: { text: "text-red-400", bg: "bg-red-500/20", label: "Bot Detected" },
+    dns_error: { text: "text-pink-400", bg: "bg-pink-500/20", label: "DNS Error" },
     error: { text: "text-red-400", bg: "bg-red-500/20", label: "Error" },
     skipped: { text: "text-slate-400", bg: "bg-slate-500/20", label: "Skipped" },
   };
@@ -980,11 +994,16 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Results</SelectItem>
+              <SelectItem value="actual_results">Actual Results Only</SelectItem>
+              <SelectItem value="access_issues">Access Issues Only</SelectItem>
               <SelectItem value="passed">Passed</SelectItem>
               <SelectItem value="failed">Failed</SelectItem>
               <SelectItem value="blocked">Blocked</SelectItem>
               <SelectItem value="no_access">No Access</SelectItem>
               <SelectItem value="timeout">Timeout</SelectItem>
+              <SelectItem value="rate_limited">Rate Limited</SelectItem>
+              <SelectItem value="bot_detected">Bot Detected</SelectItem>
+              <SelectItem value="dns_error">DNS Error</SelectItem>
               <SelectItem value="error">Error</SelectItem>
               <SelectItem value="skipped">Skipped</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
