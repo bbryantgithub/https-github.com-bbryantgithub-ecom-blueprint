@@ -254,7 +254,7 @@ export class DatabaseStorage implements IStorage {
   async createValidationProfile(profile: InsertValidationProfile): Promise<ValidationProfile> {
     const [result] = await db
       .insert(validationProfiles)
-      .values(profile)
+      .values(profile as any)
       .returning();
     return result;
   }
@@ -271,7 +271,7 @@ export class DatabaseStorage implements IStorage {
   async updateValidationProfile(id: number, data: Partial<InsertValidationProfile>): Promise<ValidationProfile | undefined> {
     const [profile] = await db
       .update(validationProfiles)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...data, updatedAt: new Date() } as any)
       .where(eq(validationProfiles.id, id))
       .returning();
     return profile || undefined;
@@ -281,7 +281,7 @@ export class DatabaseStorage implements IStorage {
   async createFindingValidationState(state: InsertFindingValidationState): Promise<FindingValidationState> {
     const [result] = await db
       .insert(findingValidationState)
-      .values(state)
+      .values(state as any)
       .returning();
     return result;
   }
@@ -294,7 +294,7 @@ export class DatabaseStorage implements IStorage {
   async updateFindingValidationState(id: number, data: Partial<InsertFindingValidationState>): Promise<FindingValidationState | undefined> {
     const [state] = await db
       .update(findingValidationState)
-      .set({ ...data, updatedAt: new Date() })
+      .set({ ...data, updatedAt: new Date() } as any)
       .where(eq(findingValidationState.id, id))
       .returning();
     return state || undefined;
@@ -304,7 +304,7 @@ export class DatabaseStorage implements IStorage {
   async createValidationIteration(iteration: InsertValidationIteration): Promise<ValidationIteration> {
     const [result] = await db
       .insert(validationIterations)
-      .values(iteration)
+      .values(iteration as any)
       .returning();
     return result;
   }
@@ -319,7 +319,7 @@ export class DatabaseStorage implements IStorage {
   async createImprovementSession(session: InsertImprovementSession): Promise<ImprovementSession> {
     const [result] = await db
       .insert(improvementSessions)
-      .values(session)
+      .values(session as any)
       .returning();
     return result;
   }
@@ -338,7 +338,7 @@ export class DatabaseStorage implements IStorage {
   async updateImprovementSession(id: number, data: Partial<InsertImprovementSession>): Promise<ImprovementSession | undefined> {
     const [session] = await db
       .update(improvementSessions)
-      .set(data)
+      .set(data as any)
       .where(eq(improvementSessions.id, id))
       .returning();
     return session || undefined;
@@ -357,7 +357,7 @@ export class DatabaseStorage implements IStorage {
     
     const [updated] = await db
       .update(improvementSessions)
-      .set({ chatHistory: [...currentHistory, newMessage] })
+      .set({ chatHistory: [...currentHistory, newMessage] } as any)
       .where(eq(improvementSessions.id, sessionId))
       .returning();
     return updated || undefined;

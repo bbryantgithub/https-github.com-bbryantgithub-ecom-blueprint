@@ -500,5 +500,212 @@ export async function registerRoutes(
     }
   });
 
+  // ========================
+  // VALIDATION API ENDPOINTS
+  // ========================
+
+  // Get all validation profiles
+  app.get("/api/admin/validation/profiles", requireAdmin, async (req, res) => {
+    try {
+      const profiles = await storage.getAllValidationProfiles();
+      res.json({ success: true, profiles });
+    } catch (error) {
+      console.error("Error fetching validation profiles:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch profiles" });
+    }
+  });
+
+  // Create or update validation profile
+  app.post("/api/admin/validation/profiles", requireAdmin, async (req, res) => {
+    try {
+      const { featureId, featureName, sector, proofRequired, screenshotMode, reviewMode, defaultObjective, defaultExpectedResult } = req.body;
+      
+      if (!featureId || !featureName || !sector) {
+        return res.status(400).json({ success: false, error: "featureId, featureName, and sector are required" });
+      }
+      
+      const existing = await storage.getValidationProfile(featureId);
+      if (existing) {
+        const updated = await storage.updateValidationProfile(existing.id, {
+          proofRequired, screenshotMode, reviewMode, defaultObjective, defaultExpectedResult
+        });
+        return res.json({ success: true, profile: updated });
+      }
+      
+      const profile = await storage.createValidationProfile({
+        featureId, featureName, sector, proofRequired, screenshotMode, reviewMode, defaultObjective, defaultExpectedResult
+      });
+      res.json({ success: true, profile });
+    } catch (error) {
+      console.error("Error saving validation profile:", error);
+      res.status(500).json({ success: false, error: "Failed to save profile" });
+    }
+  });
+
+  // Get validation state for a finding
+  app.get("/api/admin/validation/findings/:findingId/state", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const state = await storage.getFindingValidationState(findingId);
+      res.json({ success: true, state: state || null });
+    } catch (error) {
+      console.error("Error fetching validation state:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch state" });
+    }
+  });
+
+  // Create or update validation state for a finding
+  app.post("/api/admin/validation/findings/:findingId/state", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const { proofRequired, screenshotMode, reviewMode, status, objective, expectedResult, proofDelivered } = req.body;
+      
+      const existing = await storage.getFindingValidationState(findingId);
+      if (existing) {
+        const updated = await storage.updateFindingValidationState(existing.id, {
+          proofRequired, screenshotMode, reviewMode, status, objective, expectedResult, proofDelivered
+        });
+        return res.json({ success: true, state: updated });
+      }
+      
+      const state = await storage.createFindingValidationState({
+        findingId, proofRequired, screenshotMode, reviewMode, status, objective, expectedResult
+      });
+      res.json({ success: true, state });
+    } catch (error) {
+      console.error("Error saving validation state:", error);
+      res.status(500).json({ success: false, error: "Failed to save state" });
+    }
+  });
+
+  // Get validation iterations for a finding
+  app.get("/api/admin/validation/findings/:findingId/iterations", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const iterations = await storage.getValidationIterations(findingId);
+      res.json({ success: true, iterations });
+    } catch (error) {
+      console.error("Error fetching iterations:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch iterations" });
+    }
+  });
+
+  // Create a new validation iteration (rerun)
+  app.post("/api/admin/validation/findings/:findingId/iterations", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const { objective, expectedResult, adjustmentsMade } = req.body;
+      
+      // Get current iterations to determine number
+      const existing = await storage.getValidationIterations(findingId);
+      const iterationNumber = existing.length > 0 ? existing[0].iterationNumber + 1 : 1;
+      
+      // Get finding's current score for previousScore
+      const finding = await storage.getAuditFinding(findingId);
+      const previousScore = finding?.score || 0;
+      
+      const iteration = await storage.createValidationIteration({
+        findingId,
+        iterationNumber,
+        previousScore,
+        objective,
+        expectedResult,
+        adjustmentsMade,
+        passed: 0,
+        score: 0
+      });
+      
+      // Update validation state
+      const state = await storage.getFindingValidationState(findingId);
+      if (state) {
+        await storage.updateFindingValidationState(state.id, {
+          iterationCount: iterationNumber,
+          lastRunAt: new Date(),
+          status: "in_progress"
+        });
+      }
+      
+      res.json({ success: true, iteration });
+    } catch (error) {
+      console.error("Error creating iteration:", error);
+      res.status(500).json({ success: false, error: "Failed to create iteration" });
+    }
+  });
+
+  // Get improvement sessions for a finding
+  app.get("/api/admin/validation/findings/:findingId/sessions", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const sessions = await storage.getImprovementSessionsByFinding(findingId);
+      res.json({ success: true, sessions });
+    } catch (error) {
+      console.error("Error fetching sessions:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sessions" });
+    }
+  });
+
+  // Create improvement session (start chat)
+  app.post("/api/admin/validation/findings/:findingId/sessions", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      const { objective, expectedResult } = req.body;
+      
+      if (!objective || !expectedResult) {
+        return res.status(400).json({ success: false, error: "objective and expectedResult are required" });
+      }
+      
+      const session = await storage.createImprovementSession({
+        findingId, objective, expectedResult, status: "in_progress"
+      });
+      res.json({ success: true, session });
+    } catch (error) {
+      console.error("Error creating session:", error);
+      res.status(500).json({ success: false, error: "Failed to create session" });
+    }
+  });
+
+  // Add chat message to session
+  app.post("/api/admin/validation/sessions/:sessionId/messages", requireAdmin, async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const { role, content } = req.body;
+      
+      if (!role || !content) {
+        return res.status(400).json({ success: false, error: "role and content are required" });
+      }
+      
+      if (!["user", "assistant", "system"].includes(role)) {
+        return res.status(400).json({ success: false, error: "Invalid role" });
+      }
+      
+      const session = await storage.addChatMessage(sessionId, role, content);
+      res.json({ success: true, session });
+    } catch (error) {
+      console.error("Error adding message:", error);
+      res.status(500).json({ success: false, error: "Failed to add message" });
+    }
+  });
+
+  // Resolve improvement session
+  app.post("/api/admin/validation/sessions/:sessionId/resolve", requireAdmin, async (req, res) => {
+    try {
+      const sessionId = parseInt(req.params.sessionId);
+      const { status } = req.body;
+      
+      if (!status || !["passed", "failed", "needs_fix"].includes(status)) {
+        return res.status(400).json({ success: false, error: "Valid status required" });
+      }
+      
+      const session = await storage.updateImprovementSession(sessionId, {
+        status: status as any,
+        resolvedAt: new Date()
+      });
+      res.json({ success: true, session });
+    } catch (error) {
+      console.error("Error resolving session:", error);
+      res.status(500).json({ success: false, error: "Failed to resolve session" });
+    }
+  });
+
   return httpServer;
 }
