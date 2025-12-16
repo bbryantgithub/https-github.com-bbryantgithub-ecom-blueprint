@@ -1641,11 +1641,6 @@ function AuditsTable() {
     targetUrl: "",
     mode: "standard" as "quick" | "standard" | "deep",
   });
-  
-  // If viewing findings, render the FindingsViewer instead
-  if (findingsAuditId !== null) {
-    return <FindingsViewer auditId={findingsAuditId} onBack={() => setFindingsAuditId(null)} />;
-  }
 
   const { data: audits, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/audits"],
@@ -1681,6 +1676,11 @@ function AuditsTable() {
       setAuditForm({ clientId: "", targetUrl: "", mode: "standard" });
     },
   });
+  
+  // If viewing findings, render the FindingsViewer instead (must be after all hooks)
+  if (findingsAuditId !== null) {
+    return <FindingsViewer auditId={findingsAuditId} onBack={() => setFindingsAuditId(null)} />;
+  }
 
   const statusConfig: Record<string, { icon: typeof CheckCircle; color: string; label: string }> = {
     pending: { icon: Clock, color: "text-yellow-400", label: "Pending" },
