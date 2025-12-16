@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -39,6 +39,28 @@ export interface IStorage {
   getAuditFindings(auditId: number): Promise<AuditFinding[]>;
   getAuditFinding(id: number): Promise<AuditFinding | undefined>;
   updateFindingStatus(id: number, status: FindingStatus, reviewerNotes?: string, reviewedBy?: string): Promise<AuditFinding | undefined>;
+  
+  // Validation Profile operations
+  createValidationProfile(profile: InsertValidationProfile): Promise<ValidationProfile>;
+  getValidationProfile(featureId: string): Promise<ValidationProfile | undefined>;
+  getAllValidationProfiles(): Promise<ValidationProfile[]>;
+  updateValidationProfile(id: number, data: Partial<InsertValidationProfile>): Promise<ValidationProfile | undefined>;
+  
+  // Finding Validation State operations
+  createFindingValidationState(state: InsertFindingValidationState): Promise<FindingValidationState>;
+  getFindingValidationState(findingId: number): Promise<FindingValidationState | undefined>;
+  updateFindingValidationState(id: number, data: Partial<InsertFindingValidationState>): Promise<FindingValidationState | undefined>;
+  
+  // Validation Iteration operations
+  createValidationIteration(iteration: InsertValidationIteration): Promise<ValidationIteration>;
+  getValidationIterations(findingId: number): Promise<ValidationIteration[]>;
+  
+  // Improvement Session operations
+  createImprovementSession(session: InsertImprovementSession): Promise<ImprovementSession>;
+  getImprovementSession(id: number): Promise<ImprovementSession | undefined>;
+  getImprovementSessionsByFinding(findingId: number): Promise<ImprovementSession[]>;
+  updateImprovementSession(id: number, data: Partial<InsertImprovementSession>): Promise<ImprovementSession | undefined>;
+  addChatMessage(sessionId: number, role: "user" | "assistant" | "system", content: string): Promise<ImprovementSession | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -226,6 +248,119 @@ export class DatabaseStorage implements IStorage {
       .where(eq(auditFindings.id, id))
       .returning();
     return finding || undefined;
+  }
+
+  // Validation Profile operations
+  async createValidationProfile(profile: InsertValidationProfile): Promise<ValidationProfile> {
+    const [result] = await db
+      .insert(validationProfiles)
+      .values(profile)
+      .returning();
+    return result;
+  }
+
+  async getValidationProfile(featureId: string): Promise<ValidationProfile | undefined> {
+    const [profile] = await db.select().from(validationProfiles).where(eq(validationProfiles.featureId, featureId));
+    return profile || undefined;
+  }
+
+  async getAllValidationProfiles(): Promise<ValidationProfile[]> {
+    return db.select().from(validationProfiles).orderBy(validationProfiles.sector, validationProfiles.featureId);
+  }
+
+  async updateValidationProfile(id: number, data: Partial<InsertValidationProfile>): Promise<ValidationProfile | undefined> {
+    const [profile] = await db
+      .update(validationProfiles)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(validationProfiles.id, id))
+      .returning();
+    return profile || undefined;
+  }
+
+  // Finding Validation State operations
+  async createFindingValidationState(state: InsertFindingValidationState): Promise<FindingValidationState> {
+    const [result] = await db
+      .insert(findingValidationState)
+      .values(state)
+      .returning();
+    return result;
+  }
+
+  async getFindingValidationState(findingId: number): Promise<FindingValidationState | undefined> {
+    const [state] = await db.select().from(findingValidationState).where(eq(findingValidationState.findingId, findingId));
+    return state || undefined;
+  }
+
+  async updateFindingValidationState(id: number, data: Partial<InsertFindingValidationState>): Promise<FindingValidationState | undefined> {
+    const [state] = await db
+      .update(findingValidationState)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(findingValidationState.id, id))
+      .returning();
+    return state || undefined;
+  }
+
+  // Validation Iteration operations
+  async createValidationIteration(iteration: InsertValidationIteration): Promise<ValidationIteration> {
+    const [result] = await db
+      .insert(validationIterations)
+      .values(iteration)
+      .returning();
+    return result;
+  }
+
+  async getValidationIterations(findingId: number): Promise<ValidationIteration[]> {
+    return db.select().from(validationIterations)
+      .where(eq(validationIterations.findingId, findingId))
+      .orderBy(desc(validationIterations.iterationNumber));
+  }
+
+  // Improvement Session operations
+  async createImprovementSession(session: InsertImprovementSession): Promise<ImprovementSession> {
+    const [result] = await db
+      .insert(improvementSessions)
+      .values(session)
+      .returning();
+    return result;
+  }
+
+  async getImprovementSession(id: number): Promise<ImprovementSession | undefined> {
+    const [session] = await db.select().from(improvementSessions).where(eq(improvementSessions.id, id));
+    return session || undefined;
+  }
+
+  async getImprovementSessionsByFinding(findingId: number): Promise<ImprovementSession[]> {
+    return db.select().from(improvementSessions)
+      .where(eq(improvementSessions.findingId, findingId))
+      .orderBy(desc(improvementSessions.createdAt));
+  }
+
+  async updateImprovementSession(id: number, data: Partial<InsertImprovementSession>): Promise<ImprovementSession | undefined> {
+    const [session] = await db
+      .update(improvementSessions)
+      .set(data)
+      .where(eq(improvementSessions.id, id))
+      .returning();
+    return session || undefined;
+  }
+
+  async addChatMessage(sessionId: number, role: "user" | "assistant" | "system", content: string): Promise<ImprovementSession | undefined> {
+    const session = await this.getImprovementSession(sessionId);
+    if (!session) return undefined;
+    
+    const currentHistory = session.chatHistory || [];
+    const newMessage = {
+      role,
+      content,
+      timestamp: new Date().toISOString()
+    };
+    
+    const [updated] = await db
+      .update(improvementSessions)
+      .set({ chatHistory: [...currentHistory, newMessage] })
+      .where(eq(improvementSessions.id, sessionId))
+      .returning();
+    return updated || undefined;
   }
 }
 

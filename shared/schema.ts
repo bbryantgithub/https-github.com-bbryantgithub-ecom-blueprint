@@ -167,3 +167,120 @@ export const insertAuditFindingSchema = createInsertSchema(auditFindings).omit({
 
 export type InsertAuditFinding = z.infer<typeof insertAuditFindingSchema>;
 export type AuditFinding = typeof auditFindings.$inferSelect;
+
+// Screenshot mode enum
+export const screenshotModeEnum = z.enum(["none", "auto", "manual"]);
+export type ScreenshotMode = z.infer<typeof screenshotModeEnum>;
+
+// Review mode enum
+export const reviewModeEnum = z.enum(["auto", "human"]);
+export type ReviewMode = z.infer<typeof reviewModeEnum>;
+
+// Validation status enum
+export const validationStatusEnum = z.enum(["pending", "passed", "failed", "needs_fix", "in_progress"]);
+export type ValidationStatus = z.infer<typeof validationStatusEnum>;
+
+// Validation Profiles - Default settings per metric type
+export const validationProfiles = pgTable("validation_profiles", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull().unique(),
+  featureName: text("feature_name").notNull(),
+  sector: text("sector").notNull(),
+  proofRequired: integer("proof_required").default(0),
+  screenshotMode: text("screenshot_mode").$type<ScreenshotMode>().default("auto"),
+  reviewMode: text("review_mode").$type<ReviewMode>().default("auto"),
+  defaultObjective: text("default_objective"),
+  defaultExpectedResult: text("default_expected_result"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertValidationProfileSchema = createInsertSchema(validationProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertValidationProfile = z.infer<typeof insertValidationProfileSchema>;
+export type ValidationProfile = typeof validationProfiles.$inferSelect;
+
+// Finding Validation State - Per finding instance settings and status
+export const findingValidationState = pgTable("finding_validation_state", {
+  id: serial("id").primaryKey(),
+  findingId: integer("finding_id").notNull(),
+  proofRequired: integer("proof_required").default(0),
+  screenshotMode: text("screenshot_mode").$type<ScreenshotMode>().default("auto"),
+  reviewMode: text("review_mode").$type<ReviewMode>().default("auto"),
+  status: text("status").$type<ValidationStatus>().default("pending"),
+  iterationCount: integer("iteration_count").default(0),
+  lastRunAt: timestamp("last_run_at"),
+  proofDelivered: integer("proof_delivered").default(0),
+  objective: text("objective"),
+  expectedResult: text("expected_result"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFindingValidationStateSchema = createInsertSchema(findingValidationState).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertFindingValidationState = z.infer<typeof insertFindingValidationStateSchema>;
+export type FindingValidationState = typeof findingValidationState.$inferSelect;
+
+// Validation Iterations - History of reruns with evidence
+export const validationIterations = pgTable("validation_iterations", {
+  id: serial("id").primaryKey(),
+  findingId: integer("finding_id").notNull(),
+  iterationNumber: integer("iteration_number").notNull(),
+  passed: integer("passed").default(0),
+  score: integer("score").default(0),
+  previousScore: integer("previous_score").default(0),
+  evidence: text("evidence"),
+  screenshotPath: text("screenshot_path"),
+  details: text("details"),
+  objective: text("objective"),
+  expectedResult: text("expected_result"),
+  adjustmentsMade: text("adjustments_made"),
+  runDuration: integer("run_duration"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertValidationIterationSchema = createInsertSchema(validationIterations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertValidationIteration = z.infer<typeof insertValidationIterationSchema>;
+export type ValidationIteration = typeof validationIterations.$inferSelect;
+
+// Improvement Sessions - Chat logs with objective/expected for remediation
+export const improvementSessions = pgTable("improvement_sessions", {
+  id: serial("id").primaryKey(),
+  findingId: integer("finding_id").notNull(),
+  objective: text("objective").notNull(),
+  expectedResult: text("expected_result").notNull(),
+  status: text("status").$type<ValidationStatus>().default("in_progress"),
+  chatHistory: jsonb("chat_history").$type<Array<{
+    role: "user" | "assistant" | "system";
+    content: string;
+    timestamp: string;
+  }>>().default([]),
+  adjustments: jsonb("adjustments").$type<Array<{
+    type: string;
+    description: string;
+    applied: boolean;
+  }>>().default([]),
+  resolvedAt: timestamp("resolved_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertImprovementSessionSchema = createInsertSchema(improvementSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertImprovementSession = z.infer<typeof insertImprovementSessionSchema>;
+export type ImprovementSession = typeof improvementSessions.$inferSelect;
