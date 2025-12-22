@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -80,6 +80,15 @@ export interface IStorage {
   updateMasterFeature(id: number, data: Partial<InsertMasterFeature>): Promise<MasterFeature | undefined>;
   deleteMasterFeature(id: number): Promise<boolean>;
   getMasterFeatureStats(): Promise<{ totalFeatures: number; bySector: Record<number, number>; byTier: Record<string, number> }>;
+  
+  // Detection Issue operations
+  createDetectionIssue(issue: InsertDetectionIssue): Promise<DetectionIssue>;
+  getAllDetectionIssues(): Promise<DetectionIssue[]>;
+  getDetectionIssue(id: number): Promise<DetectionIssue | undefined>;
+  getDetectionIssuesByStatus(status: DetectionIssueStatus): Promise<DetectionIssue[]>;
+  updateDetectionIssue(id: number, data: Partial<InsertDetectionIssue>): Promise<DetectionIssue | undefined>;
+  updateDetectionIssueStatus(id: number, status: DetectionIssueStatus, fixNotes?: string): Promise<DetectionIssue | undefined>;
+  getDetectionIssueStats(): Promise<Record<DetectionIssueStatus, number>>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -487,6 +496,66 @@ export class DatabaseStorage implements IStorage {
       bySector,
       byTier
     };
+  }
+
+  // Detection Issue operations
+  async createDetectionIssue(issue: InsertDetectionIssue): Promise<DetectionIssue> {
+    const [created] = await db.insert(detectionIssues).values(issue).returning();
+    return created;
+  }
+
+  async getAllDetectionIssues(): Promise<DetectionIssue[]> {
+    return await db.select().from(detectionIssues).orderBy(desc(detectionIssues.createdAt));
+  }
+
+  async getDetectionIssue(id: number): Promise<DetectionIssue | undefined> {
+    const [issue] = await db.select().from(detectionIssues).where(eq(detectionIssues.id, id));
+    return issue || undefined;
+  }
+
+  async getDetectionIssuesByStatus(status: DetectionIssueStatus): Promise<DetectionIssue[]> {
+    return await db.select().from(detectionIssues).where(eq(detectionIssues.status, status)).orderBy(desc(detectionIssues.createdAt));
+  }
+
+  async updateDetectionIssue(id: number, data: Partial<InsertDetectionIssue>): Promise<DetectionIssue | undefined> {
+    const [issue] = await db
+      .update(detectionIssues)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(detectionIssues.id, id))
+      .returning();
+    return issue || undefined;
+  }
+
+  async updateDetectionIssueStatus(id: number, status: DetectionIssueStatus, fixNotes?: string): Promise<DetectionIssue | undefined> {
+    const updateData: any = { status, updatedAt: new Date() };
+    if (fixNotes) updateData.fixNotes = fixNotes;
+    if (status === "resolved") updateData.resolvedAt = new Date();
+    
+    const [issue] = await db
+      .update(detectionIssues)
+      .set(updateData)
+      .where(eq(detectionIssues.id, id))
+      .returning();
+    return issue || undefined;
+  }
+
+  async getDetectionIssueStats(): Promise<Record<DetectionIssueStatus, number>> {
+    const allIssues = await this.getAllDetectionIssues();
+    const stats: Record<string, number> = {
+      flagged: 0,
+      confirmed: 0,
+      fix_pending: 0,
+      fixed: 0,
+      retest: 0,
+      resolved: 0,
+      wont_fix: 0
+    };
+    
+    for (const issue of allIssues) {
+      stats[issue.status] = (stats[issue.status] || 0) + 1;
+    }
+    
+    return stats as Record<DetectionIssueStatus, number>;
   }
 }
 

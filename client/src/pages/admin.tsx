@@ -2441,6 +2441,437 @@ function AuditsTable() {
   );
 }
 
+// Types for Detection Issues / Issue Queue
+type DetectionIssue = {
+  id: number;
+  findingId: number | null;
+  featureId: string;
+  auditId: number | null;
+  targetUrl: string | null;
+  issueType: "false_positive" | "false_negative" | "no_data" | "inaccurate" | "timeout" | "other";
+  status: "flagged" | "confirmed" | "fix_pending" | "fixed" | "retest" | "resolved" | "wont_fix";
+  description: string;
+  expectedResult: string | null;
+  actualResult: string | null;
+  evidenceUrl: string | null;
+  priority: "low" | "medium" | "high" | "critical";
+  assignedTo: string | null;
+  fixNotes: string | null;
+  resolvedAt: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type DetectionIssueStats = Record<string, number>;
+
+function IssueQueuePanel() {
+  const queryClient = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [selectedIssue, setSelectedIssue] = useState<DetectionIssue | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [newIssue, setNewIssue] = useState({
+    featureId: "",
+    issueType: "inaccurate" as DetectionIssue["issueType"],
+    description: "",
+    expectedResult: "",
+    actualResult: "",
+    priority: "medium" as DetectionIssue["priority"],
+    targetUrl: "",
+  });
+
+  const { data: issuesData, isLoading, refetch } = useQuery({
+    queryKey: ["/api/admin/issues", statusFilter],
+    queryFn: async () => {
+      const url = statusFilter === "all" 
+        ? "/api/admin/issues" 
+        : `/api/admin/issues/status/${statusFilter}`;
+      const res = await fetch(url);
+      const data = await res.json();
+      return data.issues as DetectionIssue[];
+    },
+  });
+
+  const { data: statsData } = useQuery({
+    queryKey: ["/api/admin/issues/stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/issues/stats");
+      const data = await res.json();
+      return data.stats as DetectionIssueStats;
+    },
+  });
+
+  const createIssueMutation = useMutation({
+    mutationFn: async (issue: Partial<DetectionIssue>) => {
+      const res = await fetch("/api/admin/issues", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(issue),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/issues"] });
+      setIsCreateOpen(false);
+      setNewIssue({
+        featureId: "",
+        issueType: "inaccurate",
+        description: "",
+        expectedResult: "",
+        actualResult: "",
+        priority: "medium",
+        targetUrl: "",
+      });
+    },
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ id, status, fixNotes }: { id: number; status: string; fixNotes?: string }) => {
+      const res = await fetch(`/api/admin/issues/${id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, fixNotes }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/issues"] });
+      setSelectedIssue(null);
+    },
+  });
+
+  const statusColors: Record<string, string> = {
+    flagged: "bg-red-500/20 text-red-400 border-red-500/30",
+    confirmed: "bg-orange-500/20 text-orange-400 border-orange-500/30",
+    fix_pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    fixed: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+    retest: "bg-purple-500/20 text-purple-400 border-purple-500/30",
+    resolved: "bg-green-500/20 text-green-400 border-green-500/30",
+    wont_fix: "bg-zinc-500/20 text-zinc-400 border-zinc-500/30",
+  };
+
+  const priorityColors: Record<string, string> = {
+    low: "bg-zinc-500/20 text-zinc-400",
+    medium: "bg-yellow-500/20 text-yellow-400",
+    high: "bg-orange-500/20 text-orange-400",
+    critical: "bg-red-500/20 text-red-400",
+  };
+
+  const issueTypeLabels: Record<string, string> = {
+    false_positive: "False Positive",
+    false_negative: "False Negative",
+    no_data: "No Data",
+    inaccurate: "Inaccurate",
+    timeout: "Timeout",
+    other: "Other",
+  };
+
+  const statusLabels: Record<string, string> = {
+    flagged: "Flagged",
+    confirmed: "Confirmed",
+    fix_pending: "Fix Pending",
+    fixed: "Fixed",
+    retest: "Re-test",
+    resolved: "Resolved",
+    wont_fix: "Won't Fix",
+  };
+
+  const totalActive = (statsData?.flagged || 0) + (statsData?.confirmed || 0) + (statsData?.fix_pending || 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-xl font-display flex items-center gap-2">
+            <AlertTriangle className="w-5 h-5 text-orange-400" />
+            Detection Issue Queue
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Track and fix detection issues across the 522 audit features
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" data-testid="button-create-issue">
+                <Plus className="w-4 h-4 mr-2" />
+                Report Issue
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Report Detection Issue</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={(e) => { e.preventDefault(); createIssueMutation.mutate(newIssue); }} className="space-y-4">
+                <div>
+                  <Label>Feature ID</Label>
+                  <Input
+                    placeholder="e.g., 1.1, 15.3"
+                    value={newIssue.featureId}
+                    onChange={(e) => setNewIssue({ ...newIssue, featureId: e.target.value })}
+                    required
+                    data-testid="input-issue-feature-id"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Issue Type</Label>
+                    <Select value={newIssue.issueType} onValueChange={(v: any) => setNewIssue({ ...newIssue, issueType: v })}>
+                      <SelectTrigger data-testid="select-issue-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="false_positive">False Positive</SelectItem>
+                        <SelectItem value="false_negative">False Negative</SelectItem>
+                        <SelectItem value="no_data">No Data</SelectItem>
+                        <SelectItem value="inaccurate">Inaccurate</SelectItem>
+                        <SelectItem value="timeout">Timeout</SelectItem>
+                        <SelectItem value="other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Priority</Label>
+                    <Select value={newIssue.priority} onValueChange={(v: any) => setNewIssue({ ...newIssue, priority: v })}>
+                      <SelectTrigger data-testid="select-issue-priority">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="low">Low</SelectItem>
+                        <SelectItem value="medium">Medium</SelectItem>
+                        <SelectItem value="high">High</SelectItem>
+                        <SelectItem value="critical">Critical</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div>
+                  <Label>Target URL (optional)</Label>
+                  <Input
+                    placeholder="https://example.com"
+                    value={newIssue.targetUrl}
+                    onChange={(e) => setNewIssue({ ...newIssue, targetUrl: e.target.value })}
+                    data-testid="input-issue-url"
+                  />
+                </div>
+                <div>
+                  <Label>Description</Label>
+                  <Textarea
+                    placeholder="Describe the detection issue..."
+                    value={newIssue.description}
+                    onChange={(e) => setNewIssue({ ...newIssue, description: e.target.value })}
+                    required
+                    rows={3}
+                    data-testid="input-issue-description"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label>Expected Result</Label>
+                    <Textarea
+                      placeholder="What should have been detected..."
+                      value={newIssue.expectedResult}
+                      onChange={(e) => setNewIssue({ ...newIssue, expectedResult: e.target.value })}
+                      rows={2}
+                    />
+                  </div>
+                  <div>
+                    <Label>Actual Result</Label>
+                    <Textarea
+                      placeholder="What was actually detected..."
+                      value={newIssue.actualResult}
+                      onChange={(e) => setNewIssue({ ...newIssue, actualResult: e.target.value })}
+                      rows={2}
+                    />
+                  </div>
+                </div>
+                <Button type="submit" className="w-full" disabled={createIssueMutation.isPending} data-testid="button-submit-issue">
+                  {createIssueMutation.isPending ? "Submitting..." : "Submit Issue"}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+          <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Refresh
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-2">
+        {Object.entries(statusLabels).map(([status, label]) => (
+          <Card 
+            key={status} 
+            className={`cursor-pointer transition-all border ${statusFilter === status ? "ring-2 ring-primary" : "border-white/10 hover:border-white/20"}`}
+            onClick={() => setStatusFilter(statusFilter === status ? "all" : status)}
+          >
+            <CardContent className="p-3 text-center">
+              <div className="text-2xl font-bold">{statsData?.[status] || 0}</div>
+              <div className="text-xs text-muted-foreground capitalize">{label}</div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="bg-card/30 rounded-lg p-3 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-muted-foreground">Active Issues:</span>
+          <Badge variant="outline" className="bg-red-500/20 text-red-400">{totalActive}</Badge>
+        </div>
+        <div className="flex items-center gap-2">
+          <Label className="text-sm text-muted-foreground">Filter:</Label>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-40" data-testid="select-status-filter">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Issues</SelectItem>
+              {Object.entries(statusLabels).map(([value, label]) => (
+                <SelectItem key={value} value={value}>{label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-8">Loading issues...</div>
+      ) : !issuesData?.length ? (
+        <div className="text-center py-12 text-muted-foreground">
+          <AlertTriangle className="w-12 h-12 mx-auto mb-4 opacity-50" />
+          <p>No issues found. The detection system is working well!</p>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          {issuesData.map((issue) => (
+            <Card 
+              key={issue.id} 
+              className="border-white/10 hover:border-white/20 transition-all cursor-pointer"
+              onClick={() => setSelectedIssue(issue)}
+              data-testid={`row-issue-${issue.id}`}
+            >
+              <CardContent className="p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <Badge variant="outline" className={priorityColors[issue.priority]}>
+                      {issue.priority}
+                    </Badge>
+                    <Badge variant="outline" className={statusColors[issue.status]}>
+                      {statusLabels[issue.status]}
+                    </Badge>
+                    <span className="font-mono text-sm text-muted-foreground">
+                      Feature {issue.featureId}
+                    </span>
+                    <span className="text-sm">
+                      {issueTypeLabels[issue.issueType]}
+                    </span>
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    {new Date(issue.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground line-clamp-2">
+                  {issue.description}
+                </p>
+                {issue.targetUrl && (
+                  <p className="mt-1 text-xs text-primary/70 truncate">
+                    {issue.targetUrl}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Sheet open={!!selectedIssue} onOpenChange={() => setSelectedIssue(null)}>
+        <SheetContent className="w-[500px] sm:w-[600px]">
+          {selectedIssue && (
+            <>
+              <SheetHeader>
+                <SheetTitle className="flex items-center gap-2">
+                  Issue #{selectedIssue.id} - Feature {selectedIssue.featureId}
+                </SheetTitle>
+              </SheetHeader>
+              <div className="mt-6 space-y-6">
+                <div className="flex gap-2">
+                  <Badge variant="outline" className={priorityColors[selectedIssue.priority]}>
+                    {selectedIssue.priority}
+                  </Badge>
+                  <Badge variant="outline" className={statusColors[selectedIssue.status]}>
+                    {statusLabels[selectedIssue.status]}
+                  </Badge>
+                  <Badge variant="outline">
+                    {issueTypeLabels[selectedIssue.issueType]}
+                  </Badge>
+                </div>
+
+                <div>
+                  <Label className="text-muted-foreground">Description</Label>
+                  <p className="mt-1">{selectedIssue.description}</p>
+                </div>
+
+                {selectedIssue.targetUrl && (
+                  <div>
+                    <Label className="text-muted-foreground">Target URL</Label>
+                    <a href={selectedIssue.targetUrl} target="_blank" rel="noopener noreferrer" className="mt-1 text-primary hover:underline flex items-center gap-1">
+                      {selectedIssue.targetUrl}
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label className="text-muted-foreground">Expected Result</Label>
+                    <p className="mt-1 text-sm">{selectedIssue.expectedResult || "Not specified"}</p>
+                  </div>
+                  <div>
+                    <Label className="text-muted-foreground">Actual Result</Label>
+                    <p className="mt-1 text-sm">{selectedIssue.actualResult || "Not specified"}</p>
+                  </div>
+                </div>
+
+                {selectedIssue.fixNotes && (
+                  <div>
+                    <Label className="text-muted-foreground">Fix Notes</Label>
+                    <p className="mt-1 text-sm">{selectedIssue.fixNotes}</p>
+                  </div>
+                )}
+
+                <div className="border-t border-white/10 pt-4">
+                  <Label className="text-muted-foreground mb-2 block">Update Status</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {Object.entries(statusLabels).map(([status, label]) => (
+                      <Button
+                        key={status}
+                        variant={selectedIssue.status === status ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => updateStatusMutation.mutate({ id: selectedIssue.id, status })}
+                        disabled={updateStatusMutation.isPending}
+                        data-testid={`button-status-${status}`}
+                      >
+                        {label}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="text-xs text-muted-foreground">
+                  Created: {new Date(selectedIssue.createdAt).toLocaleString()}
+                  {selectedIssue.resolvedAt && (
+                    <span> | Resolved: {new Date(selectedIssue.resolvedAt).toLocaleString()}</span>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}
+
 // Types for Master Config
 type MasterSector = {
   id: number;
@@ -3079,6 +3510,10 @@ export default function AdminPage() {
               <Settings className="w-4 h-4" />
               Master Config
             </TabsTrigger>
+            <TabsTrigger value="issue-queue" className="flex items-center gap-2" data-testid="tab-issue-queue">
+              <AlertTriangle className="w-4 h-4" />
+              Issue Queue
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -3109,6 +3544,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <MasterConfigPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="issue-queue">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <IssueQueuePanel />
               </CardContent>
             </Card>
           </TabsContent>

@@ -386,3 +386,47 @@ export const insertMasterFeatureSchema = createInsertSchema(masterFeatures).omit
 
 export type InsertMasterFeature = z.infer<typeof insertMasterFeatureSchema>;
 export type MasterFeature = typeof masterFeatures.$inferSelect;
+
+// Detection Issue Status enum for the issue queue pipeline
+export const detectionIssueStatusEnum = z.enum([
+  "flagged",        // User flagged as not working
+  "confirmed",      // Confirmed as a real detection issue
+  "fix_pending",    // Being worked on by developer
+  "fixed",          // Detection logic updated
+  "retest",         // Ready for re-testing
+  "resolved",       // Issue resolved and verified
+  "wont_fix"        // Not fixable or by design
+]);
+export type DetectionIssueStatus = z.infer<typeof detectionIssueStatusEnum>;
+
+// Detection Issues - Track flagged findings that need detection fixes
+export const detectionIssues = pgTable("detection_issues", {
+  id: serial("id").primaryKey(),
+  findingId: integer("finding_id"),
+  featureId: text("feature_id").notNull(),
+  auditId: integer("audit_id"),
+  targetUrl: text("target_url"),
+  issueType: text("issue_type").$type<"false_positive" | "false_negative" | "no_data" | "inaccurate" | "timeout" | "other">().notNull(),
+  status: text("status").$type<DetectionIssueStatus>().default("flagged").notNull(),
+  description: text("description").notNull(),
+  expectedResult: text("expected_result"),
+  actualResult: text("actual_result"),
+  evidenceUrl: text("evidence_url"),
+  priority: text("priority").$type<"low" | "medium" | "high" | "critical">().default("medium"),
+  assignedTo: text("assigned_to"),
+  fixNotes: text("fix_notes"),
+  resolvedAt: timestamp("resolved_at"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertDetectionIssueSchema = createInsertSchema(detectionIssues).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  resolvedAt: true,
+});
+
+export type InsertDetectionIssue = z.infer<typeof insertDetectionIssueSchema>;
+export type DetectionIssue = typeof detectionIssues.$inferSelect;

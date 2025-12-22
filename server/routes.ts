@@ -920,5 +920,113 @@ export async function registerRoutes(
     }
   });
 
+  // ========================
+  // DETECTION ISSUES API (Issue Queue)
+  // ========================
+
+  // Get all detection issues
+  app.get("/api/admin/issues", requireAdmin, async (req, res) => {
+    try {
+      const issues = await storage.getAllDetectionIssues();
+      res.json({ success: true, issues });
+    } catch (error) {
+      console.error("Error fetching issues:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch issues" });
+    }
+  });
+
+  // Get detection issue stats
+  app.get("/api/admin/issues/stats", requireAdmin, async (req, res) => {
+    try {
+      const stats = await storage.getDetectionIssueStats();
+      res.json({ success: true, stats });
+    } catch (error) {
+      console.error("Error fetching issue stats:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch stats" });
+    }
+  });
+
+  // Get issues by status
+  app.get("/api/admin/issues/status/:status", requireAdmin, async (req, res) => {
+    try {
+      const status = req.params.status as any;
+      const issues = await storage.getDetectionIssuesByStatus(status);
+      res.json({ success: true, issues });
+    } catch (error) {
+      console.error("Error fetching issues by status:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch issues" });
+    }
+  });
+
+  // Get single detection issue
+  app.get("/api/admin/issues/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const issue = await storage.getDetectionIssue(id);
+      if (!issue) {
+        return res.status(404).json({ success: false, error: "Issue not found" });
+      }
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error fetching issue:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch issue" });
+    }
+  });
+
+  // Create detection issue
+  app.post("/api/admin/issues", requireAdmin, async (req, res) => {
+    try {
+      const { featureId, findingId, auditId, targetUrl, issueType, description, expectedResult, actualResult, evidenceUrl, priority, createdBy } = req.body;
+      
+      if (!featureId || !issueType || !description) {
+        return res.status(400).json({ success: false, error: "featureId, issueType, and description are required" });
+      }
+      
+      const issue = await storage.createDetectionIssue({
+        featureId, findingId, auditId, targetUrl, issueType, description, expectedResult, actualResult, evidenceUrl, priority, createdBy
+      });
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error creating issue:", error);
+      res.status(500).json({ success: false, error: "Failed to create issue" });
+    }
+  });
+
+  // Update detection issue
+  app.patch("/api/admin/issues/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const issue = await storage.updateDetectionIssue(id, req.body);
+      if (!issue) {
+        return res.status(404).json({ success: false, error: "Issue not found" });
+      }
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error updating issue:", error);
+      res.status(500).json({ success: false, error: "Failed to update issue" });
+    }
+  });
+
+  // Update detection issue status (status transition)
+  app.patch("/api/admin/issues/:id/status", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { status, fixNotes } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ success: false, error: "status is required" });
+      }
+      
+      const issue = await storage.updateDetectionIssueStatus(id, status, fixNotes);
+      if (!issue) {
+        return res.status(404).json({ success: false, error: "Issue not found" });
+      }
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error updating issue status:", error);
+      res.status(500).json({ success: false, error: "Failed to update status" });
+    }
+  });
+
   return httpServer;
 }
