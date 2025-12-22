@@ -120,10 +120,54 @@ Preferred communication style: Simple, everyday language.
 
 **Location:** `/admin`
 - Login form with first-time setup mode
-- Tabbed interface: Leads | Clients
+- Tabbed interface: Leads | Clients | Audits | Master Config | Issue Queue
 - Leads table with status dropdown, notes dialog, convert action
 - Client cards with add/edit/delete functionality
 - Session-based authentication guard
+
+### Master Audit Configuration
+
+**Purpose:** Define and manage the 522 audit features across 31 sectors
+
+**Schema:**
+- `master_sectors` table: 31 audit sectors with weights and descriptions
+  - Fields: id, sectorId, name, slug, description, weight, whyCritical, typicalImpact, featureCount, isActive, sortOrder
+- `master_features` table: 522 audit features/checks
+  - Fields: id, featureId, sectorId, name, definition, whyItMatters, typicalBenchmark (JSONB), expectedImpact (JSONB), bestTools (JSONB), detectionMethod (JSONB), tier (T1-AUTO/T2-ASSISTED/T3-MANUAL), maxScore, weight, requiresHumanReview, evidenceRequired, screenshotRequired, isActive
+
+**API Endpoints:**
+- GET/POST `/api/admin/master/sectors` - List and create sectors
+- GET/PATCH/DELETE `/api/admin/master/sectors/:id` - Get, update, delete sector
+- GET/POST `/api/admin/master/features` - List and create features
+- GET/PATCH/DELETE `/api/admin/master/features/:id` - Get, update, delete feature
+- POST `/api/admin/master/seed` - Seed data from Python definitions
+
+**Feature Seeding:**
+- Python definitions in `server/audit-tool/data/element_definitions.py`
+- Export script: `server/audit-tool/export_definitions.py` generates JSON
+- JSON output: `server/audit-tool/data/definitions.json`
+
+### Detection Issue Queue
+
+**Purpose:** Track and fix detection problems across audit features
+
+**Schema:**
+- `detection_issues` table: Track flagged findings that need detection fixes
+  - Fields: id, findingId, featureId, auditId, targetUrl, issueType, status, description, expectedResult, actualResult, evidenceUrl, priority, assignedTo, fixNotes, resolvedAt, createdBy
+
+**Issue Types:**
+- false_positive, false_negative, no_data, inaccurate, timeout, other
+
+**Status Pipeline:**
+- flagged → confirmed → fix_pending → fixed → retest → resolved (or wont_fix)
+
+**API Endpoints:**
+- GET `/api/admin/issues` - List all issues
+- GET `/api/admin/issues/stats` - Get issue counts by status
+- GET `/api/admin/issues/status/:status` - Filter by status
+- GET/POST `/api/admin/issues/:id` - Get or create issue
+- PATCH `/api/admin/issues/:id` - Update issue
+- PATCH `/api/admin/issues/:id/status` - Update issue status
 
 ### External Dependencies
 

@@ -2508,10 +2508,15 @@ function IssueQueuePanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(issue),
       });
-      return res.json();
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to create issue");
+      }
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/issues"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/issues/stats"] });
       setIsCreateOpen(false);
       setNewIssue({
         featureId: "",
@@ -2532,10 +2537,15 @@ function IssueQueuePanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, fixNotes }),
       });
-      return res.json();
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to update status");
+      }
+      return data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/issues"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/issues/stats"] });
       setSelectedIssue(null);
     },
   });
