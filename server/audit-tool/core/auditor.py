@@ -357,34 +357,40 @@ class EcomAuditor:
                 # Set auto_status based on pass/fail
                 result.auto_status = 'passed' if result.passed else 'failed'
                 
-                # Mark T2-HUMAN and T3-HUMAN items for human verification
-                if tier in ('T2-HUMAN', 'T3-HUMAN'):
+                # Mark T2-FLAG and T3-HUMAN items for human verification
+                if tier in ('T2-FLAG', 'T3-HUMAN'):
                     result.requires_human = True
                     
-                    # Capture annotated screenshot for items that need visual verification
-                    if result.passed and result.found_selector and self.browser.page:
+                    # Capture screenshot for items that need visual verification
+                    if result.passed and self.browser.page:
                         try:
                             import os
                             screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
                             os.makedirs(screenshot_dir, exist_ok=True)
                             
-                            # Get element bounds for annotation
-                            bounds = await self.browser.get_element_bounds(result.found_selector)
-                            if bounds:
-                                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                                screenshot_path = os.path.join(
-                                    screenshot_dir, 
-                                    f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
-                                )
-                                
-                                annotations = [{
-                                    'bounds': bounds,
-                                    'color': (255, 0, 0),  # Red circle
-                                    'type': 'circle',
-                                    'label': result.name
-                                }]
-                                
-                                if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
+                            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                            screenshot_path = os.path.join(
+                                screenshot_dir, 
+                                f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
+                            )
+                            
+                            # Try to get element bounds for annotated screenshot if selector available
+                            if result.found_selector:
+                                bounds = await self.browser.get_element_bounds(result.found_selector)
+                                if bounds:
+                                    annotations = [{
+                                        'bounds': bounds,
+                                        'color': (255, 0, 0),  # Red circle
+                                        'type': 'circle',
+                                        'label': result.name
+                                    }]
+                                    
+                                    if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
+                                        result.screenshot = screenshot_path
+                            
+                            # Fall back to plain screenshot if no annotated screenshot captured
+                            if not result.screenshot:
+                                if await self.browser.take_screenshot(screenshot_path, full_page=False):
                                     result.screenshot = screenshot_path
                         except Exception as screenshot_error:
                             if self.config.verbose:
@@ -537,6 +543,8 @@ class EcomAuditor:
                 result.passed = True
                 result.score = result.max_score
                 result.details = f"File found: {file_path}"
+                # Capture first portion of file as evidence
+                result.evidence = content[:500] if len(content) > 500 else content
                 
                 # Additional validation
                 if 'sitemap' in file_path and '<?xml' not in content:
@@ -621,6 +629,7 @@ class EcomAuditor:
             result.passed = self.page_data.get('has_ssl', False)
             result.score = result.max_score if result.passed else 0
             result.details = "HTTPS enabled" if result.passed else "HTTPS not enabled"
+            result.evidence = f"URL: {self.url}"
         
         elif 'http/2' in check_type.lower() or 'http/3' in check_type.lower():
             # Check response headers for protocol
@@ -634,6 +643,7 @@ class EcomAuditor:
             result.passed = 'gzip' in content_encoding or 'br' in content_encoding
             result.score = result.max_score if result.passed else 0
             result.details = f"Compression: {content_encoding or 'none detected'}"
+            result.evidence = f"Content-Encoding header: {content_encoding or 'none'}"
     
     async def _check_viewport(self, result: AuditResult, feature: dict):
         """Check mobile viewport compatibility."""
@@ -646,6 +656,13 @@ class EcomAuditor:
         result.passed = has_viewport
         result.score = result.max_score if result.passed else 0
         result.details = "Viewport meta tag configured" if result.passed else "Missing viewport configuration"
+        
+        # Capture viewport meta tag as evidence
+        if has_viewport:
+            import re
+            viewport_match = re.search(r'<meta[^>]*viewport[^>]*>', html, re.IGNORECASE)
+            if viewport_match:
+                result.evidence = viewport_match.group(0)
     
     async def _check_behavioral(self, result: AuditResult, feature: dict):
         """Check behavioral elements (popups, exit intent, etc)."""
@@ -656,18 +673,23 @@ class EcomAuditor:
         if 'popup' in check_desc.lower() or 'exit' in check_desc.lower():
             # Check for popup tools
             popup_detected = False
+            detected_evidence = []
             for tech in self.technologies.get('marketing', []):
                 if any(x in tech.lower() for x in ['privy', 'justuno', 'optinmonster', 'wheelio', 'popup']):
                     popup_detected = True
                     result.detected_tools.append(tech)
+                    detected_evidence.append(tech)
             
             # Also check DOM
             if self.page_data.get('has_popup', False):
                 popup_detected = True
+                detected_evidence.append('DOM popup element')
             
             result.passed = popup_detected
             result.score = result.max_score if result.passed else 0
             result.details = "Popup functionality detected" if result.passed else "No popup tools detected"
+            if detected_evidence:
+                result.evidence = "Detected: " + ", ".join(detected_evidence)
     
     def _check_page_analysis(self, result: AuditResult, feature: dict):
         """Deep page content analysis."""
@@ -685,6 +707,7 @@ class EcomAuditor:
             result.passed = True
             result.score = result.max_score * (len(found_indicators) / len(indicators))
             result.details = f"Found: {', '.join(found_indicators)}"
+            result.evidence = f"Detected indicators: {', '.join(found_indicators)}"
         else:
             result.passed = False
             result.score = 0

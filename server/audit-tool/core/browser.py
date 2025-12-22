@@ -71,10 +71,22 @@ class BrowserManager:
             try:
                 self.playwright = await async_playwright().start()
                 
+                # Check for system Chromium (for Nix/Replit environments)
+                import os
+                import shutil
+                
+                # Try environment variable first, then detect via which command
+                chromium_path = os.environ.get('CHROMIUM_PATH')
+                if not chromium_path:
+                    # Try to find chromium in PATH
+                    chromium_path = shutil.which('chromium') or shutil.which('chromium-browser') or shutil.which('google-chrome')
+                
+                use_system_chromium = chromium_path is not None and os.path.exists(chromium_path)
+                
                 # Launch with stealth-focused args
-                self.browser = await self.playwright.chromium.launch(
-                    headless=self.config.headless,
-                    args=[
+                launch_opts = {
+                    'headless': self.config.headless,
+                    'args': [
                         '--no-sandbox',
                         '--disable-setuid-sandbox',
                         '--disable-blink-features=AutomationControlled',
@@ -88,7 +100,14 @@ class BrowserManager:
                         '--disable-web-security',
                         '--allow-running-insecure-content',
                     ]
-                )
+                }
+                
+                if use_system_chromium:
+                    launch_opts['executable_path'] = chromium_path
+                    if self.config.verbose:
+                        print(f"  {Colors.DIM}Using system Chromium: {chromium_path}{Colors.RESET}")
+                
+                self.browser = await self.playwright.chromium.launch(**launch_opts)
                 
                 # Create context with consistent browser profile
                 self.context = await self.browser.new_context(

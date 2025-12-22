@@ -10,5 +10,6 @@ dependencies = [
     "colorama>=0.4.6",
     "lxml>=6.0.2",
     "pillow>=12.0.0",
+    "playwright>=1.57.0",
     "python-dateutil>=2.9.0.post0",
 ]
