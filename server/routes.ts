@@ -856,6 +856,26 @@ export async function registerRoutes(
     }
   });
 
+  // Get master definitions from JSON file (for seeding)
+  app.get("/api/admin/master/definitions", requireAdmin, async (req, res) => {
+    try {
+      const fs = await import("fs");
+      const path = await import("path");
+      const definitionsPath = path.join(process.cwd(), "server/audit-tool/data/definitions.json");
+      
+      if (!fs.existsSync(definitionsPath)) {
+        return res.status(404).json({ success: false, error: "Definitions file not found. Run the export script first." });
+      }
+      
+      const content = fs.readFileSync(definitionsPath, "utf-8");
+      const data = JSON.parse(content);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error("Error loading definitions:", error);
+      res.status(500).json({ success: false, error: "Failed to load definitions" });
+    }
+  });
+
   // Seed master data from Python definitions (admin utility)
   app.post("/api/admin/master/seed", requireAdmin, async (req, res) => {
     try {

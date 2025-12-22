@@ -60,7 +60,8 @@ import {
   Target,
   RotateCcw,
   LayoutGrid,
-  FileText
+  FileText,
+  Database
 } from "lucide-react";
 
 type Lead = {
@@ -2543,6 +2544,43 @@ function MasterConfigPanel() {
     },
   });
 
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [seedResult, setSeedResult] = useState<{ sectors: number; features: number } | null>(null);
+
+  const handleSeedData = async () => {
+    setIsSeeding(true);
+    setSeedResult(null);
+    try {
+      const defResponse = await fetch("/api/admin/master/definitions");
+      const defData = await defResponse.json();
+      
+      if (!defData.success) {
+        throw new Error("Failed to load definitions");
+      }
+      
+      const seedResponse = await fetch("/api/admin/master/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sectors: defData.data.sectors,
+          features: defData.data.features,
+        }),
+      });
+      const seedData = await seedResponse.json();
+      
+      if (seedData.success) {
+        setSeedResult({ sectors: seedData.sectorsCreated, features: seedData.featuresCreated });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/master/sectors"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/master/features"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/master/features/stats"] });
+      }
+    } catch (error) {
+      console.error("Seeding failed:", error);
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
   const sectors = sectorsData || [];
   const features = featuresData || [];
   const stats = statsData || { totalFeatures: 0, bySector: {}, byTier: {} };
@@ -2672,8 +2710,32 @@ function MasterConfigPanel() {
             <div className="text-center py-12 text-muted-foreground">
               {sectors.length === 0 ? (
                 <div className="space-y-4">
-                  <p>No master audit data found.</p>
+                  <Database className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                  <p className="text-lg font-medium">No master audit data found</p>
                   <p className="text-sm">The 522 features need to be seeded from the Python definitions.</p>
+                  <Button 
+                    onClick={handleSeedData} 
+                    disabled={isSeeding}
+                    className="mt-4"
+                    data-testid="seed-data-button"
+                  >
+                    {isSeeding ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                        Seeding Data...
+                      </>
+                    ) : (
+                      <>
+                        <Database className="w-4 h-4 mr-2" />
+                        Seed 522 Features from Python Definitions
+                      </>
+                    )}
+                  </Button>
+                  {seedResult && (
+                    <p className="text-green-400 text-sm mt-2">
+                      Created {seedResult.sectors} sectors and {seedResult.features} features
+                    </p>
+                  )}
                 </div>
               ) : (
                 <p>No features match the current filters.</p>
