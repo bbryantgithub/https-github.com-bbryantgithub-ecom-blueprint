@@ -219,8 +219,9 @@ SECTOR_01_CHECKOUT = {
             'best_tools': ['Klaviyo', 'Omnisend', 'Drip', 'ActiveCampaign', 'Shopify native'],
             'detection_method': {
                 'type': 'builtwith + scraper',
-                'technologies': ['klaviyo', 'omnisend', 'drip', 'mailchimp', 'activecampaign'],
-                'indicators': ['Tracking scripts present', 'Email capture on cart'],
+                'technologies': ['klaviyo', 'omnisend', 'drip', 'mailchimp', 'activecampaign', 'attentive', 'yotpo'],
+                'selectors': ['[data-klaviyo]', '.klaviyo-form', '[class*="omnisend"]', '[data-drip-attribute]', '.mailchimp-form'],
+                'text_patterns': ['klaviyo', 'omnisend', 'drip.com', 'mailchimp'],
             },
             'scoring': {'max': 10, 'weight': 'high'},
             'tier': 'T2-FLAG',
@@ -268,7 +269,9 @@ SECTOR_01_CHECKOUT = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'check': 'Count payment provider logos/options',
-                'technologies': ['stripe', 'paypal', 'klarna', 'afterpay', 'square', 'adyen'],
+                'technologies': ['stripe', 'paypal', 'klarna', 'afterpay', 'square', 'adyen', 'braintree'],
+                'selectors': ['.payment-methods', '.payment-icons', 'img[alt*="visa"]', 'img[alt*="mastercard"]', '.payment-options', '[class*="payment-method"]'],
+                'text_patterns': ['visa', 'mastercard', 'american express', 'paypal', 'apple pay', 'google pay'],
             },
             'scoring': {'max': 9, 'weight': 'critical'},
             'tier': 'T1-AUTO',
@@ -566,7 +569,8 @@ SECTOR_01_CHECKOUT = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Test email field validation behavior',
-                'indicators': ['type="email"', 'validation on blur', 'error messaging'],
+                'selectors': ['input[type="email"]', 'input[name*="email"]', 'input[id*="email"]', '[autocomplete="email"]'],
+                'text_patterns': ['email address', 'enter email'],
             },
             'scoring': {'max': 5, 'weight': 'medium'},
             'tier': 'T1-AUTO',
@@ -798,6 +802,8 @@ SECTOR_01_CHECKOUT = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Analyze confirmation page content',
+                'selectors': ['.order-confirmation', '.thank-you', '[class*="confirmation"]', '[class*="order-complete"]'],
+                'text_patterns': ['order confirmed', 'thank you for your order', 'order number', 'confirmation number'],
             },
             'scoring': {'max': 5, 'weight': 'medium'},
             'tier': 'T3-HUMAN',
@@ -1147,7 +1153,8 @@ SECTOR_02_METRICS = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'technologies': ['google analytics', 'google tag manager'],
-                'scripts': ['gtag', 'googletagmanager', 'analytics'],
+                'selectors': ['script[src*="googletagmanager"]', 'script[src*="gtag"]', 'script[src*="google-analytics"]'],
+                'text_patterns': ['gtag', 'googletagmanager', 'google-analytics.com', 'GA4', 'G-'],
             },
             'scoring': {'max': 10, 'weight': 'critical'},
             'tier': 'T1-AUTO',
@@ -1187,7 +1194,8 @@ SECTOR_02_METRICS = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'technologies': ['facebook pixel', 'meta pixel'],
-                'scripts': ['fbevents', 'facebook', 'connect.facebook'],
+                'selectors': ['script[src*="connect.facebook"]', 'script[src*="fbevents"]'],
+                'text_patterns': ['fbq', 'facebook.com/tr', 'connect.facebook.net', 'fbevents.js'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1228,7 +1236,8 @@ SECTOR_02_METRICS = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'technologies': ['google ads', 'google conversion'],
-                'scripts': ['googleadservices', 'google_conversion'],
+                'selectors': ['script[src*="googleadservices"]', 'script[src*="conversion.js"]'],
+                'text_patterns': ['googleadservices.com', 'gtag_report_conversion', 'goog_report'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1249,6 +1258,8 @@ SECTOR_02_METRICS = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'technologies': ['hotjar', 'clarity', 'fullstory', 'lucky orange', 'crazy egg'],
+                'selectors': ['script[src*="hotjar"]', 'script[src*="clarity"]', 'script[src*="fullstory"]'],
+                'text_patterns': ['hotjar', 'clarity.ms', 'fullstory.com', 'luckyorange', 'crazyegg'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1493,8 +1504,9 @@ SECTOR_03_RETENTION = {
             'best_tools': ['Attentive', 'Postscript', 'SMSBump', 'Klaviyo SMS'],
             'detection_method': {
                 'type': 'builtwith + scraper',
-                'technologies': ['attentive', 'postscript', 'smsbump'],
-                'indicators': ['SMS opt-in checkbox', 'Phone number collection at checkout'],
+                'technologies': ['attentive', 'postscript', 'smsbump', 'klaviyo sms'],
+                'selectors': ['input[type="tel"]', 'input[name*="phone"]', '[data-attentive]', '.attentive-form', '[class*="sms-opt"]'],
+                'text_patterns': ['sms', 'text me', 'sign up for texts', 'mobile number', 'phone number'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1895,8 +1907,9 @@ SECTOR_05_PAID_MEDIA = {
             'best_tools': ['Meta Pixel', 'Conversions API', 'Elevar'],
             'detection_method': {
                 'type': 'builtwith + scraper',
-                'technologies': ['facebook pixel'],
-                'scripts': ['fbevents', 'connect.facebook'],
+                'technologies': ['facebook pixel', 'meta pixel'],
+                'selectors': ['script[src*="connect.facebook"]', 'script[src*="fbevents"]'],
+                'text_patterns': ['fbq', 'facebook.com/tr', 'connect.facebook.net', 'fbevents.js'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1916,7 +1929,8 @@ SECTOR_05_PAID_MEDIA = {
             'detection_method': {
                 'type': 'builtwith + scraper',
                 'technologies': ['google ads'],
-                'scripts': ['googleadservices'],
+                'selectors': ['script[src*="googleadservices"]', 'script[src*="pagead2"]'],
+                'text_patterns': ['googleadservices.com', 'gtag_report_conversion', 'google_conversion'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -1936,6 +1950,8 @@ SECTOR_05_PAID_MEDIA = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Look for product structured data',
+                'selectors': ['script[type="application/ld+json"]'],
+                'text_patterns': ['"@type":"Product"', 'schema.org/Product', 'google:availability'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T2-FLAG',
@@ -2074,6 +2090,7 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Extract <title> tag',
+                'selectors': ['title', 'head title'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -2093,6 +2110,7 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Extract meta description tag',
+                'selectors': ['meta[name="description"]', 'meta[property="og:description"]'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -2112,6 +2130,7 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Count H1 tags',
+                'selectors': ['h1'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -2131,6 +2150,7 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Extract rel="canonical" link',
+                'selectors': ['link[rel="canonical"]'],
             },
             'scoring': {'max': 6, 'weight': 'medium'},
             'tier': 'T1-AUTO',
@@ -2152,6 +2172,8 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Extract JSON-LD schema with Product type',
+                'selectors': ['script[type="application/ld+json"]'],
+                'text_patterns': ['"@type":"Product"', '"@type": "Product"', 'schema.org/Product'],
             },
             'scoring': {'max': 7, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -2171,6 +2193,8 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Extract JSON-LD schema with Organization type',
+                'selectors': ['script[type="application/ld+json"]'],
+                'text_patterns': ['"@type":"Organization"', '"@type": "Organization"', '"@type":"LocalBusiness"'],
             },
             'scoring': {'max': 5, 'weight': 'medium'},
             'tier': 'T1-AUTO',
@@ -2191,6 +2215,7 @@ SECTOR_06_SEO = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Check images for alt attributes',
+                'selectors': ['img[alt]', 'img[alt]:not([alt=""])'],
             },
             'scoring': {'max': 6, 'weight': 'medium'},
             'tier': 'T1-AUTO',
@@ -2308,6 +2333,7 @@ SECTOR_07_MERCHANDISING = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Check image dimensions',
+                'selectors': ['img.product-image', '.product-gallery img', '[class*="product"] img', 'img[src*="product"]'],
             },
             'scoring': {'max': 9, 'weight': 'critical'},
             'tier': 'T1-AUTO',
@@ -2328,6 +2354,7 @@ SECTOR_07_MERCHANDISING = {
             'detection_method': {
                 'type': 'scraper',
                 'check': 'Count product images',
+                'selectors': ['.product-gallery', '.product-images', '[class*="gallery"]', '.thumbnail-list', '[class*="product-image"]'],
             },
             'scoring': {'max': 8, 'weight': 'high'},
             'tier': 'T1-AUTO',
@@ -3050,7 +3077,9 @@ SECTOR_23_AI_ML = {
             'best_tools': ['Nosto', 'Dynamic Yield', 'Rebuy', 'LimeSpot', 'Clerk.io'],
             'detection_method': {
                 'type': 'builtwith + scraper',
-                'technologies': ['nosto', 'dynamic yield', 'rebuy', 'limespot', 'clerk.io'],
+                'technologies': ['nosto', 'dynamic yield', 'rebuy', 'limespot', 'clerk.io', 'barilliance'],
+                'selectors': ['[data-nosto]', '.nosto-container', '[class*="recommendations"]', '.product-recommendations', '[data-rebuy]'],
+                'text_patterns': ['recommended for you', 'you may also like', 'customers also bought', 'similar products'],
             },
             'scoring': {'max': 9, 'weight': 'critical'},
             'tier': 'T1-AUTO',

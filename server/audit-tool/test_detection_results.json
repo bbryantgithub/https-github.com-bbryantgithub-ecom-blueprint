@@ -1,0 +1,197 @@
+{
+  "passed": 21,
+  "failed": 0,
+  "details": [
+    {
+      "name": "Title Tag",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'title' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Meta Description",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'meta[name=\"description\"]' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "H1 Tag",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'h1' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Canonical Tag",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'link[rel=\"canonical\"]' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Schema Product",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'script[type=\"application/ld+json\"]' matched 2 element(s)"
+      ]
+    },
+    {
+      "name": "Schema Organization",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'script[type=\"application/ld+json\"]' matched 2 element(s)"
+      ]
+    },
+    {
+      "name": "Image Alt Tags",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'img[alt]' matched 7 element(s)"
+      ]
+    },
+    {
+      "name": "Google Analytics",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'script[src*=\"googletagmanager\"]' matched 1 element(s)",
+        "Pattern 'gtag' found"
+      ]
+    },
+    {
+      "name": "Facebook Pixel",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'script[src*=\"connect.facebook\"]' matched 1 element(s)",
+        "Pattern 'fbq' found"
+      ]
+    },
+    {
+      "name": "Hotjar",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'script[src*=\"hotjar\"]' matched 1 element(s)",
+        "Pattern 'hotjar' found"
+      ]
+    },
+    {
+      "name": "Email Field",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'input[type=\"email\"]' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Phone Field",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'input[type=\"tel\"]' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Payment Methods",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.payment-methods' matched 1 element(s)",
+        "Pattern 'visa' found",
+        "Pattern 'mastercard' found"
+      ]
+    },
+    {
+      "name": "Express Checkout",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.shopify-payment-button' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Product Gallery",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.product-gallery' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Product Images",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector 'img.product-image' matched 3 element(s)"
+      ]
+    },
+    {
+      "name": "Recommendations",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.product-recommendations' matched 1 element(s)",
+        "Pattern 'you may also like' found"
+      ]
+    },
+    {
+      "name": "Trust Badges",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.trust-badges' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Order Summary",
+      "passed": true,
+      "expected": true,
+      "actual": true,
+      "details": [
+        "Selector '.order-summary' matched 1 element(s)"
+      ]
+    },
+    {
+      "name": "Guest Checkout (not present)",
+      "passed": true,
+      "expected": false,
+      "actual": false,
+      "details": []
+    },
+    {
+      "name": "Klarna (not present)",
+      "passed": true,
+      "expected": false,
+      "actual": false,
+      "details": []
+    }
+  ]
+}
