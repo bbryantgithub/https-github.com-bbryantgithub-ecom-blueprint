@@ -129,9 +129,19 @@ export const insertAuditSchema = createInsertSchema(audits).omit({
 export type InsertAudit = z.infer<typeof insertAuditSchema>;
 export type Audit = typeof audits.$inferSelect;
 
-// Finding status for manual review
-export const findingStatusEnum = z.enum(["pending", "approved", "rejected", "needs_review"]);
+// Finding review status pipeline: pending → scanned → needs_review → in_review → approved/rejected
+export const findingStatusEnum = z.enum([
+  "pending",       // Not yet processed
+  "scanned",       // Auto scan completed, awaiting initial review
+  "needs_review",  // Flagged for human review (T2/T3 or access issues)
+  "in_review",     // Currently being reviewed by a human
+  "approved",      // Review complete - finding verified
+  "rejected"       // Review complete - finding invalidated
+]);
 export type FindingStatus = z.infer<typeof findingStatusEnum>;
+
+// Status pipeline order for progress tracking
+export const FINDING_STATUS_ORDER = ["pending", "scanned", "needs_review", "in_review", "approved", "rejected"] as const;
 
 // Auto status enum - granular test result status to distinguish real results from access issues
 export const autoStatusEnum = z.enum([

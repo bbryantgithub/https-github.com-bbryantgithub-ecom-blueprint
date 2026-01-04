@@ -1026,9 +1026,11 @@ function AnnotationModal({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="approved">Approved (Correct)</SelectItem>
-                  <SelectItem value="rejected">Rejected (Override)</SelectItem>
+                  <SelectItem value="scanned">Scanned (Ready for Review)</SelectItem>
                   <SelectItem value="needs_review">Needs More Review</SelectItem>
+                  <SelectItem value="in_review">In Review</SelectItem>
+                  <SelectItem value="approved">Approved (Verified)</SelectItem>
+                  <SelectItem value="rejected">Rejected (Invalid)</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -1201,10 +1203,21 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const rejectedCount = findings.filter(f => f.manualStatus === "rejected").length;
 
   const statusColors: Record<string, string> = {
-    pending: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    pending: "bg-gray-500/20 text-gray-400 border-gray-500/30",
+    scanned: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    needs_review: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+    in_review: "bg-purple-500/20 text-purple-400 border-purple-500/30",
     approved: "bg-green-500/20 text-green-400 border-green-500/30",
     rejected: "bg-rose-500/20 text-rose-400 border-rose-500/30",
-    needs_review: "bg-blue-500/20 text-blue-400 border-blue-500/30",
+  };
+  
+  const statusLabels: Record<string, string> = {
+    pending: "Pending",
+    scanned: "Scanned",
+    needs_review: "Needs Review",
+    in_review: "In Review",
+    approved: "Approved",
+    rejected: "Rejected",
   };
 
   const autoStatusColors: Record<string, { text: string; bg: string; label: string }> = {
@@ -1386,9 +1399,11 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             <SelectContent>
               <SelectItem value="all">All Review Status</SelectItem>
               <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="scanned">Scanned</SelectItem>
+              <SelectItem value="needs_review">Needs Review</SelectItem>
+              <SelectItem value="in_review">In Review</SelectItem>
               <SelectItem value="approved">Approved</SelectItem>
               <SelectItem value="rejected">Rejected</SelectItem>
-              <SelectItem value="needs_review">Needs Review</SelectItem>
             </SelectContent>
           </Select>
           <Select value={filterSector} onValueChange={setFilterSector}>

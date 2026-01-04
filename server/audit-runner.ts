@@ -138,27 +138,46 @@ export async function runAudit(
       });
 
       // Save individual findings to database for manual review
+      // Determine initial review status based on auto-scan results:
+      // - 'scanned': Auto-scan completed with passed/failed result, ready for review
+      // - 'needs_review': Requires human review (T2/T3 tier) or had access issues
+      const accessIssueStatuses = ['blocked', 'no_access', 'timeout', 'rate_limited', 'bot_detected', 'dns_error', 'error', 'skipped'];
+      
       if (result.findings && Array.isArray(result.findings)) {
-        const findingsToInsert = result.findings.map((f: AuditFinding) => ({
-          auditId: auditId,
-          featureId: f.feature_id,
-          featureName: f.name,
-          sector: f.sector_name || 'Unknown',
-          sectorId: f.sector_id,
-          passed: f.passed ? 1 : 0,
-          score: Math.round(f.score),
-          maxScore: Math.round(f.max_score),
-          impact: f.impact || 'medium',
-          tier: f.tier || 'T1-AUTO',
-          details: f.details || null,
-          evidence: f.evidence || null,
-          screenshotPath: f.screenshot || null,
-          recommendation: f.recommendation ? JSON.stringify(f.recommendation) : null,
-          detectedTools: f.detected_tools || [],
-          autoStatus: f.auto_status || 'pending',
-          manualStatus: 'pending' as const,
-          requiresHuman: f.requires_human ? 1 : 0,
-        }));
+        const findingsToInsert = result.findings.map((f: AuditFinding) => {
+          const autoStatus = f.auto_status || 'pending';
+          const requiresHuman = f.requires_human || f.tier === 'T2-FLAG' || f.tier === 'T3-HUMAN';
+          const hasAccessIssue = accessIssueStatuses.includes(autoStatus);
+          
+          // Set initial status based on scan results
+          let manualStatus: 'pending' | 'scanned' | 'needs_review' = 'pending';
+          if (autoStatus === 'passed' || autoStatus === 'failed') {
+            manualStatus = requiresHuman ? 'needs_review' : 'scanned';
+          } else if (hasAccessIssue) {
+            manualStatus = 'needs_review';
+          }
+          
+          return {
+            auditId: auditId,
+            featureId: f.feature_id,
+            featureName: f.name,
+            sector: f.sector_name || 'Unknown',
+            sectorId: f.sector_id,
+            passed: f.passed ? 1 : 0,
+            score: Math.round(f.score),
+            maxScore: Math.round(f.max_score),
+            impact: f.impact || 'medium',
+            tier: f.tier || 'T1-AUTO',
+            details: f.details || null,
+            evidence: f.evidence || null,
+            screenshotPath: f.screenshot || null,
+            recommendation: f.recommendation ? JSON.stringify(f.recommendation) : null,
+            detectedTools: f.detected_tools || [],
+            autoStatus: autoStatus,
+            manualStatus: manualStatus,
+            requiresHuman: requiresHuman ? 1 : 0,
+          };
+        });
 
         try {
           await storage.createAuditFindings(findingsToInsert);
