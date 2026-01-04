@@ -65,7 +65,9 @@ import {
   Circle,
   Square,
   Pencil,
-  Save
+  Save,
+  FlaskConical,
+  ClipboardCheck
 } from "lucide-react";
 
 type Lead = {
@@ -3878,6 +3880,501 @@ function SampleScreenshotDialog({ featureId, onClose }: { featureId: string | nu
   );
 }
 
+// Types for Test Validation
+type ValidationRun = {
+  id: number;
+  targetUrl: string;
+  mode: "quick" | "standard" | "thorough";
+  status: "pending" | "running" | "completed" | "failed" | "cancelled";
+  triggeredBy: string | null;
+  totalFeatures: number;
+  featuresCompleted: number;
+  featuresSuccessful: number;
+  featuresFailed: number;
+  featuresWithEvidence: number;
+  validatedCount: number;
+  coveragePercent: number;
+  errorMessage: string | null;
+  sectorFilter: string[] | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
+};
+
+type ValidationRunResult = {
+  id: number;
+  runId: number;
+  featureId: string;
+  featureName: string | null;
+  sectorId: number | null;
+  sectorName: string | null;
+  tier: string | null;
+  executionStatus: "pending" | "running" | "success" | "error" | "timeout" | "skipped";
+  resultStatus: "pending" | "found" | "not_found" | "blocked" | "error";
+  evidenceStatus: "pending" | "captured" | "partial" | "missing" | "not_required";
+  testPassed: number | null;
+  score: number | null;
+  maxScore: number | null;
+  screenshotPath: string | null;
+  evidenceData: Record<string, any> | null;
+  errorMessage: string | null;
+  executionTimeMs: number | null;
+  accuracyFlag: "unknown" | "validated" | "needs_fix" | "investigating";
+  iterationCount: number;
+  lastTestedAt: string | null;
+  refinementNotes: string | null;
+};
+
+function TestValidatorPanel() {
+  const queryClient = useQueryClient();
+  const [selectedRun, setSelectedRun] = useState<ValidationRun | null>(null);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [targetUrl, setTargetUrl] = useState("https://example.com");
+  const [filterExecution, setFilterExecution] = useState<string>("all");
+  const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
+  const [filterSector, setFilterSector] = useState<string>("all");
+
+  const { data: runsData, isLoading: runsLoading } = useQuery({
+    queryKey: ["/api/admin/validation-runs"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/validation-runs");
+      const data = await res.json();
+      return data.runs as ValidationRun[];
+    },
+  });
+
+  const { data: resultsData, isLoading: resultsLoading } = useQuery({
+    queryKey: ["/api/admin/validation-runs", selectedRun?.id, "results"],
+    queryFn: async () => {
+      if (!selectedRun) return [];
+      const res = await fetch(`/api/admin/validation-runs/${selectedRun.id}/results`);
+      const data = await res.json();
+      return data.results as ValidationRunResult[];
+    },
+    enabled: !!selectedRun,
+  });
+
+  const createRunMutation = useMutation({
+    mutationFn: async ({ targetUrl, mode }: { targetUrl: string; mode: string }) => {
+      const res = await fetch("/api/admin/validation-runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ targetUrl, mode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to create run");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
+      setIsCreateOpen(false);
+      setSelectedRun(data.run);
+    },
+  });
+
+  const executeRunMutation = useMutation({
+    mutationFn: async (runId: number) => {
+      const res = await fetch(`/api/admin/validation-runs/${runId}/execute`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to execute run");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
+    },
+  });
+
+  const updateResultMutation = useMutation({
+    mutationFn: async ({ runId, resultId, accuracyFlag, refinementNotes }: { 
+      runId: number; resultId: number; accuracyFlag?: string; refinementNotes?: string 
+    }) => {
+      const res = await fetch(`/api/admin/validation-runs/${runId}/results/${resultId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accuracyFlag, refinementNotes }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to update result");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs", selectedRun?.id, "results"] });
+    },
+  });
+
+  const retestMutation = useMutation({
+    mutationFn: async ({ runId, resultId }: { runId: number; resultId: number }) => {
+      const res = await fetch(`/api/admin/validation-runs/${runId}/results/${resultId}/retest`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to mark for retest");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs", selectedRun?.id, "results"] });
+    },
+  });
+
+  const executionStatusColors: Record<string, string> = {
+    pending: "bg-zinc-500/20 text-zinc-400",
+    running: "bg-blue-500/20 text-blue-400",
+    success: "bg-green-500/20 text-green-400",
+    error: "bg-red-500/20 text-red-400",
+    timeout: "bg-orange-500/20 text-orange-400",
+    skipped: "bg-zinc-500/20 text-zinc-400",
+  };
+
+  const accuracyColors: Record<string, string> = {
+    unknown: "bg-zinc-500/20 text-zinc-400",
+    validated: "bg-green-500/20 text-green-400",
+    needs_fix: "bg-red-500/20 text-red-400",
+    investigating: "bg-yellow-500/20 text-yellow-400",
+  };
+
+  const filteredResults = (resultsData || []).filter(r => {
+    if (filterExecution !== "all" && r.executionStatus !== filterExecution) return false;
+    if (filterAccuracy !== "all" && r.accuracyFlag !== filterAccuracy) return false;
+    if (filterSector !== "all" && r.sectorName !== filterSector) return false;
+    return true;
+  });
+
+  const sectors = [...new Set((resultsData || []).map(r => r.sectorName).filter(Boolean))];
+
+  const stats = {
+    total: resultsData?.length || 0,
+    executed: resultsData?.filter(r => r.executionStatus === "success" || r.executionStatus === "error").length || 0,
+    successful: resultsData?.filter(r => r.executionStatus === "success").length || 0,
+    withEvidence: resultsData?.filter(r => r.evidenceStatus === "captured" || r.evidenceStatus === "partial").length || 0,
+    validated: resultsData?.filter(r => r.accuracyFlag === "validated").length || 0,
+    needsFix: resultsData?.filter(r => r.accuracyFlag === "needs_fix").length || 0,
+  };
+
+  if (selectedRun) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={() => setSelectedRun(null)}>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Runs
+          </Button>
+          <div className="flex gap-2">
+            {selectedRun.status === "pending" && (
+              <Button 
+                onClick={() => executeRunMutation.mutate(selectedRun.id)}
+                disabled={executeRunMutation.isPending}
+                className="bg-primary"
+              >
+                {executeRunMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Play className="w-4 h-4 mr-2" />
+                )}
+                Execute Validation Run
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs", selectedRun.id, "results"] })}>
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Refresh
+            </Button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-6 gap-4">
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold">{stats.total}</div>
+              <div className="text-xs text-muted-foreground">Total Tests</div>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold text-blue-400">{stats.executed}</div>
+              <div className="text-xs text-muted-foreground">Executed</div>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold text-green-400">{stats.successful}</div>
+              <div className="text-xs text-muted-foreground">Successful</div>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold text-purple-400">{stats.withEvidence}</div>
+              <div className="text-xs text-muted-foreground">With Evidence</div>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold text-emerald-400">{stats.validated}</div>
+              <div className="text-xs text-muted-foreground">Validated</div>
+            </CardContent>
+          </Card>
+          <Card className="border-white/10 bg-card/50">
+            <CardContent className="pt-4 text-center">
+              <div className="text-2xl font-bold text-red-400">{stats.needsFix}</div>
+              <div className="text-xs text-muted-foreground">Needs Fix</div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="flex gap-4 items-center">
+          <Select value={filterExecution} onValueChange={setFilterExecution}>
+            <SelectTrigger className="w-[180px] bg-card/50 border-white/10">
+              <SelectValue placeholder="Execution Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Execution</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="success">Success</SelectItem>
+              <SelectItem value="error">Error</SelectItem>
+              <SelectItem value="timeout">Timeout</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterAccuracy} onValueChange={setFilterAccuracy}>
+            <SelectTrigger className="w-[180px] bg-card/50 border-white/10">
+              <SelectValue placeholder="Accuracy Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Accuracy</SelectItem>
+              <SelectItem value="unknown">Unknown</SelectItem>
+              <SelectItem value="validated">Validated</SelectItem>
+              <SelectItem value="needs_fix">Needs Fix</SelectItem>
+              <SelectItem value="investigating">Investigating</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={filterSector} onValueChange={setFilterSector}>
+            <SelectTrigger className="w-[200px] bg-card/50 border-white/10">
+              <SelectValue placeholder="Sector" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sectors</SelectItem>
+              {sectors.map(s => (
+                <SelectItem key={s} value={s || "unknown"}>{s}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <div className="text-sm text-muted-foreground ml-auto">
+            Showing {filteredResults.length} of {resultsData?.length || 0} results
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-white/10 overflow-hidden">
+          <table className="w-full text-sm">
+            <thead className="bg-card/70">
+              <tr>
+                <th className="text-left py-3 px-4 font-medium">Feature</th>
+                <th className="text-left py-3 px-4 font-medium">Sector</th>
+                <th className="text-center py-3 px-4 font-medium">Execution</th>
+                <th className="text-center py-3 px-4 font-medium">Result</th>
+                <th className="text-center py-3 px-4 font-medium">Evidence</th>
+                <th className="text-center py-3 px-4 font-medium">Score</th>
+                <th className="text-center py-3 px-4 font-medium">Accuracy</th>
+                <th className="text-center py-3 px-4 font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {resultsLoading ? (
+                <tr><td colSpan={8} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></td></tr>
+              ) : filteredResults.length === 0 ? (
+                <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No results match filters</td></tr>
+              ) : filteredResults.slice(0, 100).map(result => (
+                <tr key={result.id} className="hover:bg-white/5">
+                  <td className="py-3 px-4">
+                    <div className="font-medium text-sm">{result.featureName || result.featureId}</div>
+                    <div className="text-xs text-muted-foreground">{result.featureId}</div>
+                  </td>
+                  <td className="py-3 px-4 text-xs">{result.sectorName || "-"}</td>
+                  <td className="py-3 px-4 text-center">
+                    <Badge className={`${executionStatusColors[result.executionStatus]} border-0`}>
+                      {result.executionStatus}
+                    </Badge>
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    {result.resultStatus === "found" ? (
+                      result.testPassed ? (
+                        <CheckCircle className="w-4 h-4 text-green-400 mx-auto" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-red-400 mx-auto" />
+                      )
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{result.resultStatus}</span>
+                    )}
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    {result.evidenceStatus === "captured" ? (
+                      <CheckCircle className="w-4 h-4 text-green-400 mx-auto" />
+                    ) : result.evidenceStatus === "partial" ? (
+                      <AlertTriangle className="w-4 h-4 text-yellow-400 mx-auto" />
+                    ) : (
+                      <XCircle className="w-4 h-4 text-zinc-500 mx-auto" />
+                    )}
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    {result.score !== null ? `${result.score}/${result.maxScore || 10}` : "-"}
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <Select 
+                      value={result.accuracyFlag} 
+                      onValueChange={(val) => updateResultMutation.mutate({ 
+                        runId: selectedRun.id, 
+                        resultId: result.id, 
+                        accuracyFlag: val 
+                      })}
+                    >
+                      <SelectTrigger className={`h-7 text-xs w-28 ${accuracyColors[result.accuracyFlag]}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="unknown">Unknown</SelectItem>
+                        <SelectItem value="validated">Validated</SelectItem>
+                        <SelectItem value="needs_fix">Needs Fix</SelectItem>
+                        <SelectItem value="investigating">Investigating</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </td>
+                  <td className="py-3 px-4 text-center">
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      onClick={() => retestMutation.mutate({ runId: selectedRun.id, resultId: result.id })}
+                      disabled={retestMutation.isPending}
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {filteredResults.length > 100 && (
+            <div className="text-center py-3 bg-card/50 text-sm text-muted-foreground">
+              Showing first 100 of {filteredResults.length} results
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Test Validation System</h2>
+          <p className="text-sm text-muted-foreground">
+            Validate all 522 audit tests work correctly, capture evidence, and refine as needed
+          </p>
+        </div>
+        <Button onClick={() => setIsCreateOpen(true)} className="bg-primary">
+          <Plus className="w-4 h-4 mr-2" />
+          New Validation Run
+        </Button>
+      </div>
+
+      <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+        <DialogContent className="bg-card border-white/10">
+          <DialogHeader>
+            <DialogTitle>Create Validation Run</DialogTitle>
+            <DialogDescription>
+              Run all 522 tests against a target URL to validate they work correctly
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 pt-4">
+            <div>
+              <Label>Target URL</Label>
+              <Input 
+                value={targetUrl} 
+                onChange={(e) => setTargetUrl(e.target.value)}
+                placeholder="https://example.com"
+                className="bg-background/50 border-white/10 mt-1"
+              />
+            </div>
+            <Button 
+              onClick={() => createRunMutation.mutate({ targetUrl, mode: "standard" })}
+              disabled={createRunMutation.isPending}
+              className="w-full bg-primary"
+            >
+              {createRunMutation.isPending ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <FlaskConical className="w-4 h-4 mr-2" />
+              )}
+              Create Validation Run
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <div className="rounded-lg border border-white/10 overflow-hidden">
+        <table className="w-full text-sm">
+          <thead className="bg-card/70">
+            <tr>
+              <th className="text-left py-3 px-4 font-medium">ID</th>
+              <th className="text-left py-3 px-4 font-medium">Target URL</th>
+              <th className="text-center py-3 px-4 font-medium">Status</th>
+              <th className="text-center py-3 px-4 font-medium">Progress</th>
+              <th className="text-center py-3 px-4 font-medium">Coverage</th>
+              <th className="text-center py-3 px-4 font-medium">Created</th>
+              <th className="text-center py-3 px-4 font-medium">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/5">
+            {runsLoading ? (
+              <tr><td colSpan={7} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></td></tr>
+            ) : !runsData?.length ? (
+              <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No validation runs yet. Create one to start testing.</td></tr>
+            ) : runsData.map(run => (
+              <tr key={run.id} className="hover:bg-white/5 cursor-pointer" onClick={() => setSelectedRun(run)}>
+                <td className="py-3 px-4">#{run.id}</td>
+                <td className="py-3 px-4 max-w-[200px] truncate">{run.targetUrl}</td>
+                <td className="py-3 px-4 text-center">
+                  <Badge className={`border-0 ${
+                    run.status === "completed" ? "bg-green-500/20 text-green-400" :
+                    run.status === "running" ? "bg-blue-500/20 text-blue-400" :
+                    run.status === "failed" ? "bg-red-500/20 text-red-400" :
+                    "bg-zinc-500/20 text-zinc-400"
+                  }`}>
+                    {run.status === "running" && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}
+                    {run.status}
+                  </Badge>
+                </td>
+                <td className="py-3 px-4 text-center">
+                  {run.featuresCompleted}/{run.totalFeatures}
+                  {run.status === "running" && (
+                    <div className="w-full bg-white/10 rounded-full h-1.5 mt-1">
+                      <div 
+                        className="bg-primary h-1.5 rounded-full" 
+                        style={{ width: `${(run.featuresCompleted / run.totalFeatures) * 100}%` }}
+                      />
+                    </div>
+                  )}
+                </td>
+                <td className="py-3 px-4 text-center">
+                  <span className={run.coveragePercent >= 80 ? "text-green-400" : run.coveragePercent >= 50 ? "text-yellow-400" : "text-red-400"}>
+                    {run.coveragePercent}%
+                  </span>
+                </td>
+                <td className="py-3 px-4 text-center text-xs text-muted-foreground">
+                  {new Date(run.createdAt).toLocaleDateString()}
+                </td>
+                <td className="py-3 px-4 text-center">
+                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }}>
+                    <Eye className="w-4 h-4" />
+                  </Button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 function MasterConfigPanel() {
   const queryClient = useQueryClient();
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
@@ -4506,6 +5003,10 @@ export default function AdminPage() {
               <AlertTriangle className="w-4 h-4" />
               Issue Queue
             </TabsTrigger>
+            <TabsTrigger value="test-validator" className="flex items-center gap-2" data-testid="tab-test-validator">
+              <FlaskConical className="w-4 h-4" />
+              Test Validator
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -4544,6 +5045,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <IssueQueuePanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="test-validator">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <TestValidatorPanel />
               </CardContent>
             </Card>
           </TabsContent>
