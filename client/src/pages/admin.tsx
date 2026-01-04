@@ -67,7 +67,8 @@ import {
   Pencil,
   Save,
   FlaskConical,
-  ClipboardCheck
+  ClipboardCheck,
+  BookOpen
 } from "lucide-react";
 
 type Lead = {
@@ -4450,6 +4451,29 @@ function MasterConfigPanel() {
 
   const [isSeeding, setIsSeeding] = useState(false);
   const [seedResult, setSeedResult] = useState<{ sectors: number; features: number } | null>(null);
+  const [isSeedingGuidelines, setIsSeedingGuidelines] = useState(false);
+  const [seedGuidelinesResult, setSeedGuidelinesResult] = useState<{ updated: number; total: number } | null>(null);
+
+  const handleSeedScoringGuidelines = async () => {
+    setIsSeedingGuidelines(true);
+    setSeedGuidelinesResult(null);
+    try {
+      const response = await fetch("/api/admin/master/seed-scoring-guidelines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await response.json();
+      
+      if (data.success) {
+        setSeedGuidelinesResult({ updated: data.updated, total: data.total });
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/master/features"] });
+      }
+    } catch (error) {
+      console.error("Seeding guidelines failed:", error);
+    } finally {
+      setIsSeedingGuidelines(false);
+    }
+  };
 
   const handleSeedData = async () => {
     setIsSeeding(true);
@@ -4537,6 +4561,25 @@ function MasterConfigPanel() {
           <Badge variant="outline" className="text-purple-400">
             {stats.byTier?.["T3-HUMAN"] || 0} Human
           </Badge>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleSeedScoringGuidelines}
+            disabled={isSeedingGuidelines}
+            data-testid="seed-scoring-guidelines"
+          >
+            {isSeedingGuidelines ? (
+              <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <BookOpen className="w-4 h-4 mr-2" />
+            )}
+            Seed Scoring Guidelines
+          </Button>
+          {seedGuidelinesResult && (
+            <span className="text-green-400 text-xs">
+              Updated {seedGuidelinesResult.updated}/{seedGuidelinesResult.total}
+            </span>
+          )}
         </div>
       </div>
 
@@ -4831,6 +4874,100 @@ function MasterConfigPanel() {
                   rows={3}
                 />
               </div>
+              
+              {(editingFeature as any).scoringGuidelines && (
+                <div className="border border-cyan-500/30 rounded-lg p-4 bg-cyan-500/5 space-y-3">
+                  <div className="flex items-center gap-2 text-cyan-400 font-medium">
+                    <BookOpen className="w-4 h-4" />
+                    Scoring Guidelines
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="text-muted-foreground">Scale:</span>{" "}
+                      <span className="text-cyan-300">{(editingFeature as any).scoringGuidelines.scoringScale}</span>
+                    </div>
+                    <div>
+                      <span className="text-muted-foreground">Max Score:</span>{" "}
+                      <span className="text-cyan-300">{(editingFeature as any).scoringGuidelines.maxScore}</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div>
+                      <span className="text-xs text-green-400">Full Points:</span>
+                      <p className="text-xs text-muted-foreground">{(editingFeature as any).scoringGuidelines.fullPointsCriteria}</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-yellow-400">Partial Points:</span>
+                      <p className="text-xs text-muted-foreground">{(editingFeature as any).scoringGuidelines.partialPointsCriteria}</p>
+                    </div>
+                    <div>
+                      <span className="text-xs text-red-400">Zero Points:</span>
+                      <p className="text-xs text-muted-foreground">{(editingFeature as any).scoringGuidelines.zeroPointsCriteria}</p>
+                    </div>
+                  </div>
+                  {(editingFeature as any).scoringGuidelines.bands?.length > 0 && (
+                    <div className="space-y-1">
+                      <span className="text-xs text-muted-foreground">Scoring Bands:</span>
+                      <div className="grid grid-cols-5 gap-1 text-xs">
+                        {(editingFeature as any).scoringGuidelines.bands.map((band: any, idx: number) => (
+                          <div key={idx} className="bg-white/5 p-2 rounded text-center">
+                            <div className="font-bold text-cyan-300">{band.score}</div>
+                            <div className="text-muted-foreground truncate" title={band.label}>{band.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {(editingFeature as any).scoringGuidelines.exampleEvidence && (
+                    <div>
+                      <span className="text-xs text-muted-foreground">Example Evidence:</span>
+                      <p className="text-xs text-blue-300">{(editingFeature as any).scoringGuidelines.exampleEvidence}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {(editingFeature as any).manualReviewProtocol && (
+                <div className="border border-purple-500/30 rounded-lg p-4 bg-purple-500/5 space-y-3">
+                  <div className="flex items-center gap-2 text-purple-400 font-medium">
+                    <Eye className="w-4 h-4" />
+                    Manual Review Protocol
+                  </div>
+                  <div className="space-y-2 text-xs">
+                    {(editingFeature as any).manualReviewProtocol.dataCollection?.targetPages && (
+                      <div>
+                        <span className="text-muted-foreground">Target Pages:</span>
+                        <p>{(editingFeature as any).manualReviewProtocol.dataCollection.targetPages.join(", ")}</p>
+                      </div>
+                    )}
+                    {(editingFeature as any).manualReviewProtocol.dataCollection?.navigationSteps && (
+                      <div>
+                        <span className="text-muted-foreground">Navigation Steps:</span>
+                        <ol className="list-decimal list-inside text-muted-foreground">
+                          {(editingFeature as any).manualReviewProtocol.dataCollection.navigationSteps.map((step: string, idx: number) => (
+                            <li key={idx}>{step}</li>
+                          ))}
+                        </ol>
+                      </div>
+                    )}
+                    {(editingFeature as any).manualReviewProtocol.flags && (
+                      <div className="flex gap-2">
+                        {(editingFeature as any).manualReviewProtocol.flags.requiresLogin && (
+                          <Badge variant="outline" className="text-xs text-orange-400 border-orange-500/30">
+                            Requires Login
+                          </Badge>
+                        )}
+                        {(editingFeature as any).manualReviewProtocol.flags.requiresCheckout && (
+                          <Badge variant="outline" className="text-xs text-orange-400 border-orange-500/30">
+                            Requires Checkout
+                          </Badge>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+              
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setEditingFeature(null)}>Cancel</Button>
                 <Button 
