@@ -6,7 +6,9 @@ Orchestrates all audit checks across 31 sectors with 522 features.
 
 import asyncio
 import json
+import os
 import re
+import time
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlparse, urljoin
@@ -546,8 +548,29 @@ class EcomAuditor:
                 result.passed = True
                 result.score = result.max_score
                 result.details = f"File found: {file_path}"
-                # Capture first portion of file as evidence
-                result.evidence = content[:500] if len(content) > 500 else content
+                
+                # Capture full file content as evidence (up to 2000 chars for readability)
+                result.evidence = content[:2000] if len(content) > 2000 else content
+                
+                # Navigate to the file URL and take a screenshot
+                try:
+                    # Navigate browser to the file URL
+                    await self.browser.page.goto(full_url, wait_until='domcontentloaded', timeout=15000)
+                    await asyncio.sleep(0.5)  # Brief wait for render
+                    
+                    # Take screenshot of the file content
+                    screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                    os.makedirs(screenshot_dir, exist_ok=True)
+                    screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'file')}_{int(time.time())}.png"
+                    screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
+                    if await self.browser.take_screenshot(screenshot_path, full_page=True):
+                        result.screenshot = screenshot_path
+                    
+                    # Navigate back to original page for subsequent checks
+                    await self.browser.page.goto(self.url, wait_until='domcontentloaded', timeout=30000)
+                except Exception as nav_err:
+                    # Screenshot failed but file was found - still a pass
+                    result.details += f" (screenshot failed: {nav_err})"
                 
                 # Additional validation
                 if 'sitemap' in file_path and '<?xml' not in content:
