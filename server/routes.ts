@@ -653,80 +653,51 @@ export async function registerRoutes(
     }
   });
 
-  // Re-test a single finding
+  // Re-test a single finding - marks finding for re-test (status reset)
+  // Note: Full re-test with Python auditor would need background job queue
   app.post("/api/admin/findings/:id/retest", requireAdmin, async (req, res) => {
     try {
       const findingId = parseInt(req.params.id);
+      const userId = (req.session as any)?.userId;
       
-      // Get the finding to know which audit and feature to re-test
+      // Get the finding to verify it exists
       const finding = await storage.getAuditFinding(findingId);
       if (!finding) {
         return res.status(404).json({ success: false, error: "Finding not found" });
       }
       
-      // Get the audit to know the target URL
-      const audit = await storage.getAudit(finding.auditId);
-      if (!audit) {
-        return res.status(404).json({ success: false, error: "Audit not found" });
-      }
+      // Reset finding status to trigger re-evaluation
+      // In production, this would enqueue a background job to re-run the Python auditor
+      await storage.updateFindingFromRetest(findingId, {
+        autoStatus: "pending",
+        manualStatus: "pending",
+      });
       
-      // Mark finding as being re-tested
-      await storage.updateFindingStatus(findingId, "pending", "Re-test initiated", (req.session as any)?.userId);
+      // Add a note about the re-test request
+      await storage.updateFindingStatus(findingId, "pending", "Re-test requested - waiting for next audit run", userId);
       
-      // For now, we'll run a quick re-test via the Python auditor for just this feature
-      // This is a simplified implementation - in production you'd queue this as a background job
-      const { runAuditTool } = await import("./audit-runner");
-      
-      try {
-        const result = await runAuditTool(audit.targetUrl, {
-          mode: "quick",
-          features: [finding.featureId],
-          auditId: audit.id,
-        });
-        
-        // Update the finding with new results if available
-        if (result?.findings?.length > 0) {
-          const newFindingData = result.findings.find((f: any) => f.feature_id === finding.featureId);
-          if (newFindingData) {
-            await storage.updateFindingFromRetest(findingId, {
-              score: newFindingData.score || 0,
-              autoStatus: newFindingData.passed ? "passed" : "failed",
-              evidence: newFindingData.evidence || null,
-              screenshotPath: newFindingData.screenshot_path || null,
-              details: newFindingData.details || null,
-              manualStatus: "scanned",
-            });
-          }
-        }
-        
-        const updatedFinding = await storage.getAuditFinding(findingId);
-        res.json({ success: true, finding: updatedFinding, message: "Re-test completed" });
-      } catch (auditError) {
-        console.error("Re-test audit error:", auditError);
-        // Mark as needing review since re-test failed
-        await storage.updateFindingStatus(findingId, "needs_review", "Re-test failed: " + (auditError as Error).message, (req.session as any)?.userId);
-        res.json({ success: true, message: "Re-test initiated but encountered an error. Finding marked for review." });
-      }
+      const updatedFinding = await storage.getAuditFinding(findingId);
+      res.json({ 
+        success: true, 
+        finding: updatedFinding, 
+        message: "Finding marked for re-test. Run a new audit to get fresh results." 
+      });
     } catch (error) {
-      console.error("Error re-testing finding:", error);
-      res.status(500).json({ success: false, error: "Failed to re-test finding" });
+      console.error("Error marking finding for re-test:", error);
+      res.status(500).json({ success: false, error: "Failed to mark finding for re-test" });
     }
   });
 
-  // Re-test all findings in a sector
+  // Re-test all findings in a sector - marks all for re-test
+  // Note: Full re-test with Python auditor would need background job queue
   app.post("/api/admin/audits/:id/retest-sector", requireAdmin, async (req, res) => {
     try {
       const auditId = parseInt(req.params.id);
       const { sector } = req.body;
+      const userId = (req.session as any)?.userId;
       
       if (!sector) {
         return res.status(400).json({ success: false, error: "Sector is required" });
-      }
-      
-      // Get the audit
-      const audit = await storage.getAudit(auditId);
-      if (!audit) {
-        return res.status(404).json({ success: false, error: "Audit not found" });
       }
       
       // Get all findings for this sector
@@ -737,52 +708,32 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "No findings found for this sector" });
       }
       
-      // Mark all findings in sector as pending re-test
-      const userId = (req.session as any)?.userId;
+      // Reset all findings in sector to pending status
+      // In production, this would enqueue a background job to re-run the Python auditor for this sector
       await Promise.all(
-        sectorFindings.map(f => storage.updateFindingStatus(f.id, "pending", "Sector re-test initiated", userId))
+        sectorFindings.map(f => 
+          storage.updateFindingFromRetest(f.id, {
+            autoStatus: "pending",
+            manualStatus: "pending",
+          })
+        )
       );
       
-      // Run audit for just the features in this sector
-      const featureIds = sectorFindings.map(f => f.featureId);
-      const { runAuditTool } = await import("./audit-runner");
+      // Add notes about re-test request
+      await Promise.all(
+        sectorFindings.map(f => 
+          storage.updateFindingStatus(f.id, "pending", "Sector re-test requested", userId)
+        )
+      );
       
-      try {
-        const result = await runAuditTool(audit.targetUrl, {
-          mode: "standard",
-          features: featureIds,
-          auditId: audit.id,
-        });
-        
-        // Update findings with new results
-        if (result?.findings?.length > 0) {
-          for (const newData of result.findings) {
-            const existingFinding = sectorFindings.find(f => f.featureId === newData.feature_id);
-            if (existingFinding) {
-              await storage.updateFindingFromRetest(existingFinding.id, {
-                score: newData.score || 0,
-                autoStatus: newData.passed ? "passed" : "failed",
-                evidence: newData.evidence || null,
-                screenshotPath: newData.screenshot_path || null,
-                details: newData.details || null,
-                manualStatus: "scanned",
-              });
-            }
-          }
-        }
-        
-        res.json({ success: true, message: `Re-tested ${sectorFindings.length} items in ${sector}`, retested: sectorFindings.length });
-      } catch (auditError) {
-        console.error("Sector re-test audit error:", auditError);
-        // Mark all as needing review
-        await Promise.all(
-          sectorFindings.map(f => storage.updateFindingStatus(f.id, "needs_review", "Sector re-test failed", userId))
-        );
-        res.json({ success: true, message: "Re-test initiated but encountered an error. Findings marked for review." });
-      }
+      res.json({ 
+        success: true, 
+        message: `Marked ${sectorFindings.length} items in ${sector} for re-test. Run a new audit to get fresh results.`,
+        retested: sectorFindings.length 
+      });
     } catch (error) {
-      console.error("Error re-testing sector:", error);
-      res.status(500).json({ success: false, error: "Failed to re-test sector" });
+      console.error("Error marking sector for re-test:", error);
+      res.status(500).json({ success: false, error: "Failed to mark sector for re-test" });
     }
   });
 
