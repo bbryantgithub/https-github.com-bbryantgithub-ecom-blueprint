@@ -437,6 +437,14 @@ class EcomAuditor:
             # Manual check - flag for review
             result.details = "Requires manual verification"
             result.score = result.max_score * 0.5  # Assume average
+            result.evidence = {
+                'method': 'manual_review',
+                'detection_type': detection_type,
+                'reason': 'No automated detection method available',
+                'tier': feature.get('tier', 'T3-HUMAN'),
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     def _check_via_builtwith(self, result: AuditResult, feature: dict):
         """Check using BuiltWith detected technologies."""
@@ -497,53 +505,69 @@ class EcomAuditor:
     def _check_via_builtwith_and_scraper(self, result: AuditResult, feature: dict):
         """Check using both BuiltWith and DOM scraping."""
         detection = feature.get('detection_method', {})
+        selectors = detection.get('selectors', [])
+        text_patterns = detection.get('text_patterns', [])
+        tech_list = detection.get('technologies', [])
         
         # First try BuiltWith
         self._check_via_builtwith(result, feature)
         
-        # If not found, try scraping
-        if not result.passed:
-            selectors = detection.get('selectors', [])
-            text_patterns = detection.get('text_patterns', [])
-            
-            # Check selectors
-            if selectors:
-                found_selector = self.page_analyzer.find_selector(selectors)
-                if found_selector:
+        # If found via BuiltWith, return early (evidence already set)
+        if result.passed:
+            return
+        
+        # Try scraping - check selectors
+        if selectors:
+            found_selector = self.page_analyzer.find_selector(selectors)
+            if found_selector:
+                result.passed = True
+                result.score = result.max_score
+                result.details = "Detected via page elements"
+                result.found_selector = found_selector
+                result.evidence = {
+                    'method': 'scraper',
+                    'detection_type': 'selector',
+                    'selector': found_selector,
+                    'html_snippet': self.page_analyzer.get_element_html(found_selector),
+                    'url': self.url,
+                    'timestamp': time.time()
+                }
+                return
+        
+        # Check text patterns
+        if text_patterns:
+            html_lower = self.page_analyzer.html.lower()
+            for pattern in text_patterns:
+                if pattern.lower() in html_lower:
                     result.passed = True
                     result.score = result.max_score
-                    result.details = "Detected via page elements"
-                    result.found_selector = found_selector
+                    result.details = f"Detected text pattern: {pattern}"
+                    idx = html_lower.find(pattern.lower())
+                    start = max(0, idx - 100)
+                    end = min(len(self.page_analyzer.html), idx + len(pattern) + 100)
                     result.evidence = {
                         'method': 'scraper',
-                        'detection_type': 'selector',
-                        'selector': found_selector,
-                        'html_snippet': self.page_analyzer.get_element_html(found_selector),
+                        'detection_type': 'text_pattern',
+                        'pattern': pattern,
+                        'context': self.page_analyzer.html[start:end],
                         'url': self.url,
                         'timestamp': time.time()
                     }
                     return
-            
-            # Check text patterns
-            if text_patterns:
-                html_lower = self.page_analyzer.html.lower()
-                for pattern in text_patterns:
-                    if pattern.lower() in html_lower:
-                        result.passed = True
-                        result.score = result.max_score
-                        result.details = f"Detected text pattern: {pattern}"
-                        idx = html_lower.find(pattern.lower())
-                        start = max(0, idx - 100)
-                        end = min(len(self.page_analyzer.html), idx + len(pattern) + 100)
-                        result.evidence = {
-                            'method': 'scraper',
-                            'detection_type': 'text_pattern',
-                            'pattern': pattern,
-                            'context': self.page_analyzer.html[start:end],
-                            'url': self.url,
-                            'timestamp': time.time()
-                        }
-                        return
+        
+        # Both methods failed - ensure we have evidence documenting what was tried
+        result.passed = False
+        result.score = 0
+        result.evidence = {
+            'method': 'builtwith_and_scraper',
+            'detection_type': 'combined_failure',
+            'technologies_searched': tech_list,
+            'selectors_tried': selectors,
+            'text_patterns_tried': text_patterns,
+            'all_technologies': dict(self.technologies) if self.technologies else {},
+            'url': self.url,
+            'timestamp': time.time()
+        }
     
     def _check_via_scraper(self, result: AuditResult, feature: dict):
         """Check using DOM scraping only."""
@@ -693,10 +717,17 @@ class EcomAuditor:
         detection = feature.get('detection_method', {})
         api_source = detection.get('source', '')
         
-        if 'pagespeed' in api_source.lower():
+        if 'pagespeed' in api_source.lower() or 'page_speed' in api_source.lower() or 'lighthouse' in api_source.lower():
             await self._check_pagespeed(result, feature)
         else:
             result.details = "API check not implemented"
+            result.evidence = {
+                'method': 'api',
+                'api_source': api_source,
+                'reason': f'API source "{api_source}" not supported',
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     async def _check_pagespeed(self, result: AuditResult, feature: dict):
         """Check PageSpeed Insights metrics."""
