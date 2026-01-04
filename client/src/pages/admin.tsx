@@ -61,7 +61,11 @@ import {
   RotateCcw,
   LayoutGrid,
   FileText,
-  Database
+  Database,
+  Circle,
+  Square,
+  Pencil,
+  Save
 } from "lucide-react";
 
 type Lead = {
@@ -118,6 +122,19 @@ type Audit = {
 // Use shared types from schema - AutoStatus and EvidenceSource are imported
 // Access issue statuses and actual result statuses are imported as SHARED_ACCESS_ISSUE_STATUSES and SHARED_ACTUAL_RESULT_STATUSES
 
+type AnnotationData = {
+  id: string;
+  type: "circle" | "rectangle" | "arrow" | "text";
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  radius?: number;
+  color: string;
+  label?: string;
+  note?: string;
+};
+
 type AuditFinding = {
   id: number;
   auditId: number;
@@ -141,6 +158,10 @@ type AuditFinding = {
   reviewerNotes: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  manualScore: number | null;
+  manualOverride: number | null;
+  overrideReason: string | null;
+  annotations: AnnotationData[] | null;
   createdAt: string;
   requiresHuman: boolean;
 };
@@ -798,6 +819,269 @@ function SourceBadge({ finding }: { finding: AuditFinding }) {
   );
 }
 
+function AnnotationModal({ 
+  finding, 
+  isOpen, 
+  onClose, 
+  onSave 
+}: { 
+  finding: AuditFinding; 
+  isOpen: boolean; 
+  onClose: () => void;
+  onSave: (data: { annotations: AnnotationData[]; manualScore: number; overrideReason: string; status: string }) => void;
+}) {
+  const [annotations, setAnnotations] = useState<AnnotationData[]>(finding.annotations || []);
+  const [manualScore, setManualScore] = useState<number>(finding.manualScore ?? finding.score);
+  const [overrideReason, setOverrideReason] = useState(finding.overrideReason || "");
+  const [status, setStatus] = useState<string>(finding.manualStatus || "pending");
+  const [drawingTool, setDrawingTool] = useState<"circle" | "rectangle" | "text">("circle");
+  const [isDrawing, setIsDrawing] = useState(false);
+  const [startPos, setStartPos] = useState<{ x: number; y: number } | null>(null);
+  const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  
+  const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
+    const img = e.currentTarget;
+    setImageSize({ width: img.naturalWidth, height: img.naturalHeight });
+  };
+  
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    setStartPos({ x, y });
+    setIsDrawing(true);
+  };
+  
+  const handleMouseUp = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDrawing || !startPos) return;
+    
+    const rect = e.currentTarget.getBoundingClientRect();
+    const endX = ((e.clientX - rect.left) / rect.width) * 100;
+    const endY = ((e.clientY - rect.top) / rect.height) * 100;
+    
+    const newAnnotation: AnnotationData = {
+      id: `ann-${Date.now()}`,
+      type: drawingTool,
+      x: Math.min(startPos.x, endX),
+      y: Math.min(startPos.y, endY),
+      width: Math.abs(endX - startPos.x),
+      height: Math.abs(endY - startPos.y),
+      color: "#22c55e",
+      label: "",
+      note: ""
+    };
+    
+    if (drawingTool === "circle") {
+      newAnnotation.radius = Math.max(newAnnotation.width!, newAnnotation.height!) / 2;
+      newAnnotation.x = (startPos.x + endX) / 2;
+      newAnnotation.y = (startPos.y + endY) / 2;
+    }
+    
+    setAnnotations([...annotations, newAnnotation]);
+    setIsDrawing(false);
+    setStartPos(null);
+  };
+  
+  const removeAnnotation = (id: string) => {
+    setAnnotations(annotations.filter(a => a.id !== id));
+  };
+  
+  const updateAnnotationNote = (id: string, note: string) => {
+    setAnnotations(annotations.map(a => a.id === id ? { ...a, note } : a));
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Pencil className="w-5 h-5" />
+            Manual Review: {finding.featureName}
+          </DialogTitle>
+        </DialogHeader>
+        
+        <div className="grid grid-cols-3 gap-4">
+          <div className="col-span-2 space-y-4">
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm text-muted-foreground">Drawing Tool:</span>
+              <Button
+                size="sm"
+                variant={drawingTool === "circle" ? "default" : "outline"}
+                onClick={() => setDrawingTool("circle")}
+              >
+                <Circle className="w-4 h-4 mr-1" /> Circle
+              </Button>
+              <Button
+                size="sm"
+                variant={drawingTool === "rectangle" ? "default" : "outline"}
+                onClick={() => setDrawingTool("rectangle")}
+              >
+                <Square className="w-4 h-4 mr-1" /> Rectangle
+              </Button>
+            </div>
+            
+            {finding.screenshotPath ? (
+              <div 
+                className="relative bg-black/30 rounded-lg overflow-hidden cursor-crosshair select-none"
+                onMouseDown={handleMouseDown}
+                onMouseUp={handleMouseUp}
+              >
+                <img 
+                  src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+                  alt={`Screenshot for ${finding.featureName}`}
+                  className="max-w-full"
+                  onLoad={handleImageLoad}
+                  draggable={false}
+                />
+                <svg 
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                  viewBox="0 0 100 100"
+                  preserveAspectRatio="none"
+                >
+                  {annotations.map((ann) => (
+                    ann.type === "circle" ? (
+                      <circle
+                        key={ann.id}
+                        cx={ann.x}
+                        cy={ann.y}
+                        r={ann.radius || 5}
+                        fill="none"
+                        stroke={ann.color}
+                        strokeWidth="0.5"
+                      />
+                    ) : (
+                      <rect
+                        key={ann.id}
+                        x={ann.x}
+                        y={ann.y}
+                        width={ann.width || 10}
+                        height={ann.height || 10}
+                        fill="none"
+                        stroke={ann.color}
+                        strokeWidth="0.5"
+                      />
+                    )
+                  ))}
+                </svg>
+              </div>
+            ) : (
+              <div className="bg-black/30 rounded-lg p-8 text-center text-muted-foreground">
+                No screenshot available. Run a new audit to capture evidence.
+              </div>
+            )}
+            
+            {annotations.length > 0 && (
+              <div className="space-y-2">
+                <div className="text-sm font-medium">Annotations ({annotations.length})</div>
+                {annotations.map((ann, idx) => (
+                  <div key={ann.id} className="flex items-start gap-2 bg-white/5 rounded p-2">
+                    <Badge variant="outline" className="text-xs">
+                      {idx + 1}. {ann.type}
+                    </Badge>
+                    <Input
+                      placeholder="Add note for this annotation..."
+                      value={ann.note || ""}
+                      onChange={(e) => updateAnnotationNote(ann.id, e.target.value)}
+                      className="flex-1 text-sm h-8"
+                    />
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-rose-400 h-8"
+                      onClick={() => removeAnnotation(ann.id)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm font-medium">Detection Result</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Badge className={finding.autoStatus === "passed" ? "bg-green-500/20 text-green-400" : "bg-rose-500/20 text-rose-400"}>
+                  Auto: {finding.autoStatus}
+                </Badge>
+                <Badge variant="outline">{finding.tier}</Badge>
+              </div>
+            </div>
+            
+            <div>
+              <Label className="text-sm font-medium">Auto Score</Label>
+              <div className="text-lg font-bold mt-1">{finding.score} / {finding.maxScore}</div>
+            </div>
+            
+            <div className="border-t border-white/10 pt-4">
+              <Label className="text-sm font-medium">Manual Review</Label>
+            </div>
+            
+            <div>
+              <Label htmlFor="manual-status" className="text-sm">Review Status</Label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger id="manual-status" className="mt-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="approved">Approved (Correct)</SelectItem>
+                  <SelectItem value="rejected">Rejected (Override)</SelectItem>
+                  <SelectItem value="needs_review">Needs More Review</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div>
+              <Label htmlFor="manual-score" className="text-sm">Manual Score (Override)</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Input
+                  id="manual-score"
+                  type="number"
+                  min={0}
+                  max={finding.maxScore}
+                  value={manualScore}
+                  onChange={(e) => setManualScore(parseInt(e.target.value) || 0)}
+                  className="w-24"
+                />
+                <span className="text-muted-foreground">/ {finding.maxScore}</span>
+              </div>
+            </div>
+            
+            <div>
+              <Label htmlFor="override-reason" className="text-sm">Override Reason / Comments</Label>
+              <Textarea
+                id="override-reason"
+                placeholder="Explain why you're overriding the automatic detection..."
+                value={overrideReason}
+                onChange={(e) => setOverrideReason(e.target.value)}
+                className="mt-1"
+                rows={3}
+              />
+            </div>
+            
+            <div className="flex gap-2 pt-4">
+              <Button
+                className="flex-1"
+                onClick={() => onSave({ 
+                  annotations, 
+                  manualScore, 
+                  overrideReason,
+                  status
+                })}
+              >
+                <Save className="w-4 h-4 mr-1" /> Save Review
+              </Button>
+              <Button variant="outline" onClick={onClose}>Cancel</Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => void }) {
   const queryClient = useQueryClient();
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -810,6 +1094,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const [viewMode, setViewMode] = useState<"table" | "cards">("table");
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkAction, setBulkAction] = useState<string>("");
+  const [annotatingFinding, setAnnotatingFinding] = useState<AuditFinding | null>(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ["/api/admin/audits", auditId, "findings"],
@@ -845,6 +1130,39 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+    },
+  });
+
+  const annotationMutation = useMutation({
+    mutationFn: async ({ 
+      findingId, 
+      annotations, 
+      manualScore, 
+      overrideReason,
+      status 
+    }: { 
+      findingId: number; 
+      annotations: AnnotationData[]; 
+      manualScore: number; 
+      overrideReason: string;
+      status: string;
+    }) => {
+      const res = await fetch(`/api/admin/findings/${findingId}/annotate`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          annotations, 
+          manualScore, 
+          manualOverride: 1,
+          overrideReason,
+          status
+        }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+      setAnnotatingFinding(null);
     },
   });
 
@@ -1432,6 +1750,16 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                           <Target className="w-4 h-4 mr-1" />
                           Validate
                         </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-orange-400 border-orange-500/30"
+                          onClick={() => setAnnotatingFinding(finding)}
+                          data-testid={`button-annotate-${finding.id}`}
+                        >
+                          <Pencil className="w-4 h-4 mr-1" />
+                          Manual Review
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -1477,6 +1805,20 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </Button>
         </DialogContent>
       </Dialog>
+
+      {annotatingFinding && (
+        <AnnotationModal
+          finding={annotatingFinding}
+          isOpen={!!annotatingFinding}
+          onClose={() => setAnnotatingFinding(null)}
+          onSave={(data) => {
+            annotationMutation.mutate({
+              findingId: annotatingFinding.id,
+              ...data
+            });
+          }}
+        />
+      )}
 
       <ValidationPanel
         finding={validationFinding}
