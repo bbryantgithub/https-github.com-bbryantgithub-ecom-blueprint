@@ -143,7 +143,7 @@ Preferred communication style: Simple, everyday language.
 
 **Location:** `/admin`
 - Login form with first-time setup mode
-- Tabbed interface: Leads | Clients | Audits | Master Config | Issue Queue
+- Tabbed interface: Leads | Clients | Audits | Master Config | Issue Queue | Test Validator
 - Leads table with status dropdown, notes dialog, convert action
 - Client cards with add/edit/delete functionality
 - Session-based authentication guard
@@ -191,6 +191,40 @@ Preferred communication style: Simple, everyday language.
 - GET/POST `/api/admin/issues/:id` - Get or create issue
 - PATCH `/api/admin/issues/:id` - Update issue
 - PATCH `/api/admin/issues/:id/status` - Update issue status
+
+### Test Validation System
+
+**Purpose:** Validate all 522 audit tests work correctly with evidence capture
+
+**Schema:**
+- `validation_runs` table: Track batch test runs against target URLs
+  - Fields: id, targetUrl, mode (quick/standard/thorough), status, triggeredBy, totalFeatures, featuresCompleted, featuresSuccessful, featuresFailed, featuresWithEvidence, validatedCount, coveragePercent, errorMessage, sectorFilter, startedAt, finishedAt, createdAt
+- `validation_run_results` table: Individual test results per feature
+  - Fields: id, runId, featureId, featureName, sectorId, sectorName, tier, executionStatus, resultStatus, evidenceStatus, testPassed, score, maxScore, screenshotPath, evidenceData (JSONB), errorMessage, executionTimeMs, accuracyFlag, iterationCount, lastTestedAt, refinementNotes
+- `test_refinements` table: Track test improvements over time
+  - Fields: id, featureId, refinementType, beforeState, afterState, notes, createdBy, createdAt
+
+**Accuracy Flags:**
+- unknown: Not yet reviewed
+- validated: Test works correctly
+- needs_fix: Detection logic requires improvement
+- investigating: Under review
+
+**API Endpoints:**
+- GET/POST `/api/admin/validation-runs` - List and create runs
+- GET `/api/admin/validation-runs/:id` - Get run with stats
+- GET `/api/admin/validation-runs/:id/results` - Get results with filtering
+- POST `/api/admin/validation-runs/:id/execute` - Execute validation run (async)
+- PATCH `/api/admin/validation-runs/:runId/results/:resultId` - Update accuracy flag
+- POST `/api/admin/validation-runs/:runId/results/:resultId/retest` - Mark for retest
+
+**Admin Dashboard Tab:**
+- "Test Validator" tab with validation run management
+- Create new runs against target URLs
+- View run progress with 6 KPI cards (total, executed, successful, with evidence, validated, needs fix)
+- Filter results by execution status, accuracy flag, sector
+- Change accuracy flags inline to track validation progress
+- Re-test individual features
 
 ### External Dependencies
 
