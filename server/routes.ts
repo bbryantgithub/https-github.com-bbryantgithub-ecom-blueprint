@@ -658,21 +658,24 @@ export async function registerRoutes(
     try {
       const filePath = decodeURIComponent(req.params[0] || "");
       
-      // Security: prevent path traversal
-      if (filePath.includes("..") || !filePath.includes("screenshots")) {
-        return res.status(400).json({ success: false, error: "Invalid path" });
-      }
-      
       const path = await import("path");
       const fs = await import("fs");
       
+      // Resolve the path first to normalize it (handles ../ in paths)
+      const resolvedPath = path.resolve(filePath);
+      
+      // Security: ensure the resolved path contains 'screenshots' and is within workspace
+      if (!resolvedPath.includes("screenshots") || !resolvedPath.startsWith("/home/runner/workspace")) {
+        return res.status(400).json({ success: false, error: "Invalid path" });
+      }
+      
       // Check if file exists
-      if (!fs.existsSync(filePath)) {
+      if (!fs.existsSync(resolvedPath)) {
         return res.status(404).json({ success: false, error: "Screenshot not found" });
       }
       
       // Send the file
-      res.sendFile(path.resolve(filePath));
+      res.sendFile(resolvedPath);
     } catch (error) {
       console.error("Error serving screenshot:", error);
       res.status(500).json({ success: false, error: "Failed to serve screenshot" });
