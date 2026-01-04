@@ -545,6 +545,18 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getSampleFindingByFeatureId(featureId: string): Promise<AuditFinding | null> {
+    // First try to find a finding with a screenshot
+    const [findingWithScreenshot] = await db
+      .select()
+      .from(auditFindings)
+      .where(sql`${auditFindings.featureId} = ${featureId} AND ${auditFindings.screenshotPath} IS NOT NULL AND ${auditFindings.screenshotPath} != ''`)
+      .limit(1);
+    
+    if (findingWithScreenshot) {
+      return findingWithScreenshot;
+    }
+    
+    // Fallback to any finding for this feature
     const [finding] = await db
       .select()
       .from(auditFindings)
