@@ -1642,17 +1642,18 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                     />
                   </th>
                   <th className="text-left p-3 font-medium">Test</th>
+                  <th className="text-left p-3 font-medium text-center">Status</th>
                   <th className="text-left p-3 font-medium">Result</th>
-                  <th className="text-left p-3 font-medium">Scoring</th>
-                  <th className="text-left p-3 font-medium">Sector</th>
                   <th className="text-left p-3 font-medium">Evidence</th>
-                  <th className="text-left p-3 font-medium">Source</th>
+                  <th className="text-left p-3 font-medium">Sector</th>
                   <th className="text-left p-3 font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredFindings.map((finding) => {
                   const statusInfo = autoStatusColors[finding.autoStatus] || autoStatusColors.pending;
+                  const isTested = finding.autoStatus === "passed" || finding.autoStatus === "failed";
+                  const isPassed = finding.autoStatus === "passed";
                   return (
                   <tr 
                     key={finding.id} 
@@ -1674,35 +1675,44 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                         <span className="text-xs text-muted-foreground">{finding.featureId}</span>
                       </div>
                     </td>
-                    <td className="p-3">
-                      <div className="flex flex-col gap-1">
-                        <Badge className={`${statusInfo.bg} ${statusInfo.text} text-xs w-fit`}>
-                          {statusInfo.label}
-                        </Badge>
-                        <Badge className={`${statusColors[finding.manualStatus]} text-xs w-fit`}>
-                          {finding.manualStatus}
-                        </Badge>
-                      </div>
-                    </td>
-                    <td className="p-3">
-                      <div className="flex flex-col">
-                        <span className="font-medium">{finding.score}/{finding.maxScore}</span>
-                        <div className="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden">
-                          <div 
-                            className={`h-full rounded-full ${finding.score >= finding.maxScore * 0.7 ? 'bg-green-400' : finding.score >= finding.maxScore * 0.4 ? 'bg-yellow-400' : 'bg-rose-400'}`}
-                            style={{ width: `${(finding.score / finding.maxScore) * 100}%` }}
-                          />
+                    <td className="p-3 text-center">
+                      {isTested ? (
+                        <div className="flex flex-col items-center gap-1">
+                          <CheckCircle className="w-5 h-5 text-green-400" />
+                          <span className="text-xs text-green-400">Tested</span>
                         </div>
-                      </div>
+                      ) : (
+                        <div className="flex flex-col items-center gap-1">
+                          <Clock className="w-5 h-5 text-gray-400" />
+                          <span className="text-xs text-gray-400">{statusInfo.label}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="p-3">
-                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                      {isTested ? (
+                        <div className="flex flex-col gap-1">
+                          <Badge className={`${isPassed ? 'bg-green-500/20 text-green-400' : 'bg-rose-500/20 text-rose-400'} text-sm font-bold w-fit`}>
+                            {isPassed ? 'PASS' : 'FAIL'}
+                          </Badge>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium text-lg">{finding.score}/{finding.maxScore}</span>
+                            <div className="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
+                              <div 
+                                className={`h-full rounded-full ${finding.score >= finding.maxScore * 0.7 ? 'bg-green-400' : finding.score >= finding.maxScore * 0.4 ? 'bg-yellow-400' : 'bg-rose-400'}`}
+                                style={{ width: `${(finding.score / finding.maxScore) * 100}%` }}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-muted-foreground text-sm">-</span>
+                      )}
                     </td>
                     <td className="p-3">
                       <EvidenceCell finding={finding} compact />
                     </td>
                     <td className="p-3">
-                      <SourceBadge finding={finding} />
+                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
                     </td>
                     <td className="p-3">
                       <div className="flex items-center gap-1">
