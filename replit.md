@@ -78,7 +78,7 @@ Preferred communication style: Simple, everyday language.
   - Fields: id (serial), name, email, company, phone, currentRevenue, simulationSnapshot (JSONB), status (new/contacted/qualified/converted), notes, createdAt
   - Simulation snapshot stores: pillars array, marginalGain, effectiveGrowthPercentage, moneyLeftOnTable, optimizedRevenue
 - `clients` table: Converted leads or manually added clients
-  - Fields: id (serial), name, company, email, phone, linkedLeadId, notes, createdAt
+  - Fields: id (serial), userId (links to users table for login), name, company, email, phone, linkedLeadId, notes, createdAt
 
 **ORM Patterns:**
 - Drizzle ORM with schema defined in `/shared/schema.ts`
@@ -115,6 +115,29 @@ Preferred communication style: Simple, everyday language.
 - POST `/api/admin/leads/:id/convert` - Convert lead to client
 - GET/POST `/api/admin/clients` - List and create clients
 - PATCH/DELETE `/api/admin/clients/:id` - Update and delete clients
+
+**Client Authentication:**
+- POST `/api/client/login` - Client login (requires client role)
+- POST `/api/client/logout` - Client logout
+- GET `/api/client/session` - Check client session and get client info
+
+**Client Portal Endpoints:**
+- GET `/api/client/audits` - List completed audits for the logged-in client
+- GET `/api/client/audits/:id/summary` - Audit summary with sector breakdown, KPIs
+- GET `/api/client/audits/:id/findings` - Findings with fix guidance from master features
+- GET `/api/client/screenshots/*` - Serve screenshots (with ownership verification)
+
+### Client Portal
+
+**Location:** `/client`
+- Login form with session management
+- Audit list showing completed audits with scores/grades
+- Audit detail view with KPI cards (score, passed, failed, critical issues)
+- Sector breakdown with clickable cards to filter findings
+- Findings list with pass/fail indicators and impact badges
+- Finding detail dialog with fix guidance (definition, whyItMatters, expectedImpact, bestTools)
+- Top recommendations tab for priority fixes
+- Screenshots served with ownership verification (clients can only see their own audit evidence)
 
 ### Admin Dashboard
 
