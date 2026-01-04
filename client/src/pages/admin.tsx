@@ -1093,7 +1093,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const [noteText, setNoteText] = useState("");
   const [noteForId, setNoteForId] = useState<number | null>(null);
   const [validationFinding, setValidationFinding] = useState<AuditFinding | null>(null);
-  const [viewMode, setViewMode] = useState<"table" | "cards">("table");
+  const [viewMode, setViewMode] = useState<"table" | "cards" | "sector">("table");
+  const [activeSector, setActiveSector] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkAction, setBulkAction] = useState<string>("");
   const [annotatingFinding, setAnnotatingFinding] = useState<AuditFinding | null>(null);
@@ -1270,6 +1271,24 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const fullyReviewed = findings.filter(f => f.manualStatus === "approved" || f.manualStatus === "rejected").length;
   const completionPercent = findings.length > 0 ? Math.round((fullyReviewed / findings.length) * 100) : 0;
   
+  const checkEvidenceComplete = (finding: AuditFinding) => {
+    const hasScreenshot = !!finding.screenshotPath;
+    const hasEvidence = !!finding.evidence;
+    const hasAutoResult = finding.autoStatus === "passed" || finding.autoStatus === "failed";
+    return { 
+      complete: hasScreenshot || (hasEvidence && hasAutoResult), 
+      hasScreenshot, 
+      hasEvidence,
+      hasAutoResult
+    };
+  };
+  
+  const incompleteEvidence = findings.filter(f => !checkEvidenceComplete(f).complete).length;
+  const readyForApproval = findings.filter(f => {
+    const ev = checkEvidenceComplete(f);
+    return ev.complete && f.manualStatus !== "approved" && f.manualStatus !== "rejected";
+  }).length;
+  
   const sectorStats = sectors.map(sector => {
     const sectorFindings = findings.filter(f => f.sector === sector);
     const reviewed = sectorFindings.filter(f => f.manualStatus === "approved" || f.manualStatus === "rejected").length;
@@ -1295,6 +1314,34 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           <h2 className="text-xl font-display">
             Audit Review: {audit?.targetUrl && new URL(audit.targetUrl).hostname}
           </h2>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            className="text-emerald-400 border-emerald-500/30"
+            onClick={async () => {
+              try {
+                const res = await fetch(`/api/admin/audits/${auditId}/report`);
+                const data = await res.json();
+                if (data.success) {
+                  const blob = new Blob([JSON.stringify(data.report, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `audit-report-${audit?.targetUrl ? new URL(audit.targetUrl).hostname : 'unknown'}-${new Date().toISOString().split('T')[0]}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }
+              } catch (error) {
+                console.error('Failed to generate report:', error);
+              }
+            }}
+            data-testid="button-download-report"
+          >
+            <Download className="w-4 h-4 mr-2" />
+            Export Report
+          </Button>
         </div>
       </div>
       
@@ -1333,6 +1380,49 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           <CardContent className="p-4">
             <div className="text-2xl font-bold text-emerald-400">{completionPercent}%</div>
             <div className="text-xs text-muted-foreground">Review Complete</div>
+          </CardContent>
+        </Card>
+      </div>
+      
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <Card className={`border-white/10 ${incompleteEvidence > 0 ? 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border-amber-500/20' : 'bg-gradient-to-br from-green-500/10 to-green-600/5'}`}>
+          <CardContent className="p-3 flex items-center gap-3">
+            {incompleteEvidence > 0 ? (
+              <AlertCircle className="w-5 h-5 text-amber-400" />
+            ) : (
+              <CheckCircle className="w-5 h-5 text-green-400" />
+            )}
+            <div>
+              <div className="text-lg font-bold">{incompleteEvidence > 0 ? incompleteEvidence : 'All'}</div>
+              <div className="text-xs text-muted-foreground">{incompleteEvidence > 0 ? 'Missing Evidence' : 'Evidence Complete'}</div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-blue-500/10 to-blue-600/5">
+          <CardContent className="p-3 flex items-center gap-3">
+            <Target className="w-5 h-5 text-blue-400" />
+            <div>
+              <div className="text-lg font-bold">{readyForApproval}</div>
+              <div className="text-xs text-muted-foreground">Ready for Approval</div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-violet-500/10 to-violet-600/5">
+          <CardContent className="p-3 flex items-center gap-3">
+            <Image className="w-5 h-5 text-violet-400" />
+            <div>
+              <div className="text-lg font-bold">{withScreenshot}/{findings.length}</div>
+              <div className="text-xs text-muted-foreground">With Screenshots</div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-teal-500/10 to-teal-600/5">
+          <CardContent className="p-3 flex items-center gap-3">
+            <Code className="w-5 h-5 text-teal-400" />
+            <div>
+              <div className="text-lg font-bold">{withEvidence}/{findings.length}</div>
+              <div className="text-xs text-muted-foreground">With Evidence Data</div>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -1511,6 +1601,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             variant={viewMode === "table" ? "default" : "ghost"}
             onClick={() => setViewMode("table")}
             data-testid="button-view-table"
+            title="Table View"
           >
             <LayoutGrid className="w-4 h-4" />
           </Button>
@@ -1519,8 +1610,18 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             variant={viewMode === "cards" ? "default" : "ghost"}
             onClick={() => setViewMode("cards")}
             data-testid="button-view-cards"
+            title="Cards View"
           >
             <FileText className="w-4 h-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant={viewMode === "sector" ? "default" : "ghost"}
+            onClick={() => setViewMode("sector")}
+            data-testid="button-view-sector"
+            title="Sector Review Mode"
+          >
+            <Target className="w-4 h-4" />
           </Button>
         </div>
       </div>
@@ -1678,7 +1779,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             </div>
           )}
         </div>
-      ) : (
+      ) : viewMode === "cards" ? (
         <div className="space-y-4">
         {Object.entries(groupedBySector).map(([sector, sectorFindings]) => (
           <Card key={sector} className="border-white/10">
@@ -1885,7 +1986,253 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           </div>
         )}
       </div>
-      )}
+      ) : viewMode === "sector" ? (
+        <div className="space-y-4">
+          {!activeSector ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {sectorStats.map(s => {
+                const sectorFindings = findings.filter(f => f.sector === s.sector);
+                const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || f.manualStatus === "scanned").length;
+                const inReview = sectorFindings.filter(f => f.manualStatus === "in_review").length;
+                const approved = sectorFindings.filter(f => f.manualStatus === "approved").length;
+                const rejected = sectorFindings.filter(f => f.manualStatus === "rejected").length;
+                const withEvidence = sectorFindings.filter(f => f.screenshotPath || f.evidence).length;
+                
+                return (
+                  <Card 
+                    key={s.sector} 
+                    className="border-white/10 hover:border-primary/50 transition-colors cursor-pointer"
+                    onClick={() => setActiveSector(s.sector)}
+                    data-testid={`sector-card-${s.sector}`}
+                  >
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-base flex items-center justify-between">
+                        <span className="truncate">{s.sector}</span>
+                        <Badge variant="outline" className={s.completion === 100 ? "text-green-400 border-green-500/30" : "text-yellow-400 border-yellow-500/30"}>
+                          {s.completion}%
+                        </Badge>
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-gradient-to-r from-emerald-500 to-green-400 transition-all" 
+                          style={{ width: `${s.completion}%` }}
+                        />
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Total:</span>
+                          <span className="font-medium">{s.total}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Evidence:</span>
+                          <span className="font-medium text-cyan-400">{withEvidence}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Needs Review:</span>
+                          <span className="font-medium text-blue-400">{needsReview}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">In Review:</span>
+                          <span className="font-medium text-purple-400">{inReview}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Approved:</span>
+                          <span className="font-medium text-green-400">{approved}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Rejected:</span>
+                          <span className="font-medium text-rose-400">{rejected}</span>
+                        </div>
+                      </div>
+                      
+                      <div className="flex gap-1 pt-2 border-t border-white/10">
+                        <span className="text-green-400 text-xs">{s.passed} passed</span>
+                        <span className="text-muted-foreground">/</span>
+                        <span className="text-rose-400 text-xs">{s.failed} failed</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center gap-4">
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => setActiveSector(null)}
+                  data-testid="button-back-to-sectors"
+                >
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Back to Sectors
+                </Button>
+                <h3 className="text-lg font-medium">{activeSector}</h3>
+                <Badge variant="outline">
+                  {findings.filter(f => f.sector === activeSector).length} items
+                </Badge>
+              </div>
+              
+              <div className="grid grid-cols-4 gap-3 mb-4">
+                {(() => {
+                  const sectorFindings = findings.filter(f => f.sector === activeSector);
+                  const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || f.manualStatus === "scanned").length;
+                  const approved = sectorFindings.filter(f => f.manualStatus === "approved").length;
+                  const rejected = sectorFindings.filter(f => f.manualStatus === "rejected").length;
+                  const withEvidence = sectorFindings.filter(f => f.screenshotPath).length;
+                  return (
+                    <>
+                      <Card className="border-white/10 bg-blue-500/5">
+                        <CardContent className="p-3 text-center">
+                          <div className="text-xl font-bold text-blue-400">{needsReview}</div>
+                          <div className="text-xs text-muted-foreground">To Review</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-white/10 bg-green-500/5">
+                        <CardContent className="p-3 text-center">
+                          <div className="text-xl font-bold text-green-400">{approved}</div>
+                          <div className="text-xs text-muted-foreground">Approved</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-white/10 bg-rose-500/5">
+                        <CardContent className="p-3 text-center">
+                          <div className="text-xl font-bold text-rose-400">{rejected}</div>
+                          <div className="text-xs text-muted-foreground">Rejected</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="border-white/10 bg-cyan-500/5">
+                        <CardContent className="p-3 text-center">
+                          <div className="text-xl font-bold text-cyan-400">{withEvidence}</div>
+                          <div className="text-xs text-muted-foreground">With Screenshot</div>
+                        </CardContent>
+                      </Card>
+                    </>
+                  );
+                })()}
+              </div>
+              
+              <div className="space-y-2">
+                {findings
+                  .filter(f => f.sector === activeSector)
+                  .sort((a, b) => {
+                    const statusOrder = { needs_review: 0, scanned: 1, in_review: 2, pending: 3, approved: 4, rejected: 5 };
+                    return (statusOrder[a.manualStatus as keyof typeof statusOrder] || 99) - (statusOrder[b.manualStatus as keyof typeof statusOrder] || 99);
+                  })
+                  .map((finding) => {
+                    const statusInfo = autoStatusColors[finding.autoStatus] || autoStatusColors.pending;
+                    return (
+                      <Card 
+                        key={finding.id} 
+                        className={`border-white/10 ${finding.manualStatus === "approved" ? "opacity-60" : ""}`}
+                        data-testid={`sector-finding-${finding.id}`}
+                      >
+                        <CardContent className="p-4">
+                          <div className="flex items-start justify-between gap-4">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-2">
+                                <span className="font-medium truncate">{finding.featureName}</span>
+                                <Badge className={`${statusInfo.bg} ${statusInfo.text} text-xs`}>
+                                  {statusInfo.label}
+                                </Badge>
+                                <Badge className={`${statusColors[finding.manualStatus]} text-xs`}>
+                                  {statusLabels[finding.manualStatus]}
+                                </Badge>
+                                {finding.requiresHuman && (
+                                  <Badge className="bg-purple-500/20 text-purple-400 text-xs">
+                                    <Eye className="w-3 h-3 mr-1" />Human
+                                  </Badge>
+                                )}
+                              </div>
+                              
+                              <div className="text-xs text-muted-foreground mb-2">{finding.featureId}</div>
+                              
+                              <div className="flex items-center gap-4 text-sm">
+                                <div>
+                                  <span className="text-muted-foreground">Score:</span>{" "}
+                                  <span className="font-medium">{finding.score}/{finding.maxScore}</span>
+                                </div>
+                                <div>
+                                  <span className="text-muted-foreground">Tier:</span>{" "}
+                                  <Badge variant="outline" className="text-xs">{finding.tier}</Badge>
+                                </div>
+                                {finding.screenshotPath && (
+                                  <div className="flex items-center gap-1 text-cyan-400">
+                                    <Image className="w-3 h-3" />
+                                    <span className="text-xs">Screenshot</span>
+                                  </div>
+                                )}
+                                {finding.evidence && (
+                                  <div className="flex items-center gap-1 text-green-400">
+                                    <Code className="w-3 h-3" />
+                                    <span className="text-xs">Evidence</span>
+                                  </div>
+                                )}
+                              </div>
+                              
+                              {finding.details && (
+                                <div className="text-xs text-muted-foreground mt-2 line-clamp-2">
+                                  {finding.details}
+                                </div>
+                              )}
+                            </div>
+                            
+                            <div className="flex flex-col gap-1">
+                              <Button
+                                size="sm"
+                                variant={finding.manualStatus === "approved" ? "default" : "outline"}
+                                className="text-green-400 border-green-500/30"
+                                onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "approved" })}
+                                disabled={updateStatusMutation.isPending}
+                                data-testid={`sector-approve-${finding.id}`}
+                              >
+                                <ThumbsUp className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant={finding.manualStatus === "rejected" ? "default" : "outline"}
+                                className="text-rose-400 border-rose-500/30"
+                                onClick={() => updateStatusMutation.mutate({ findingId: finding.id, status: "rejected" })}
+                                disabled={updateStatusMutation.isPending}
+                                data-testid={`sector-reject-${finding.id}`}
+                              >
+                                <ThumbsDown className="w-3 h-3" />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="text-cyan-400 border-cyan-500/30"
+                                onClick={() => setAnnotatingFinding(finding)}
+                                data-testid={`sector-annotate-${finding.id}`}
+                              >
+                                <Pencil className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          </div>
+                          
+                          {finding.screenshotPath && (
+                            <div className="mt-3 bg-black/20 rounded-lg p-2">
+                              <img 
+                                src={`/api/screenshots/${encodeURIComponent(finding.screenshotPath)}`}
+                                alt={`Screenshot for ${finding.featureName}`}
+                                className="max-h-32 object-contain mx-auto rounded"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                }}
+                              />
+                            </div>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+        </div>
+      ) : null}
       
       <Dialog open={noteForId !== null} onOpenChange={(open) => !open && setNoteForId(null)}>
         <DialogContent>

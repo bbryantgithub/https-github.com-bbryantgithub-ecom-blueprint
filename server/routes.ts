@@ -425,13 +425,143 @@ export async function registerRoutes(
     }
   });
 
+  // Generate client report for an audit
+  app.get("/api/admin/audits/:id/report", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      const client = audit.clientId ? await storage.getClient(audit.clientId) : null;
+      
+      // Handle empty findings case
+      if (findings.length === 0) {
+        const report = {
+          generatedAt: new Date().toISOString(),
+          audit: {
+            id: audit.id,
+            targetUrl: audit.targetUrl,
+            createdAt: audit.createdAt,
+            completedAt: audit.finishedAt,
+            overallScore: audit.overallScore || 0,
+            grade: audit.grade || 'N/A',
+            platform: audit.platform,
+          },
+          client: client ? { id: client.id, name: client.name, company: client.company, email: client.email } : null,
+          summary: { totalFindings: 0, totalSectors: 0, passed: 0, failed: 0, approved: 0, rejected: 0, averageScore: 0, completionPercentage: 0 },
+          sectorReports: [],
+          topIssues: [],
+          technologies: audit.technologies,
+        };
+        return res.json({ success: true, report });
+      }
+      
+      // Group findings by sector
+      const sectors = Array.from(new Set(findings.map(f => f.sector)));
+      const sectorReports = sectors.map(sector => {
+        const sectorFindings = findings.filter(f => f.sector === sector);
+        const passed = sectorFindings.filter(f => f.autoStatus === 'passed').length;
+        const failed = sectorFindings.filter(f => f.autoStatus === 'failed').length;
+        const approved = sectorFindings.filter(f => f.manualStatus === 'approved').length;
+        const rejected = sectorFindings.filter(f => f.manualStatus === 'rejected').length;
+        const sectorScore = sectorFindings.length > 0 ? sectorFindings.reduce((sum, f) => sum + (f.score || 0), 0) / sectorFindings.length : 0;
+        
+        return {
+          sector,
+          total: sectorFindings.length,
+          passed,
+          failed,
+          approved,
+          rejected,
+          score: Math.round(sectorScore),
+          findings: sectorFindings.map(f => ({
+            id: f.id,
+            featureId: f.featureId,
+            name: f.featureName,
+            passed: f.passed === 1,
+            score: f.score,
+            maxScore: f.maxScore,
+            autoStatus: f.autoStatus,
+            manualStatus: f.manualStatus,
+            impact: f.impact,
+            tier: f.tier,
+            details: f.details,
+            evidence: f.evidence,
+            screenshotPath: f.screenshotPath,
+            recommendation: f.recommendation,
+            reviewerNotes: f.reviewerNotes,
+          }))
+        };
+      });
+      
+      // Calculate overall statistics
+      const totalPassed = findings.filter(f => f.autoStatus === 'passed').length;
+      const totalFailed = findings.filter(f => f.autoStatus === 'failed').length;
+      const totalApproved = findings.filter(f => f.manualStatus === 'approved').length;
+      const totalRejected = findings.filter(f => f.manualStatus === 'rejected').length;
+      const averageScore = findings.reduce((sum, f) => sum + (f.score || 0), 0) / findings.length;
+      
+      // Generate recommendations
+      const topIssues = findings
+        .filter(f => f.autoStatus === 'failed' && f.impact === 'critical')
+        .slice(0, 10)
+        .map(f => ({
+          feature: f.featureName,
+          sector: f.sector,
+          impact: f.impact,
+          recommendation: f.recommendation,
+        }));
+      
+      const report = {
+        generatedAt: new Date().toISOString(),
+        audit: {
+          id: audit.id,
+          targetUrl: audit.targetUrl,
+          createdAt: audit.createdAt,
+          completedAt: audit.finishedAt,
+          overallScore: audit.overallScore,
+          grade: audit.grade,
+          platform: audit.platform,
+        },
+        client: client ? {
+          id: client.id,
+          name: client.name,
+          company: client.company,
+          email: client.email,
+        } : null,
+        summary: {
+          totalFindings: findings.length,
+          totalSectors: sectors.length,
+          passed: totalPassed,
+          failed: totalFailed,
+          approved: totalApproved,
+          rejected: totalRejected,
+          averageScore: Math.round(averageScore),
+          completionPercentage: Math.round(((totalApproved + totalRejected) / findings.length) * 100),
+        },
+        sectorReports,
+        topIssues,
+        technologies: audit.technologies,
+      };
+      
+      res.json({ success: true, report });
+    } catch (error) {
+      console.error("Error generating audit report:", error);
+      res.status(500).json({ success: false, error: "Failed to generate report" });
+    }
+  });
+
   // Update finding status (approve/reject)
   app.patch("/api/admin/findings/:id/status", requireAdmin, async (req, res) => {
     try {
       const findingId = parseInt(req.params.id);
       const { status, notes } = req.body;
       
-      if (!status || !['pending', 'approved', 'rejected', 'needs_review'].includes(status)) {
+      if (!status || !['pending', 'scanned', 'needs_review', 'in_review', 'approved', 'rejected'].includes(status)) {
         return res.status(400).json({ success: false, error: "Invalid status" });
       }
 
