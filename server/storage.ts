@@ -91,6 +91,7 @@ export interface IStorage {
   updateMasterFeature(id: number, data: Partial<InsertMasterFeature>): Promise<MasterFeature | undefined>;
   deleteMasterFeature(id: number): Promise<boolean>;
   getMasterFeatureStats(): Promise<{ totalFeatures: number; bySector: Record<number, number>; byTier: Record<string, number> }>;
+  getSampleFindingByFeatureId(featureId: string): Promise<AuditFinding | null>;
   
   // Detection Issue operations
   createDetectionIssue(issue: InsertDetectionIssue): Promise<DetectionIssue>;
@@ -541,6 +542,15 @@ export class DatabaseStorage implements IStorage {
       bySector,
       byTier
     };
+  }
+
+  async getSampleFindingByFeatureId(featureId: string): Promise<AuditFinding | null> {
+    const [finding] = await db
+      .select()
+      .from(auditFindings)
+      .where(eq(auditFindings.featureId, featureId))
+      .limit(1);
+    return finding || null;
   }
 
   // Detection Issue operations

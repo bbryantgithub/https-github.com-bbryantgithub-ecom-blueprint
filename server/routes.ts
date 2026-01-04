@@ -967,6 +967,21 @@ export async function registerRoutes(
     }
   });
 
+  // Get sample audit finding for a feature ID (for viewing evidence examples)
+  app.get("/api/admin/master/features/sample/:featureId", requireAdmin, async (req, res) => {
+    try {
+      const featureId = req.params.featureId;
+      const finding = await storage.getSampleFindingByFeatureId(featureId);
+      if (!finding) {
+        return res.json({ success: true, finding: null });
+      }
+      res.json({ success: true, finding });
+    } catch (error) {
+      console.error("Error fetching sample finding:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sample" });
+    }
+  });
+
   // Get single master feature
   app.get("/api/admin/master/features/:id", requireAdmin, async (req, res) => {
     try {

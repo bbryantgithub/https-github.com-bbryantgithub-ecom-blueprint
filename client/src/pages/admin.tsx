@@ -3712,12 +3712,91 @@ type MasterFeature = {
   isActive: number | null;
 };
 
+function SampleScreenshotDialog({ featureId, onClose }: { featureId: string | null; onClose: () => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["/api/admin/master/features/sample", featureId],
+    queryFn: async () => {
+      if (!featureId) return null;
+      const res = await fetch(`/api/admin/master/features/sample/${featureId}`, { credentials: "include" });
+      const data = await res.json();
+      return data.finding;
+    },
+    enabled: !!featureId,
+  });
+
+  return (
+    <Dialog open={!!featureId} onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-4xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Image className="w-5 h-5 text-cyan-400" />
+            Sample Evidence: {featureId}
+          </DialogTitle>
+          <DialogDescription>
+            Sample screenshot from a completed audit for this feature
+          </DialogDescription>
+        </DialogHeader>
+        
+        {isLoading ? (
+          <div className="flex items-center justify-center py-12">
+            <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : data ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-4 text-sm">
+              <Badge className={data.passed ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
+                {data.passed ? "PASS" : "FAIL"}
+              </Badge>
+              <span>Score: {data.score}/{data.maxScore}</span>
+              <span className="text-muted-foreground">{data.featureName}</span>
+            </div>
+            
+            {data.screenshotPath ? (
+              <div className="bg-black/20 rounded-lg p-2">
+                <img 
+                  src={`/api/screenshots/${encodeURIComponent(data.screenshotPath)}`}
+                  alt={`Screenshot for ${data.featureName}`}
+                  className="max-w-full max-h-[60vh] object-contain mx-auto rounded"
+                  onError={(e) => {
+                    e.currentTarget.src = "";
+                    e.currentTarget.alt = "Screenshot not found";
+                  }}
+                />
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                No screenshot captured for this finding
+              </div>
+            )}
+            
+            {data.details && (
+              <div className="bg-black/20 rounded-lg p-3">
+                <div className="text-xs text-muted-foreground mb-1">Detection Details</div>
+                <pre className="text-xs overflow-x-auto whitespace-pre-wrap max-h-32">
+                  {typeof data.details === "string" ? data.details : JSON.stringify(data.details, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="text-center py-12 text-muted-foreground">
+            <Image className="w-12 h-12 mx-auto mb-4 opacity-50" />
+            <p>No audit results found for this feature yet.</p>
+            <p className="text-sm mt-2">Run an audit to generate sample evidence.</p>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function MasterConfigPanel() {
   const queryClient = useQueryClient();
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
   const [editingFeature, setEditingFeature] = useState<MasterFeature | null>(null);
   const [editingSector, setEditingSector] = useState<MasterSector | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [viewingSampleFeature, setViewingSampleFeature] = useState<string | null>(null);
   const [filterTier, setFilterTier] = useState<string>("all");
 
   const { data: sectorsData, isLoading: sectorsLoading } = useQuery({
@@ -4038,14 +4117,25 @@ function MasterConfigPanel() {
                           </div>
                         </td>
                         <td className="p-3">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setEditingFeature(feature)}
-                            data-testid={`edit-feature-${feature.id}`}
-                          >
-                            <Edit className="w-4 h-4" />
-                          </Button>
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingFeature(feature)}
+                              data-testid={`edit-feature-${feature.id}`}
+                            >
+                              <Edit className="w-4 h-4" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-cyan-400"
+                              onClick={() => setViewingSampleFeature(feature.featureId)}
+                              data-testid={`view-sample-${feature.id}`}
+                            >
+                              <Image className="w-4 h-4" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -4169,6 +4259,11 @@ function MasterConfigPanel() {
           )}
         </DialogContent>
       </Dialog>
+
+      <SampleScreenshotDialog 
+        featureId={viewingSampleFeature}
+        onClose={() => setViewingSampleFeature(null)}
+      />
 
       <Dialog open={!!editingSector} onOpenChange={() => setEditingSector(null)}>
         <DialogContent className="max-w-lg">
