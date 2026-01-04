@@ -182,8 +182,25 @@ export const auditFindings = pgTable("audit_findings", {
   reviewerNotes: text("reviewer_notes"),
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),
+  manualScore: integer("manual_score"),
+  manualOverride: integer("manual_override").default(0),
+  overrideReason: text("override_reason"),
+  annotations: jsonb("annotations").$type<AnnotationData[]>(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
+
+export type AnnotationData = {
+  id: string;
+  type: "circle" | "rectangle" | "arrow" | "text";
+  x: number;
+  y: number;
+  width?: number;
+  height?: number;
+  radius?: number;
+  color: string;
+  label?: string;
+  note?: string;
+};
 
 export const insertAuditFindingSchema = createInsertSchema(auditFindings).omit({
   id: true,

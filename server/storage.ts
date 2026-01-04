@@ -39,6 +39,16 @@ export interface IStorage {
   getAuditFindings(auditId: number): Promise<AuditFinding[]>;
   getAuditFinding(id: number): Promise<AuditFinding | undefined>;
   updateFindingStatus(id: number, status: FindingStatus, reviewerNotes?: string, reviewedBy?: string): Promise<AuditFinding | undefined>;
+  updateFindingAnnotations(id: number, data: {
+    annotations?: any[];
+    manualScore?: number;
+    manualOverride?: number;
+    overrideReason?: string;
+    reviewerNotes?: string;
+    manualStatus?: FindingStatus;
+    reviewedBy?: string;
+    reviewedAt?: Date;
+  }): Promise<AuditFinding | undefined>;
   
   // Validation Profile operations
   createValidationProfile(profile: InsertValidationProfile): Promise<ValidationProfile>;
@@ -273,6 +283,35 @@ export class DatabaseStorage implements IStorage {
         reviewedBy: reviewedBy || null,
         reviewedAt: new Date()
       })
+      .where(eq(auditFindings.id, id))
+      .returning();
+    return finding || undefined;
+  }
+
+  async updateFindingAnnotations(id: number, data: {
+    annotations?: any[];
+    manualScore?: number;
+    manualOverride?: number;
+    overrideReason?: string;
+    reviewerNotes?: string;
+    manualStatus?: FindingStatus;
+    reviewedBy?: string;
+    reviewedAt?: Date;
+  }): Promise<AuditFinding | undefined> {
+    const updateData: any = {};
+    
+    if (data.annotations !== undefined) updateData.annotations = data.annotations;
+    if (data.manualScore !== undefined) updateData.manualScore = data.manualScore;
+    if (data.manualOverride !== undefined) updateData.manualOverride = data.manualOverride;
+    if (data.overrideReason !== undefined) updateData.overrideReason = data.overrideReason;
+    if (data.reviewerNotes !== undefined) updateData.reviewerNotes = data.reviewerNotes;
+    if (data.manualStatus !== undefined) updateData.manualStatus = data.manualStatus;
+    if (data.reviewedBy !== undefined) updateData.reviewedBy = data.reviewedBy;
+    if (data.reviewedAt !== undefined) updateData.reviewedAt = data.reviewedAt;
+
+    const [finding] = await db
+      .update(auditFindings)
+      .set(updateData)
       .where(eq(auditFindings.id, id))
       .returning();
     return finding || undefined;

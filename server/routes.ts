@@ -449,6 +449,35 @@ export async function registerRoutes(
     }
   });
 
+  // Update finding with annotations and manual override
+  app.patch("/api/admin/findings/:id/annotate", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.id);
+      const { annotations, manualScore, manualOverride, overrideReason, reviewerNotes, status } = req.body;
+      
+      const userId = (req.session as any)?.userId;
+      const finding = await storage.updateFindingAnnotations(findingId, {
+        annotations,
+        manualScore,
+        manualOverride,
+        overrideReason,
+        reviewerNotes,
+        manualStatus: status,
+        reviewedBy: userId,
+        reviewedAt: new Date(),
+      });
+      
+      if (!finding) {
+        return res.status(404).json({ success: false, error: "Finding not found" });
+      }
+
+      res.json({ success: true, finding });
+    } catch (error) {
+      console.error("Error updating finding annotations:", error);
+      res.status(500).json({ success: false, error: "Failed to update finding annotations" });
+    }
+  });
+
   // Batch update finding statuses
   app.post("/api/admin/findings/batch-status", requireAdmin, async (req, res) => {
     try {
