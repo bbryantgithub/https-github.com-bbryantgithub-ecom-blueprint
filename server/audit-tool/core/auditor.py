@@ -445,26 +445,54 @@ class EcomAuditor:
         
         # Check if any technology is detected
         all_detected = []
-        for tech_list_item in self.technologies.values():
+        all_detected_details = {}
+        for category, tech_list_item in self.technologies.items():
             if isinstance(tech_list_item, list):
-                all_detected.extend([t.lower() for t in tech_list_item])
+                for t in tech_list_item:
+                    all_detected.append(t.lower())
+                    all_detected_details[t.lower()] = {'name': t, 'category': category}
             elif tech_list_item:
                 all_detected.append(tech_list_item.lower())
+                all_detected_details[tech_list_item.lower()] = {'name': tech_list_item, 'category': category}
         
         found = []
+        found_details = []
         for tech in tech_list:
-            if any(tech.lower() in detected for detected in all_detected):
-                found.append(tech)
+            for detected in all_detected:
+                if tech.lower() in detected:
+                    found.append(tech)
+                    details = all_detected_details.get(detected, {})
+                    found_details.append({
+                        'technology': tech,
+                        'detected_as': detected,
+                        'category': details.get('category', 'unknown')
+                    })
+                    break
         
         if found:
             result.passed = True
             result.score = result.max_score
             result.detected_tools = found
             result.details = f"Detected: {', '.join(found)}"
+            # Structured evidence with full technology details
+            result.evidence = {
+                'method': 'builtwith',
+                'searched_for': tech_list,
+                'found': found_details,
+                'all_technologies': dict(self.technologies),
+                'timestamp': time.time()
+            }
         else:
             result.passed = False
             result.score = 0
             result.recommendation = feature.get('best_tools', [])
+            result.evidence = {
+                'method': 'builtwith',
+                'searched_for': tech_list,
+                'found': [],
+                'all_technologies': dict(self.technologies),
+                'timestamp': time.time()
+            }
     
     def _check_via_builtwith_and_scraper(self, result: AuditResult, feature: dict):
         """Check using both BuiltWith and DOM scraping."""
@@ -479,11 +507,22 @@ class EcomAuditor:
             text_patterns = detection.get('text_patterns', [])
             
             # Check selectors
-            if selectors and self.page_analyzer.has_any_selector(selectors):
-                result.passed = True
-                result.score = result.max_score
-                result.details = "Detected via page elements"
-                return
+            if selectors:
+                found_selector = self.page_analyzer.find_selector(selectors)
+                if found_selector:
+                    result.passed = True
+                    result.score = result.max_score
+                    result.details = "Detected via page elements"
+                    result.found_selector = found_selector
+                    result.evidence = {
+                        'method': 'scraper',
+                        'detection_type': 'selector',
+                        'selector': found_selector,
+                        'html_snippet': self.page_analyzer.get_element_html(found_selector),
+                        'url': self.url,
+                        'timestamp': time.time()
+                    }
+                    return
             
             # Check text patterns
             if text_patterns:
@@ -493,6 +532,17 @@ class EcomAuditor:
                         result.passed = True
                         result.score = result.max_score
                         result.details = f"Detected text pattern: {pattern}"
+                        idx = html_lower.find(pattern.lower())
+                        start = max(0, idx - 100)
+                        end = min(len(self.page_analyzer.html), idx + len(pattern) + 100)
+                        result.evidence = {
+                            'method': 'scraper',
+                            'detection_type': 'text_pattern',
+                            'pattern': pattern,
+                            'context': self.page_analyzer.html[start:end],
+                            'url': self.url,
+                            'timestamp': time.time()
+                        }
                         return
     
     def _check_via_scraper(self, result: AuditResult, feature: dict):
@@ -508,10 +558,19 @@ class EcomAuditor:
                 result.passed = True
                 result.score = result.max_score
                 result.details = f"Found element: {found_selector}"
-                # Capture evidence - the matching HTML snippet
-                result.evidence = self.page_analyzer.get_element_html(found_selector)
                 # Store selector for potential screenshot annotation
                 result.found_selector = found_selector
+                # Capture structured evidence with HTML snippet
+                html_snippet = self.page_analyzer.get_element_html(found_selector)
+                result.evidence = {
+                    'method': 'scraper',
+                    'detection_type': 'selector',
+                    'selector': found_selector,
+                    'selectors_tried': selectors,
+                    'html_snippet': html_snippet[:1000] if html_snippet and len(html_snippet) > 1000 else html_snippet,
+                    'url': self.url,
+                    'timestamp': time.time()
+                }
                 return
         
         # Check text patterns
@@ -526,11 +585,28 @@ class EcomAuditor:
                     idx = html_lower.find(pattern.lower())
                     start = max(0, idx - 100)
                     end = min(len(self.page_analyzer.html), idx + len(pattern) + 100)
-                    result.evidence = self.page_analyzer.html[start:end]
+                    context = self.page_analyzer.html[start:end]
+                    result.evidence = {
+                        'method': 'scraper',
+                        'detection_type': 'text_pattern',
+                        'pattern': pattern,
+                        'patterns_tried': patterns,
+                        'context': context,
+                        'url': self.url,
+                        'timestamp': time.time()
+                    }
                     return
         
         result.passed = False
         result.score = 0
+        result.evidence = {
+            'method': 'scraper',
+            'detection_type': 'none',
+            'selectors_tried': selectors,
+            'patterns_tried': patterns,
+            'url': self.url,
+            'timestamp': time.time()
+        }
     
     async def _check_via_file_fetch(self, result: AuditResult, feature: dict):
         """Check by fetching a specific file (robots.txt, sitemap.xml, etc)."""
@@ -538,6 +614,12 @@ class EcomAuditor:
         file_path = detection.get('url', '')
         
         if not file_path:
+            result.evidence = {
+                'method': 'file_fetch',
+                'error': 'No file path specified',
+                'url': self.url,
+                'timestamp': time.time()
+            }
             return
         
         full_url = urljoin(self.url, file_path)
@@ -549,16 +631,23 @@ class EcomAuditor:
                 result.score = result.max_score
                 result.details = f"File found: {file_path}"
                 
-                # Capture full file content as evidence (up to 2000 chars for readability)
-                result.evidence = content[:2000] if len(content) > 2000 else content
+                # Capture structured evidence with file content
+                result.evidence = {
+                    'method': 'file_fetch',
+                    'file_path': file_path,
+                    'file_url': full_url,
+                    'raw_value': content[:2000] if len(content) > 2000 else content,
+                    'content_length': len(content),
+                    'truncated': len(content) > 2000,
+                    'url': self.url,
+                    'timestamp': time.time()
+                }
                 
                 # Navigate to the file URL and take a screenshot
                 try:
-                    # Navigate browser to the file URL
                     await self.browser.page.goto(full_url, wait_until='domcontentloaded', timeout=15000)
-                    await asyncio.sleep(0.5)  # Brief wait for render
+                    await asyncio.sleep(0.5)
                     
-                    # Take screenshot of the file content
                     screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
                     os.makedirs(screenshot_dir, exist_ok=True)
                     screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'file')}_{int(time.time())}.png"
@@ -566,22 +655,38 @@ class EcomAuditor:
                     if await self.browser.take_screenshot(screenshot_path, full_page=True):
                         result.screenshot = screenshot_path
                     
-                    # Navigate back to original page for subsequent checks
                     await self.browser.page.goto(self.url, wait_until='domcontentloaded', timeout=30000)
                 except Exception as nav_err:
-                    # Screenshot failed but file was found - still a pass
                     result.details += f" (screenshot failed: {nav_err})"
                 
-                # Additional validation
+                # Additional validation for sitemaps
                 if 'sitemap' in file_path and '<?xml' not in content:
                     result.score = result.max_score * 0.5
                     result.details = "Sitemap exists but may have issues"
+                    result.evidence['validation_issue'] = 'Missing XML declaration'
             else:
                 result.passed = False
                 result.score = 0
                 result.details = f"File not found: {file_path}"
+                result.evidence = {
+                    'method': 'file_fetch',
+                    'file_path': file_path,
+                    'file_url': full_url,
+                    'raw_value': None,
+                    'found': False,
+                    'url': self.url,
+                    'timestamp': time.time()
+                }
         except Exception as e:
             result.details = f"Error checking {file_path}: {e}"
+            result.evidence = {
+                'method': 'file_fetch',
+                'file_path': file_path,
+                'file_url': full_url,
+                'error': str(e),
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     async def _check_via_api(self, result: AuditResult, feature: dict):
         """Check using external API (PageSpeed, etc)."""
@@ -613,6 +718,7 @@ class EcomAuditor:
                         # Extract Core Web Vitals
                         lighthouse = data.get('lighthouseResult', {})
                         audits = lighthouse.get('audits', {})
+                        categories = lighthouse.get('categories', {})
                         
                         # Get specific metric based on feature
                         metric_map = {
@@ -628,53 +734,115 @@ class EcomAuditor:
                         for metric_key, audit_key in metric_map.items():
                             if metric_key in feature_name:
                                 audit = audits.get(audit_key, {})
-                                score = audit.get('score', 0)
+                                score = audit.get('score', 0) or 0
                                 display_value = audit.get('displayValue', 'N/A')
+                                numeric_value = audit.get('numericValue', 0)
                                 
                                 result.passed = score >= 0.75
                                 result.score = result.max_score * score
                                 result.details = f"{metric_key}: {display_value}"
+                                # Structured evidence with full metric data
+                                result.evidence = {
+                                    'method': 'pagespeed_api',
+                                    'metric': metric_key,
+                                    'audit_key': audit_key,
+                                    'score': score,
+                                    'display_value': display_value,
+                                    'numeric_value': numeric_value,
+                                    'strategy': strategy,
+                                    'url': self.url,
+                                    'performance_score': categories.get('performance', {}).get('score', 0),
+                                    'timestamp': time.time()
+                                }
                                 return
                         
                         # Default: use overall performance score
-                        perf_score = lighthouse.get('categories', {}).get('performance', {}).get('score', 0)
+                        perf_score = categories.get('performance', {}).get('score', 0) or 0
                         result.passed = perf_score >= 0.75
                         result.score = result.max_score * perf_score
                         result.details = f"Performance score: {perf_score * 100:.0f}%"
+                        result.evidence = {
+                            'method': 'pagespeed_api',
+                            'metric': 'overall_performance',
+                            'score': perf_score,
+                            'strategy': strategy,
+                            'url': self.url,
+                            'categories': {k: v.get('score', 0) for k, v in categories.items()},
+                            'timestamp': time.time()
+                        }
                     else:
                         result.details = f"PageSpeed API error: {response.status}"
+                        result.evidence = {
+                            'method': 'pagespeed_api',
+                            'error': f"HTTP {response.status}",
+                            'url': self.url,
+                            'timestamp': time.time()
+                        }
         except Exception as e:
             result.details = f"PageSpeed check failed: {e}"
+            result.evidence = {
+                'method': 'pagespeed_api',
+                'error': str(e),
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     def _check_technical(self, result: AuditResult, feature: dict):
         """Technical infrastructure checks."""
         detection = feature.get('detection_method', {})
         check_type = detection.get('check', '')
+        headers = self.page_data.get('response_headers', {})
         
         if 'https' in check_type.lower() or 'ssl' in check_type.lower():
             result.passed = self.page_data.get('has_ssl', False)
             result.score = result.max_score if result.passed else 0
             result.details = "HTTPS enabled" if result.passed else "HTTPS not enabled"
-            result.evidence = f"URL: {self.url}"
+            result.evidence = {
+                'method': 'technical',
+                'check_type': 'ssl',
+                'has_ssl': result.passed,
+                'url': self.url,
+                'protocol': self.url.split('://')[0] if '://' in self.url else 'unknown',
+                'timestamp': time.time()
+            }
         
         elif 'http/2' in check_type.lower() or 'http/3' in check_type.lower():
             # Check response headers for protocol
-            headers = self.page_data.get('response_headers', {})
-            # This would need actual HTTP/2 detection which requires browser-level access
+            protocol = headers.get(':status') or headers.get('protocol', 'unknown')
             result.details = "HTTP protocol check requires advanced detection"
+            result.evidence = {
+                'method': 'technical',
+                'check_type': 'http_protocol',
+                'detected_protocol': protocol,
+                'headers': dict(headers) if headers else {},
+                'url': self.url,
+                'timestamp': time.time()
+            }
         
         elif 'gzip' in check_type.lower() or 'brotli' in check_type.lower():
-            headers = self.page_data.get('response_headers', {})
             content_encoding = headers.get('content-encoding', '').lower()
             result.passed = 'gzip' in content_encoding or 'br' in content_encoding
             result.score = result.max_score if result.passed else 0
             result.details = f"Compression: {content_encoding or 'none detected'}"
-            result.evidence = f"Content-Encoding header: {content_encoding or 'none'}"
+            result.evidence = {
+                'method': 'technical',
+                'check_type': 'compression',
+                'content_encoding': content_encoding or 'none',
+                'compression_type': 'brotli' if 'br' in content_encoding else ('gzip' if 'gzip' in content_encoding else 'none'),
+                'url': self.url,
+                'timestamp': time.time()
+            }
+        else:
+            result.evidence = {
+                'method': 'technical',
+                'check_type': check_type,
+                'headers': dict(headers) if headers else {},
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     async def _check_viewport(self, result: AuditResult, feature: dict):
         """Check mobile viewport compatibility."""
-        # This would ideally use a mobile viewport test
-        # For now, check for viewport meta tag
         html = self.page_analyzer.html
         
         has_viewport = 'viewport' in html.lower() and 'width=device-width' in html.lower()
@@ -684,11 +852,39 @@ class EcomAuditor:
         result.details = "Viewport meta tag configured" if result.passed else "Missing viewport configuration"
         
         # Capture viewport meta tag as evidence
+        viewport_tag = None
         if has_viewport:
-            import re
             viewport_match = re.search(r'<meta[^>]*viewport[^>]*>', html, re.IGNORECASE)
             if viewport_match:
-                result.evidence = viewport_match.group(0)
+                viewport_tag = viewport_match.group(0)
+        
+        result.evidence = {
+            'method': 'viewport_test',
+            'has_viewport_meta': has_viewport,
+            'viewport_tag': viewport_tag,
+            'has_width_device_width': 'width=device-width' in html.lower() if html else False,
+            'url': self.url,
+            'timestamp': time.time()
+        }
+        
+        # Take mobile viewport screenshot
+        try:
+            screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+            os.makedirs(screenshot_dir, exist_ok=True)
+            
+            # Set mobile viewport
+            await self.browser.page.set_viewport_size({'width': 375, 'height': 812})
+            await asyncio.sleep(0.3)
+            
+            screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'viewport')}_mobile_{int(time.time())}.png"
+            screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
+            if await self.browser.take_screenshot(screenshot_path, full_page=False):
+                result.screenshot = screenshot_path
+            
+            # Reset to desktop viewport
+            await self.browser.page.set_viewport_size({'width': 1280, 'height': 800})
+        except Exception as e:
+            result.details += f" (mobile screenshot failed: {e})"
     
     async def _check_behavioral(self, result: AuditResult, feature: dict):
         """Check behavioral elements (popups, exit intent, etc)."""
@@ -700,22 +896,39 @@ class EcomAuditor:
             # Check for popup tools
             popup_detected = False
             detected_evidence = []
+            detected_tools = []
             for tech in self.technologies.get('marketing', []):
                 if any(x in tech.lower() for x in ['privy', 'justuno', 'optinmonster', 'wheelio', 'popup']):
                     popup_detected = True
                     result.detected_tools.append(tech)
-                    detected_evidence.append(tech)
+                    detected_tools.append(tech)
+                    detected_evidence.append({'type': 'technology', 'name': tech})
             
             # Also check DOM
             if self.page_data.get('has_popup', False):
                 popup_detected = True
-                detected_evidence.append('DOM popup element')
+                detected_evidence.append({'type': 'dom_element', 'name': 'popup element'})
             
             result.passed = popup_detected
             result.score = result.max_score if result.passed else 0
             result.details = "Popup functionality detected" if result.passed else "No popup tools detected"
-            if detected_evidence:
-                result.evidence = "Detected: " + ", ".join(detected_evidence)
+            result.evidence = {
+                'method': 'behavioral_test',
+                'check_type': check_desc,
+                'popup_detected': popup_detected,
+                'detected_tools': detected_tools,
+                'detected_evidence': detected_evidence,
+                'marketing_technologies': self.technologies.get('marketing', []),
+                'url': self.url,
+                'timestamp': time.time()
+            }
+        else:
+            result.evidence = {
+                'method': 'behavioral_test',
+                'check_type': check_desc,
+                'url': self.url,
+                'timestamp': time.time()
+            }
     
     def _check_page_analysis(self, result: AuditResult, feature: dict):
         """Deep page content analysis."""
@@ -723,20 +936,42 @@ class EcomAuditor:
         indicators = detection.get('indicators', [])
         
         found_indicators = []
+        indicator_contexts = []
         html_lower = self.page_analyzer.html.lower()
         
         for indicator in indicators:
             if indicator.lower() in html_lower:
                 found_indicators.append(indicator)
+                # Capture context around found indicator
+                idx = html_lower.find(indicator.lower())
+                start = max(0, idx - 50)
+                end = min(len(self.page_analyzer.html), idx + len(indicator) + 50)
+                indicator_contexts.append({
+                    'indicator': indicator,
+                    'context': self.page_analyzer.html[start:end]
+                })
+        
+        coverage = len(found_indicators) / len(indicators) if indicators else 0
         
         if found_indicators:
             result.passed = True
-            result.score = result.max_score * (len(found_indicators) / len(indicators))
+            result.score = result.max_score * coverage
             result.details = f"Found: {', '.join(found_indicators)}"
-            result.evidence = f"Detected indicators: {', '.join(found_indicators)}"
         else:
             result.passed = False
             result.score = 0
+            result.details = "No indicators found"
+        
+        result.evidence = {
+            'method': 'page_analysis',
+            'indicators_searched': indicators,
+            'indicators_found': found_indicators,
+            'indicator_contexts': indicator_contexts[:5],  # Limit to 5 for readability
+            'coverage': coverage,
+            'coverage_percent': f"{coverage * 100:.1f}%",
+            'url': self.url,
+            'timestamp': time.time()
+        }
     
     def _calculate_final_scores(self) -> dict:
         """Calculate final scores and generate summary."""

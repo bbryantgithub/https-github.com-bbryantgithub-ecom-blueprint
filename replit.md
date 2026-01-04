@@ -1,5 +1,50 @@
 # Econ Blueprint.AI - Wagon Wheel Strategy
 
+## Evidence-First Audit Methodology
+
+**CRITICAL: Every audit finding MUST have evidence to be scorable.**
+
+### Evidence Requirements
+
+For EVERY one of the 522 audit features, we must capture:
+1. **Data Evidence** - The actual content/value found (not just "found" or "not found")
+2. **Screenshot Proof** - Visual proof showing what was detected on the page/file
+3. **Scoring Data** - Measurable values that determine pass/fail and score
+
+### Detection Method Evidence Patterns
+
+| Detection Method | Data Evidence | Screenshot |
+|-----------------|---------------|------------|
+| `_check_via_file_fetch` | Full file content (robots.txt, sitemap.xml, etc.) | Navigate to file URL, capture full page |
+| `_check_via_scraper` | HTML snippet of matching element + selector used | Highlight/annotate element on page screenshot |
+| `_check_via_builtwith` | Technology name, version, category from API | N/A (API data only) |
+| `_check_pagespeed` | Metric value, score, display value from API | N/A (API data only) |
+| `_check_technical` | Header values, response codes, SSL details | N/A (network data) |
+| `_check_viewport` | Viewport dimensions, scroll behavior | Screenshot at mobile/desktop widths |
+| `_check_behavioral` | Click/hover behavior results | Screenshot before/after interaction |
+| `_check_page_analysis` | Content stats, word counts, link counts | Page section screenshot |
+
+### Evidence Capture Implementation
+
+```python
+# Pattern for every check method:
+result.evidence = {
+    'raw_value': actual_detected_value,  # What was actually found
+    'method': 'selector|api|file|etc',   # How it was detected
+    'timestamp': time.time(),            # When detected
+    'url': full_url_checked              # Where detected
+}
+result.screenshot = screenshot_path       # Visual proof
+result.details = f"Found: {human_readable_summary}"
+result.score = calculated_score           # Based on evidence
+```
+
+### Scoring Rules
+
+- **Pass (100%)**: Element found with expected value/quality
+- **Partial (50%)**: Element found but suboptimal (e.g., sitemap exists but invalid XML)
+- **Fail (0%)**: Element not found or critical issues
+
 ## Overview
 
 Econ Blueprint.AI is an interactive e-commerce business analysis platform that helps companies identify revenue opportunities through marginal gains across 21 business pillars. The application features a visual "Wagon Wheel" strategy using radar charts, an interactive gain simulator, financial projections, and lead capture functionality. Built as a marketing/sales tool, it enables prospects to simulate improvements across different business dimensions and request audits based on their customized scenarios.
