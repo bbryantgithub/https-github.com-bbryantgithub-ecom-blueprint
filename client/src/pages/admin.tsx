@@ -1249,6 +1249,28 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     setBulkAction("");
   };
 
+  const passedCount = findings.filter(f => f.autoStatus === "passed").length;
+  const failedCount = findings.filter(f => f.autoStatus === "failed").length;
+  const manualReviewRequired = findings.filter(f => f.requiresHuman || f.tier === "T2-FLAG" || f.tier === "T3-HUMAN").length;
+  const withScreenshot = findings.filter(f => f.screenshotPath).length;
+  const withEvidence = findings.filter(f => f.evidence || f.screenshotPath).length;
+  const fullyReviewed = findings.filter(f => f.manualStatus === "approved" || f.manualStatus === "rejected").length;
+  const completionPercent = findings.length > 0 ? Math.round((fullyReviewed / findings.length) * 100) : 0;
+  
+  const sectorStats = sectors.map(sector => {
+    const sectorFindings = findings.filter(f => f.sector === sector);
+    const reviewed = sectorFindings.filter(f => f.manualStatus === "approved" || f.manualStatus === "rejected").length;
+    return {
+      sector,
+      total: sectorFindings.length,
+      reviewed,
+      pending: sectorFindings.filter(f => f.manualStatus === "pending").length,
+      passed: sectorFindings.filter(f => f.autoStatus === "passed").length,
+      failed: sectorFindings.filter(f => f.autoStatus === "failed").length,
+      completion: sectorFindings.length > 0 ? Math.round((reviewed / sectorFindings.length) * 100) : 0
+    };
+  }).sort((a, b) => a.completion - b.completion);
+
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -1258,27 +1280,100 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             Back to Audits
           </Button>
           <h2 className="text-xl font-display">
-            Findings Review: {audit?.targetUrl && new URL(audit.targetUrl).hostname}
+            Audit Review: {audit?.targetUrl && new URL(audit.targetUrl).hostname}
           </h2>
         </div>
-        <div className="flex items-center gap-2 text-sm flex-wrap">
-          {humanReviewFindings.length > 0 && (
-            <Badge variant="outline" className="text-purple-400 border-purple-500/30 bg-purple-500/10">
-              {humanReviewFindings.length} need human review
-            </Badge>
-          )}
-          <Badge variant="outline" className="text-yellow-400">{pendingFindings.length} pending</Badge>
-          <Badge variant="outline" className="text-green-400">{approvedCount} approved</Badge>
-          <Badge variant="outline" className="text-rose-400">{rejectedCount} rejected</Badge>
-          {accessIssues.length > 0 && (
-            <Badge variant="outline" className="text-orange-400 border-orange-500/30 bg-orange-500/10">
-              {accessIssues.length} access issues ({Math.round(accessIssues.length / findings.length * 100)}%)
-            </Badge>
-          )}
-          <Badge variant="outline" className="text-cyan-400">
-            {actualResults.length} actual results
+      </div>
+      
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <Card className="border-white/10 bg-gradient-to-br from-blue-500/10 to-blue-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold">{findings.length}</div>
+            <div className="text-xs text-muted-foreground">Total Items</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-green-500/10 to-green-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-green-400">{passedCount}</div>
+            <div className="text-xs text-muted-foreground">Passed (Auto)</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-rose-500/10 to-rose-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-rose-400">{failedCount}</div>
+            <div className="text-xs text-muted-foreground">Failed (Auto)</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-purple-500/10 to-purple-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-purple-400">{manualReviewRequired}</div>
+            <div className="text-xs text-muted-foreground">Manual Review Req</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-cyan-500/10 to-cyan-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-cyan-400">{withEvidence}</div>
+            <div className="text-xs text-muted-foreground">With Evidence</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-emerald-500/10 to-emerald-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-emerald-400">{completionPercent}%</div>
+            <div className="text-xs text-muted-foreground">Review Complete</div>
+          </CardContent>
+        </Card>
+      </div>
+      
+      <Card className="border-white/10">
+        <CardHeader className="py-3">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Target className="w-4 h-4" />
+            Sector Progress ({sectors.length} sectors)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="py-2">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-2 max-h-48 overflow-y-auto">
+            {sectorStats.map(s => (
+              <div 
+                key={s.sector} 
+                className={`p-2 rounded border cursor-pointer hover:bg-white/5 transition-colors ${filterSector === s.sector ? 'border-primary bg-primary/10' : 'border-white/10'}`}
+                onClick={() => setFilterSector(filterSector === s.sector ? 'all' : s.sector)}
+              >
+                <div className="text-xs font-medium truncate" title={s.sector}>{s.sector}</div>
+                <div className="flex items-center gap-1 mt-1">
+                  <div className="flex-1 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-emerald-500 transition-all" 
+                      style={{ width: `${s.completion}%` }}
+                    />
+                  </div>
+                  <span className="text-xs text-muted-foreground">{s.completion}%</span>
+                </div>
+                <div className="flex gap-1 mt-1 text-xs">
+                  <span className="text-green-400">{s.passed}P</span>
+                  <span className="text-rose-400">{s.failed}F</span>
+                  <span className="text-yellow-400">{s.pending}?</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+      
+      <div className="flex items-center gap-2 text-sm flex-wrap">
+        {humanReviewFindings.length > 0 && (
+          <Badge variant="outline" className="text-purple-400 border-purple-500/30 bg-purple-500/10">
+            {humanReviewFindings.length} need human review
           </Badge>
-        </div>
+        )}
+        <Badge variant="outline" className="text-yellow-400">{pendingFindings.length} pending</Badge>
+        <Badge variant="outline" className="text-green-400">{approvedCount} approved</Badge>
+        <Badge variant="outline" className="text-rose-400">{rejectedCount} rejected</Badge>
+        {accessIssues.length > 0 && (
+          <Badge variant="outline" className="text-orange-400 border-orange-500/30 bg-orange-500/10">
+            {accessIssues.length} access issues ({Math.round(accessIssues.length / findings.length * 100)}%)
+          </Badge>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-4 items-center">
