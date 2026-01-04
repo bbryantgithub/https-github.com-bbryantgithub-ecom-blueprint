@@ -1169,6 +1169,48 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     },
   });
 
+  const [retestingIds, setRetestingIds] = useState<Set<number>>(new Set());
+  const [retestingSector, setRetestingSector] = useState<string | null>(null);
+
+  const retestFindingMutation = useMutation({
+    mutationFn: async ({ findingId }: { findingId: number }) => {
+      setRetestingIds(prev => new Set(prev).add(findingId));
+      const res = await fetch(`/api/admin/findings/${findingId}/retest`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+    },
+    onSettled: (_, __, { findingId }) => {
+      setRetestingIds(prev => {
+        const next = new Set(prev);
+        next.delete(findingId);
+        return next;
+      });
+    },
+  });
+
+  const retestSectorMutation = useMutation({
+    mutationFn: async ({ sector }: { sector: string }) => {
+      setRetestingSector(sector);
+      const res = await fetch(`/api/admin/audits/${auditId}/retest-sector`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sector }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "findings"] });
+    },
+    onSettled: () => {
+      setRetestingSector(null);
+    },
+  });
+
   if (isLoading) return <div className="text-center py-8">Loading findings...</div>;
 
   const findings = data?.findings || [];
@@ -1742,8 +1784,24 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                           className="h-7 w-7 p-0 text-cyan-400"
                           onClick={() => setValidationFinding(finding)}
                           data-testid={`button-validate-${finding.id}`}
+                          title="Validate finding"
                         >
                           <Target className="w-3.5 h-3.5" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0 text-orange-400"
+                          onClick={() => retestFindingMutation.mutate({ findingId: finding.id })}
+                          disabled={retestingIds.has(finding.id)}
+                          data-testid={`button-retest-${finding.id}`}
+                          title="Re-test this item"
+                        >
+                          {retestingIds.has(finding.id) ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <RefreshCw className="w-3.5 h-3.5" />
+                          )}
                         </Button>
                         <Button
                           size="sm"
@@ -1751,6 +1809,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                           className="h-7 w-7 p-0"
                           onClick={() => setExpandedId(expandedId === finding.id ? null : finding.id)}
                           data-testid={`button-expand-${finding.id}`}
+                          title="Show details"
                         >
                           {expandedId === finding.id ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                         </Button>
@@ -2084,6 +2143,24 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                 <Badge variant="outline">
                   {findings.filter(f => f.sector === activeSector).length} items
                 </Badge>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-orange-400 border-orange-500/30 ml-auto"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    retestSectorMutation.mutate({ sector: activeSector });
+                  }}
+                  disabled={retestingSector === activeSector}
+                  data-testid={`button-retest-sector-${activeSector}`}
+                >
+                  {retestingSector === activeSector ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                  )}
+                  Re-test Sector
+                </Button>
               </div>
               
               <div className="grid grid-cols-4 gap-3 mb-4">
@@ -2968,7 +3045,7 @@ function AuditsTable() {
                   />
                 </div>
                 <div>
-                  <Label>Audit Mode</Label>
+                  <Label>Scan Speed</Label>
                   <Select
                     value={auditForm.mode}
                     onValueChange={(value: "quick" | "standard" | "deep") =>
@@ -2979,11 +3056,12 @@ function AuditsTable() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="quick">Quick (~2-3 min)</SelectItem>
-                      <SelectItem value="standard">Standard (~5-8 min)</SelectItem>
-                      <SelectItem value="deep">Deep (~10-15 min)</SelectItem>
+                      <SelectItem value="quick">Fast (~2-3 min) - Lower accuracy</SelectItem>
+                      <SelectItem value="standard">Standard (~5-8 min) - Recommended</SelectItem>
+                      <SelectItem value="deep">Thorough (~10-15 min) - Best accuracy</SelectItem>
                     </SelectContent>
                   </Select>
+                  <p className="text-xs text-muted-foreground mt-1">All 522 tests run regardless - this controls timing and retry behavior</p>
                 </div>
                 <Button
                   type="submit"

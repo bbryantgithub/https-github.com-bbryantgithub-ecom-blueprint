@@ -50,6 +50,14 @@ export interface IStorage {
     reviewedBy?: string;
     reviewedAt?: Date;
   }): Promise<AuditFinding | undefined>;
+  updateFindingFromRetest(id: number, data: {
+    score?: number;
+    autoStatus?: string;
+    evidence?: string | null;
+    screenshotPath?: string | null;
+    details?: string | null;
+    manualStatus?: string;
+  }): Promise<AuditFinding | undefined>;
   
   // Validation Profile operations
   createValidationProfile(profile: InsertValidationProfile): Promise<ValidationProfile>;
@@ -315,6 +323,31 @@ export class DatabaseStorage implements IStorage {
     if (data.manualStatus !== undefined) updateData.manualStatus = data.manualStatus;
     if (data.reviewedBy !== undefined) updateData.reviewedBy = data.reviewedBy;
     if (data.reviewedAt !== undefined) updateData.reviewedAt = data.reviewedAt;
+
+    const [finding] = await db
+      .update(auditFindings)
+      .set(updateData)
+      .where(eq(auditFindings.id, id))
+      .returning();
+    return finding || undefined;
+  }
+
+  async updateFindingFromRetest(id: number, data: {
+    score?: number;
+    autoStatus?: string;
+    evidence?: string | null;
+    screenshotPath?: string | null;
+    details?: string | null;
+    manualStatus?: string;
+  }): Promise<AuditFinding | undefined> {
+    const updateData: any = { updatedAt: new Date() };
+    
+    if (data.score !== undefined) updateData.score = data.score;
+    if (data.autoStatus !== undefined) updateData.autoStatus = data.autoStatus;
+    if (data.evidence !== undefined) updateData.evidence = data.evidence;
+    if (data.screenshotPath !== undefined) updateData.screenshotPath = data.screenshotPath;
+    if (data.details !== undefined) updateData.details = data.details;
+    if (data.manualStatus !== undefined) updateData.manualStatus = data.manualStatus;
 
     const [finding] = await db
       .update(auditFindings)
