@@ -458,3 +458,146 @@ export const insertDetectionIssueSchema = createInsertSchema(detectionIssues).om
 
 export type InsertDetectionIssue = z.infer<typeof insertDetectionIssueSchema>;
 export type DetectionIssue = typeof detectionIssues.$inferSelect;
+
+// =============================================================================
+// TEST VALIDATION SYSTEM - Validate all 522 tests work correctly
+// =============================================================================
+
+// Validation run status
+export const validationRunStatusEnum = z.enum([
+  "pending",      // Queued but not started
+  "running",      // Currently executing
+  "completed",    // Finished successfully
+  "failed",       // Run failed with error
+  "cancelled"     // User cancelled
+]);
+export type ValidationRunStatus = z.infer<typeof validationRunStatusEnum>;
+
+// Execution status for individual test results
+export const executionStatusEnum = z.enum([
+  "pending",      // Not yet run
+  "running",      // Currently executing
+  "success",      // Test executed without errors
+  "error",        // Test threw an exception
+  "timeout",      // Test timed out
+  "skipped"       // Test was skipped
+]);
+export type ExecutionStatus = z.infer<typeof executionStatusEnum>;
+
+// Result status - whether we got a meaningful result
+export const resultStatusEnum = z.enum([
+  "pending",      // Not yet determined
+  "found",        // Result found (pass or fail)
+  "not_found",    // Could not determine result
+  "blocked",      // Access blocked (bot detection, etc)
+  "error"         // Error during result determination
+]);
+export type ResultStatus = z.infer<typeof resultStatusEnum>;
+
+// Evidence status - whether evidence was captured
+export const evidenceStatusEnum = z.enum([
+  "pending",      // Not yet captured
+  "captured",     // Screenshot and/or data captured
+  "partial",      // Some evidence missing
+  "missing",      // No evidence captured
+  "not_required"  // Evidence not required for this test
+]);
+export type EvidenceStatus = z.infer<typeof evidenceStatusEnum>;
+
+// Accuracy flag for tracking validated tests
+export const accuracyFlagEnum = z.enum([
+  "unknown",      // Not yet validated
+  "validated",    // Confirmed working correctly
+  "needs_fix",    // Test needs refinement
+  "investigating" // Under investigation
+]);
+export type AccuracyFlag = z.infer<typeof accuracyFlagEnum>;
+
+// Validation Runs - Track batch validation test runs
+export const validationRuns = pgTable("validation_runs", {
+  id: serial("id").primaryKey(),
+  targetUrl: text("target_url").notNull(),
+  mode: text("mode").$type<"quick" | "standard" | "thorough">().default("standard"),
+  status: text("status").$type<ValidationRunStatus>().default("pending").notNull(),
+  triggeredBy: text("triggered_by"),
+  totalFeatures: integer("total_features").default(0),
+  featuresCompleted: integer("features_completed").default(0),
+  featuresSuccessful: integer("features_successful").default(0),
+  featuresFailed: integer("features_failed").default(0),
+  featuresWithEvidence: integer("features_with_evidence").default(0),
+  validatedCount: integer("validated_count").default(0),
+  coveragePercent: integer("coverage_percent").default(0),
+  errorMessage: text("error_message"),
+  sectorFilter: jsonb("sector_filter").$type<string[]>(),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertValidationRunSchema = createInsertSchema(validationRuns).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertValidationRun = z.infer<typeof insertValidationRunSchema>;
+export type ValidationRun = typeof validationRuns.$inferSelect;
+
+// Validation Run Results - Individual test results in a validation run
+export const validationRunResults = pgTable("validation_run_results", {
+  id: serial("id").primaryKey(),
+  runId: integer("run_id").notNull(),
+  featureId: text("feature_id").notNull(),
+  featureName: text("feature_name"),
+  sectorId: integer("sector_id"),
+  sectorName: text("sector_name"),
+  tier: text("tier").$type<FeatureTier>(),
+  executionStatus: text("execution_status").$type<ExecutionStatus>().default("pending").notNull(),
+  resultStatus: text("result_status").$type<ResultStatus>().default("pending").notNull(),
+  evidenceStatus: text("evidence_status").$type<EvidenceStatus>().default("pending").notNull(),
+  testPassed: integer("test_passed"),
+  score: integer("score"),
+  maxScore: integer("max_score"),
+  screenshotPath: text("screenshot_path"),
+  evidenceData: jsonb("evidence_data").$type<Record<string, any>>(),
+  errorMessage: text("error_message"),
+  errorStack: text("error_stack"),
+  executionTimeMs: integer("execution_time_ms"),
+  accuracyFlag: text("accuracy_flag").$type<AccuracyFlag>().default("unknown").notNull(),
+  iterationCount: integer("iteration_count").default(0),
+  lastTestedAt: timestamp("last_tested_at"),
+  refinementNotes: text("refinement_notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertValidationRunResultSchema = createInsertSchema(validationRunResults).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertValidationRunResult = z.infer<typeof insertValidationRunResultSchema>;
+export type ValidationRunResult = typeof validationRunResults.$inferSelect;
+
+// Test Refinements - Track changes made to fix tests
+export const testRefinements = pgTable("test_refinements", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull(),
+  validationResultId: integer("validation_result_id"),
+  refinementType: text("refinement_type").$type<"selector" | "timing" | "logic" | "threshold" | "other">().notNull(),
+  beforeValue: text("before_value"),
+  afterValue: text("after_value"),
+  hypothesis: text("hypothesis"),
+  result: text("result").$type<"success" | "failure" | "partial" | "pending">().default("pending"),
+  notes: text("notes"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTestRefinementSchema = createInsertSchema(testRefinements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTestRefinement = z.infer<typeof insertTestRefinementSchema>;
+export type TestRefinement = typeof testRefinements.$inferSelect;

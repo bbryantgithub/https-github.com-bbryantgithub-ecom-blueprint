@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -109,6 +109,32 @@ export interface IStorage {
   updateDetectionIssue(id: number, data: Partial<InsertDetectionIssue>): Promise<DetectionIssue | undefined>;
   updateDetectionIssueStatus(id: number, status: DetectionIssueStatus, fixNotes?: string): Promise<DetectionIssue | undefined>;
   getDetectionIssueStats(): Promise<Record<DetectionIssueStatus, number>>;
+  
+  // Validation Run operations
+  createValidationRun(run: InsertValidationRun): Promise<ValidationRun>;
+  getValidationRun(id: number): Promise<ValidationRun | undefined>;
+  getAllValidationRuns(): Promise<ValidationRun[]>;
+  updateValidationRun(id: number, data: Partial<InsertValidationRun>): Promise<ValidationRun | undefined>;
+  
+  // Validation Run Result operations
+  createValidationRunResult(result: InsertValidationRunResult): Promise<ValidationRunResult>;
+  createValidationRunResults(results: InsertValidationRunResult[]): Promise<ValidationRunResult[]>;
+  getValidationRunResults(runId: number): Promise<ValidationRunResult[]>;
+  getValidationRunResult(id: number): Promise<ValidationRunResult | undefined>;
+  updateValidationRunResult(id: number, data: Partial<InsertValidationRunResult>): Promise<ValidationRunResult | undefined>;
+  getValidationStats(runId: number): Promise<{
+    total: number;
+    executed: number;
+    successful: number;
+    failed: number;
+    withEvidence: number;
+    validated: number;
+    needsFix: number;
+  }>;
+  
+  // Test Refinement operations
+  createTestRefinement(refinement: InsertTestRefinement): Promise<TestRefinement>;
+  getTestRefinements(featureId: string): Promise<TestRefinement[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -656,6 +682,90 @@ export class DatabaseStorage implements IStorage {
     }
     
     return stats as Record<DetectionIssueStatus, number>;
+  }
+
+  // Validation Run operations
+  async createValidationRun(run: InsertValidationRun): Promise<ValidationRun> {
+    const [created] = await db.insert(validationRuns).values(run as any).returning();
+    return created;
+  }
+
+  async getValidationRun(id: number): Promise<ValidationRun | undefined> {
+    const [run] = await db.select().from(validationRuns).where(eq(validationRuns.id, id));
+    return run || undefined;
+  }
+
+  async getAllValidationRuns(): Promise<ValidationRun[]> {
+    return await db.select().from(validationRuns).orderBy(desc(validationRuns.createdAt));
+  }
+
+  async updateValidationRun(id: number, data: Partial<InsertValidationRun>): Promise<ValidationRun | undefined> {
+    const [run] = await db
+      .update(validationRuns)
+      .set(data as any)
+      .where(eq(validationRuns.id, id))
+      .returning();
+    return run || undefined;
+  }
+
+  // Validation Run Result operations
+  async createValidationRunResult(result: InsertValidationRunResult): Promise<ValidationRunResult> {
+    const [created] = await db.insert(validationRunResults).values(result as any).returning();
+    return created;
+  }
+
+  async createValidationRunResults(results: InsertValidationRunResult[]): Promise<ValidationRunResult[]> {
+    if (results.length === 0) return [];
+    return await db.insert(validationRunResults).values(results as any).returning();
+  }
+
+  async getValidationRunResults(runId: number): Promise<ValidationRunResult[]> {
+    return await db.select().from(validationRunResults).where(eq(validationRunResults.runId, runId));
+  }
+
+  async getValidationRunResult(id: number): Promise<ValidationRunResult | undefined> {
+    const [result] = await db.select().from(validationRunResults).where(eq(validationRunResults.id, id));
+    return result || undefined;
+  }
+
+  async updateValidationRunResult(id: number, data: Partial<InsertValidationRunResult>): Promise<ValidationRunResult | undefined> {
+    const [result] = await db
+      .update(validationRunResults)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(validationRunResults.id, id))
+      .returning();
+    return result || undefined;
+  }
+
+  async getValidationStats(runId: number): Promise<{
+    total: number;
+    executed: number;
+    successful: number;
+    failed: number;
+    withEvidence: number;
+    validated: number;
+    needsFix: number;
+  }> {
+    const results = await this.getValidationRunResults(runId);
+    return {
+      total: results.length,
+      executed: results.filter(r => r.executionStatus === "success" || r.executionStatus === "error").length,
+      successful: results.filter(r => r.executionStatus === "success").length,
+      failed: results.filter(r => r.executionStatus === "error" || r.executionStatus === "timeout").length,
+      withEvidence: results.filter(r => r.evidenceStatus === "captured" || r.evidenceStatus === "partial").length,
+      validated: results.filter(r => r.accuracyFlag === "validated").length,
+      needsFix: results.filter(r => r.accuracyFlag === "needs_fix").length
+    };
+  }
+
+  // Test Refinement operations
+  async createTestRefinement(refinement: InsertTestRefinement): Promise<TestRefinement> {
+    const [created] = await db.insert(testRefinements).values(refinement as any).returning();
+    return created;
+  }
+
+  async getTestRefinements(featureId: string): Promise<TestRefinement[]> {
+    return await db.select().from(testRefinements).where(eq(testRefinements.featureId, featureId)).orderBy(desc(testRefinements.createdAt));
   }
 }
 
