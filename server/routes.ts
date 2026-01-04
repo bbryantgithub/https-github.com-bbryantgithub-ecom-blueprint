@@ -28,6 +28,26 @@ function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
+// Client middleware - stores clientId in request for downstream use
+interface ClientRequest extends Request {
+  clientId?: number;
+}
+
+async function requireClient(req: ClientRequest, res: Response, next: NextFunction) {
+  if (!req.session.userId || req.session.role !== "client") {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  
+  // Fetch client record linked to this user
+  const client = await storage.getClientByUserId(req.session.userId);
+  if (!client) {
+    return res.status(403).json({ success: false, error: "No client account linked" });
+  }
+  
+  req.clientId = client.id;
+  next();
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -1184,6 +1204,284 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error updating issue status:", error);
       res.status(500).json({ success: false, error: "Failed to update status" });
+    }
+  });
+
+  // ========================
+  // CLIENT PORTAL ENDPOINTS
+  // ========================
+
+  // Client Login
+  app.post("/api/client/login", async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ success: false, error: "Username and password required" });
+      }
+
+      const user = await storage.getUserByUsername(username);
+      
+      if (!user || user.role !== "client") {
+        return res.status(401).json({ success: false, error: "Invalid credentials" });
+      }
+
+      const validPassword = await bcrypt.compare(password, user.password);
+      if (!validPassword) {
+        return res.status(401).json({ success: false, error: "Invalid credentials" });
+      }
+
+      // Check if client record exists
+      const client = await storage.getClientByUserId(user.id);
+      if (!client) {
+        return res.status(403).json({ success: false, error: "No client account linked to this user" });
+      }
+
+      req.session.userId = user.id;
+      req.session.role = user.role;
+
+      res.json({ 
+        success: true, 
+        user: { 
+          id: user.id, 
+          username: user.username, 
+          role: user.role 
+        },
+        client: {
+          id: client.id,
+          name: client.name,
+          company: client.company
+        }
+      });
+    } catch (error) {
+      console.error("Client login error:", error);
+      res.status(500).json({ success: false, error: "Login failed" });
+    }
+  });
+
+  // Client Logout
+  app.post("/api/client/logout", (req, res) => {
+    req.session.destroy((err) => {
+      if (err) {
+        return res.status(500).json({ success: false, error: "Logout failed" });
+      }
+      res.json({ success: true });
+    });
+  });
+
+  // Client Session Check
+  app.get("/api/client/session", async (req, res) => {
+    if (req.session.userId && req.session.role === "client") {
+      const client = await storage.getClientByUserId(req.session.userId);
+      res.json({ 
+        success: true, 
+        authenticated: true,
+        role: req.session.role,
+        client: client ? { id: client.id, name: client.name, company: client.company } : null
+      });
+    } else {
+      res.json({ success: true, authenticated: false });
+    }
+  });
+
+  // Get client's audits
+  app.get("/api/client/audits", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const audits = await storage.getAuditsByClient(req.clientId!);
+      // Return only completed audits to clients
+      const completedAudits = audits.filter(a => a.status === "completed");
+      res.json({ 
+        success: true, 
+        audits: completedAudits.map(a => ({
+          id: a.id,
+          targetUrl: a.targetUrl,
+          overallScore: a.overallScore,
+          grade: a.grade,
+          platform: a.platform,
+          featuresChecked: a.featuresChecked,
+          featuresPassed: a.featuresPassed,
+          issuesCritical: a.issuesCritical,
+          issuesWarning: a.issuesWarning,
+          createdAt: a.createdAt,
+          finishedAt: a.finishedAt,
+        }))
+      });
+    } catch (error) {
+      console.error("Error fetching client audits:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch audits" });
+    }
+  });
+
+  // Get audit summary for client
+  app.get("/api/client/audits/:id/summary", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      // Verify this audit belongs to the client
+      if (audit.clientId !== req.clientId) {
+        return res.status(403).json({ success: false, error: "Access denied" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      
+      // Get sector breakdown
+      const sectors = Array.from(new Set(findings.map(f => f.sector)));
+      const sectorSummaries = sectors.map(sector => {
+        const sectorFindings = findings.filter(f => f.sector === sector);
+        const passed = sectorFindings.filter(f => f.passed === 1).length;
+        const failed = sectorFindings.filter(f => f.passed === 0).length;
+        const avgScore = sectorFindings.length > 0 
+          ? Math.round(sectorFindings.reduce((sum, f) => sum + (f.score || 0), 0) / sectorFindings.length)
+          : 0;
+        
+        return {
+          sector,
+          total: sectorFindings.length,
+          passed,
+          failed,
+          score: avgScore
+        };
+      });
+
+      res.json({
+        success: true,
+        audit: {
+          id: audit.id,
+          targetUrl: audit.targetUrl,
+          overallScore: audit.overallScore,
+          grade: audit.grade,
+          platform: audit.platform,
+          createdAt: audit.createdAt,
+          finishedAt: audit.finishedAt,
+        },
+        summary: {
+          totalFindings: findings.length,
+          passed: findings.filter(f => f.passed === 1).length,
+          failed: findings.filter(f => f.passed === 0).length,
+          criticalIssues: findings.filter(f => f.impact === "critical" && f.passed === 0).length,
+        },
+        sectorSummaries,
+        topRecommendations: audit.topRecommendations || []
+      });
+    } catch (error) {
+      console.error("Error fetching audit summary:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch summary" });
+    }
+  });
+
+  // Get findings for client with fix recommendations
+  app.get("/api/client/audits/:id/findings", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const sector = req.query.sector as string | undefined;
+      
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      // Verify this audit belongs to the client
+      if (audit.clientId !== req.clientId) {
+        return res.status(403).json({ success: false, error: "Access denied" });
+      }
+
+      let findings = await storage.getAuditFindings(auditId);
+      
+      // Filter by sector if provided
+      if (sector) {
+        findings = findings.filter(f => f.sector === sector);
+      }
+
+      // Fetch master features for fix recommendations
+      const masterFeatures = await storage.getAllMasterFeatures();
+      const featureMap = new Map(masterFeatures.map(f => [f.featureId, f]));
+
+      // Format findings with fix guidance (hide internal reviewer notes)
+      const clientFindings = findings.map(f => {
+        const masterFeature = featureMap.get(f.featureId);
+        
+        return {
+          id: f.id,
+          sector: f.sector,
+          featureId: f.featureId,
+          featureName: f.featureName,
+          passed: f.passed === 1,
+          score: f.score,
+          maxScore: f.maxScore,
+          impact: f.impact,
+          tier: f.tier,
+          details: f.details,
+          evidence: f.evidence,
+          screenshotPath: f.screenshotPath,
+          // Fix guidance from master features
+          fixGuidance: masterFeature ? {
+            definition: masterFeature.definition,
+            whyItMatters: masterFeature.whyItMatters,
+            typicalBenchmark: masterFeature.typicalBenchmark,
+            expectedImpact: masterFeature.expectedImpact,
+            bestTools: masterFeature.bestTools,
+          } : null,
+          recommendation: f.recommendation,
+        };
+      });
+
+      res.json({
+        success: true,
+        findings: clientFindings,
+        sectors: Array.from(new Set(findings.map(f => f.sector)))
+      });
+    } catch (error) {
+      console.error("Error fetching client findings:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch findings" });
+    }
+  });
+
+  // Serve screenshot files to clients (only for their audits - with ownership verification)
+  app.get("/api/client/screenshots/*", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const filePath = decodeURIComponent(req.params[0] || "");
+      
+      // Security: prevent path traversal
+      if (filePath.includes("..") || !filePath.includes("screenshots")) {
+        return res.status(400).json({ success: false, error: "Invalid path" });
+      }
+      
+      // Verify the screenshot belongs to a finding in an audit owned by this client
+      // Get all audits for this client
+      const clientAudits = await storage.getAuditsByClient(req.clientId!);
+      const clientAuditIds = new Set(clientAudits.map(a => a.id));
+      
+      // Check if any finding with this screenshot path belongs to client's audits
+      let authorized = false;
+      for (const auditId of clientAuditIds) {
+        const findings = await storage.getAuditFindings(auditId);
+        if (findings.some(f => f.screenshotPath === filePath)) {
+          authorized = true;
+          break;
+        }
+      }
+      
+      if (!authorized) {
+        return res.status(403).json({ success: false, error: "Access denied" });
+      }
+      
+      const path = await import("path");
+      const fs = await import("fs");
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ success: false, error: "Screenshot not found" });
+      }
+      
+      res.sendFile(path.resolve(filePath));
+    } catch (error) {
+      console.error("Error serving client screenshot:", error);
+      res.status(500).json({ success: false, error: "Failed to serve screenshot" });
     }
   });
 

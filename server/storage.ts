@@ -20,6 +20,7 @@ export interface IStorage {
   createClient(client: InsertClient): Promise<Client>;
   getAllClients(): Promise<Client[]>;
   getClient(id: number): Promise<Client | undefined>;
+  getClientByUserId(userId: string): Promise<Client | undefined>;
   updateClient(id: number, data: Partial<InsertClient>): Promise<Client | undefined>;
   deleteClient(id: number): Promise<boolean>;
   
@@ -177,6 +178,11 @@ export class DatabaseStorage implements IStorage {
 
   async getClient(id: number): Promise<Client | undefined> {
     const [client] = await db.select().from(clients).where(eq(clients.id, id));
+    return client || undefined;
+  }
+
+  async getClientByUserId(userId: string): Promise<Client | undefined> {
+    const [client] = await db.select().from(clients).where(eq(clients.userId, userId));
     return client || undefined;
   }
 

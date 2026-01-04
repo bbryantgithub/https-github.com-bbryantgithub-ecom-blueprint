@@ -61,6 +61,7 @@ export type Lead = typeof leads.$inferSelect;
 // Clients - Converted leads or manually added clients
 export const clients = pgTable("clients", {
   id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
   name: text("name").notNull(),
   company: text("company").notNull(),
   email: text("email").notNull(),
