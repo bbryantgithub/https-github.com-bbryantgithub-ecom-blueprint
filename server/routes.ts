@@ -48,6 +48,132 @@ async function requireClient(req: ClientRequest, res: Response, next: NextFuncti
   next();
 }
 
+// Helper function to execute validation runs asynchronously
+async function executeValidationRun(
+  runId: number,
+  targetUrl: string,
+  results: Array<{ id: number; featureId: string; featureName: string | null }>
+) {
+  const startTime = Date.now();
+  let completed = 0;
+  let successful = 0;
+  let failed = 0;
+  let withEvidence = 0;
+
+  try {
+    // Run the full audit using the Python auditor
+    const auditResult = await runAudit(targetUrl, {
+      mode: "standard",
+      validationMode: true,
+    });
+
+    // Process each finding from the audit
+    for (const result of results) {
+      try {
+        // Mark as running
+        await storage.updateValidationRunResult(result.id, {
+          executionStatus: "running",
+        });
+
+        // Find matching finding from audit results
+        const finding = auditResult?.findings?.find(
+          (f: any) => f.feature_id === result.featureId
+        );
+
+        if (finding) {
+          // Determine statuses based on finding
+          const executionStatus = finding.error ? "error" : "success";
+          const resultStatus = finding.passed !== null && finding.passed !== undefined 
+            ? "found" 
+            : finding.blocked ? "blocked" : "not_found";
+          const evidenceStatus = finding.screenshot_path || finding.evidence 
+            ? "captured" 
+            : finding.evidence || finding.details 
+              ? "partial" 
+              : "missing";
+
+          await storage.updateValidationRunResult(result.id, {
+            executionStatus,
+            resultStatus,
+            evidenceStatus,
+            testPassed: finding.passed ? 1 : 0,
+            score: finding.score || 0,
+            screenshotPath: finding.screenshot_path || null,
+            evidenceData: finding.evidence ? { raw: finding.evidence } : null,
+            errorMessage: finding.error || null,
+            executionTimeMs: finding.execution_time_ms || null,
+            lastTestedAt: new Date(),
+          });
+
+          if (executionStatus === "success") successful++;
+          else failed++;
+          
+          if (evidenceStatus === "captured" || evidenceStatus === "partial") withEvidence++;
+        } else {
+          // No matching finding - mark as not found
+          await storage.updateValidationRunResult(result.id, {
+            executionStatus: "success",
+            resultStatus: "not_found",
+            evidenceStatus: "missing",
+            lastTestedAt: new Date(),
+          });
+          failed++;
+        }
+
+        completed++;
+
+        // Update run progress periodically
+        if (completed % 50 === 0 || completed === results.length) {
+          await storage.updateValidationRun(runId, {
+            featuresCompleted: completed,
+            featuresSuccessful: successful,
+            featuresFailed: failed,
+            featuresWithEvidence: withEvidence,
+          });
+        }
+      } catch (err) {
+        console.error(`Error processing result ${result.featureId}:`, err);
+        await storage.updateValidationRunResult(result.id, {
+          executionStatus: "error",
+          resultStatus: "error",
+          errorMessage: (err as Error).message,
+          lastTestedAt: new Date(),
+        });
+        failed++;
+        completed++;
+      }
+    }
+
+    // Mark run as completed
+    const totalTime = Date.now() - startTime;
+    const validatedCount = await storage.getValidationStats(runId).then(s => s.validated);
+    const coveragePercent = results.length > 0 
+      ? Math.round((successful / results.length) * 100) 
+      : 0;
+
+    await storage.updateValidationRun(runId, {
+      status: "completed",
+      featuresCompleted: completed,
+      featuresSuccessful: successful,
+      featuresFailed: failed,
+      featuresWithEvidence: withEvidence,
+      validatedCount,
+      coveragePercent,
+      finishedAt: new Date(),
+    });
+
+    console.log(`Validation run ${runId} completed in ${totalTime}ms - ${successful}/${results.length} successful`);
+
+  } catch (err) {
+    console.error(`Validation run ${runId} failed:`, err);
+    await storage.updateValidationRun(runId, {
+      status: "failed",
+      errorMessage: (err as Error).message,
+      finishedAt: new Date(),
+    });
+  }
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
@@ -1306,6 +1432,261 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error updating issue status:", error);
       res.status(500).json({ success: false, error: "Failed to update status" });
+    }
+  });
+
+  // ========================================
+  // TEST VALIDATION SYSTEM ENDPOINTS
+  // ========================================
+
+  // Get all validation runs
+  app.get("/api/admin/validation-runs", requireAdmin, async (req, res) => {
+    try {
+      const runs = await storage.getAllValidationRuns();
+      res.json({ success: true, runs });
+    } catch (error) {
+      console.error("Error fetching validation runs:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch validation runs" });
+    }
+  });
+
+  // Get validation run by ID with stats
+  app.get("/api/admin/validation-runs/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const run = await storage.getValidationRun(id);
+      if (!run) {
+        return res.status(404).json({ success: false, error: "Validation run not found" });
+      }
+      const stats = await storage.getValidationStats(id);
+      res.json({ success: true, run, stats });
+    } catch (error) {
+      console.error("Error fetching validation run:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch validation run" });
+    }
+  });
+
+  // Get validation run results with filtering
+  app.get("/api/admin/validation-runs/:id/results", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { sector, executionStatus, resultStatus, accuracyFlag } = req.query;
+      
+      let results = await storage.getValidationRunResults(id);
+      
+      // Apply filters
+      if (sector) {
+        results = results.filter(r => r.sectorName === sector);
+      }
+      if (executionStatus) {
+        results = results.filter(r => r.executionStatus === executionStatus);
+      }
+      if (resultStatus) {
+        results = results.filter(r => r.resultStatus === resultStatus);
+      }
+      if (accuracyFlag) {
+        results = results.filter(r => r.accuracyFlag === accuracyFlag);
+      }
+      
+      res.json({ success: true, results, total: results.length });
+    } catch (error) {
+      console.error("Error fetching validation results:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch validation results" });
+    }
+  });
+
+  // Start a new validation run
+  app.post("/api/admin/validation-runs", requireAdmin, async (req, res) => {
+    try {
+      const { targetUrl, mode, sectorFilter } = req.body;
+      
+      if (!targetUrl) {
+        return res.status(400).json({ success: false, error: "targetUrl is required" });
+      }
+      
+      // Get all master features to populate results
+      const features = await storage.getAllMasterFeatures();
+      const sectors = await storage.getAllMasterSectors();
+      const sectorMap = new Map(sectors.map(s => [s.sectorId, s.name]));
+      
+      // Filter by sector if provided
+      let featuresToTest = features;
+      if (sectorFilter && Array.isArray(sectorFilter) && sectorFilter.length > 0) {
+        const sectorIds = sectorFilter.map((s: string) => {
+          const sector = sectors.find(sec => sec.name === s || sec.slug === s);
+          return sector?.sectorId;
+        }).filter(Boolean);
+        featuresToTest = features.filter(f => sectorIds.includes(f.sectorId));
+      }
+      
+      // Create validation run
+      const run = await storage.createValidationRun({
+        targetUrl,
+        mode: mode || "standard",
+        status: "pending",
+        triggeredBy: (req.session as any)?.userId || "admin",
+        totalFeatures: featuresToTest.length,
+        featuresCompleted: 0,
+        sectorFilter: sectorFilter || null,
+      });
+      
+      // Create placeholder results for all features
+      const results = featuresToTest.map(f => ({
+        runId: run.id,
+        featureId: f.featureId,
+        featureName: f.name,
+        sectorId: f.sectorId,
+        sectorName: sectorMap.get(f.sectorId) || "Unknown",
+        tier: f.tier,
+        executionStatus: "pending" as const,
+        resultStatus: "pending" as const,
+        evidenceStatus: "pending" as const,
+        accuracyFlag: "unknown" as const,
+        maxScore: f.maxScore,
+      }));
+      
+      await storage.createValidationRunResults(results);
+      
+      res.json({ 
+        success: true, 
+        run,
+        message: `Created validation run with ${featuresToTest.length} features to test`
+      });
+    } catch (error) {
+      console.error("Error creating validation run:", error);
+      res.status(500).json({ success: false, error: "Failed to create validation run" });
+    }
+  });
+
+  // Execute a validation run (runs the Python auditor)
+  app.post("/api/admin/validation-runs/:id/execute", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const run = await storage.getValidationRun(id);
+      
+      if (!run) {
+        return res.status(404).json({ success: false, error: "Validation run not found" });
+      }
+      
+      if (run.status === "running") {
+        return res.status(400).json({ success: false, error: "Validation run is already executing" });
+      }
+      
+      // Mark as running
+      await storage.updateValidationRun(id, {
+        status: "running",
+        startedAt: new Date(),
+      });
+      
+      // Get all pending results for this run
+      const results = await storage.getValidationRunResults(id);
+      const pendingResults = results.filter(r => r.executionStatus === "pending");
+      
+      // Return immediately - execution happens asynchronously
+      res.json({ 
+        success: true, 
+        message: `Started validation run with ${pendingResults.length} tests`,
+        runId: id
+      });
+      
+      // Execute tests asynchronously
+      executeValidationRun(id, run.targetUrl, pendingResults);
+      
+    } catch (error) {
+      console.error("Error executing validation run:", error);
+      res.status(500).json({ success: false, error: "Failed to execute validation run" });
+    }
+  });
+
+  // Update a validation result (for refinement)
+  app.patch("/api/admin/validation-runs/:runId/results/:resultId", requireAdmin, async (req, res) => {
+    try {
+      const resultId = parseInt(req.params.resultId);
+      const { accuracyFlag, refinementNotes } = req.body;
+      
+      const result = await storage.updateValidationRunResult(resultId, {
+        accuracyFlag,
+        refinementNotes,
+      });
+      
+      if (!result) {
+        return res.status(404).json({ success: false, error: "Result not found" });
+      }
+      
+      res.json({ success: true, result });
+    } catch (error) {
+      console.error("Error updating validation result:", error);
+      res.status(500).json({ success: false, error: "Failed to update result" });
+    }
+  });
+
+  // Re-run a single test
+  app.post("/api/admin/validation-runs/:runId/results/:resultId/retest", requireAdmin, async (req, res) => {
+    try {
+      const runId = parseInt(req.params.runId);
+      const resultId = parseInt(req.params.resultId);
+      
+      const run = await storage.getValidationRun(runId);
+      const result = await storage.getValidationRunResult(resultId);
+      
+      if (!run || !result) {
+        return res.status(404).json({ success: false, error: "Run or result not found" });
+      }
+      
+      // Mark as pending for re-test
+      await storage.updateValidationRunResult(resultId, {
+        executionStatus: "pending",
+        resultStatus: "pending",
+        evidenceStatus: "pending",
+        iterationCount: (result.iterationCount || 0) + 1,
+      });
+      
+      res.json({ 
+        success: true, 
+        message: `Marked ${result.featureId} for re-test (iteration ${(result.iterationCount || 0) + 1})`
+      });
+    } catch (error) {
+      console.error("Error marking for retest:", error);
+      res.status(500).json({ success: false, error: "Failed to mark for retest" });
+    }
+  });
+
+  // Create a test refinement
+  app.post("/api/admin/test-refinements", requireAdmin, async (req, res) => {
+    try {
+      const { featureId, validationResultId, refinementType, beforeValue, afterValue, hypothesis, notes } = req.body;
+      
+      if (!featureId || !refinementType) {
+        return res.status(400).json({ success: false, error: "featureId and refinementType are required" });
+      }
+      
+      const refinement = await storage.createTestRefinement({
+        featureId,
+        validationResultId,
+        refinementType,
+        beforeValue,
+        afterValue,
+        hypothesis,
+        notes,
+        createdBy: (req.session as any)?.userId || "admin",
+      });
+      
+      res.json({ success: true, refinement });
+    } catch (error) {
+      console.error("Error creating test refinement:", error);
+      res.status(500).json({ success: false, error: "Failed to create refinement" });
+    }
+  });
+
+  // Get refinements for a feature
+  app.get("/api/admin/test-refinements/:featureId", requireAdmin, async (req, res) => {
+    try {
+      const { featureId } = req.params;
+      const refinements = await storage.getTestRefinements(featureId);
+      res.json({ success: true, refinements });
+    } catch (error) {
+      console.error("Error fetching refinements:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch refinements" });
     }
   });
 
