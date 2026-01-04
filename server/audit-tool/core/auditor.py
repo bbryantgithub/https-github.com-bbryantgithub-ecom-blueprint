@@ -360,41 +360,44 @@ class EcomAuditor:
                 # Mark T2-FLAG and T3-HUMAN items for human verification
                 if tier in ('T2-FLAG', 'T3-HUMAN'):
                     result.requires_human = True
-                    
-                    # Capture screenshot for items that need visual verification
-                    if result.passed and self.browser.page:
-                        try:
-                            import os
-                            screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
-                            os.makedirs(screenshot_dir, exist_ok=True)
-                            
-                            timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                            screenshot_path = os.path.join(
-                                screenshot_dir, 
-                                f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
-                            )
-                            
-                            # Try to get element bounds for annotated screenshot if selector available
-                            if result.found_selector:
-                                bounds = await self.browser.get_element_bounds(result.found_selector)
-                                if bounds:
-                                    annotations = [{
-                                        'bounds': bounds,
-                                        'color': (255, 0, 0),  # Red circle
-                                        'type': 'circle',
-                                        'label': result.name
-                                    }]
-                                    
-                                    if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
-                                        result.screenshot = screenshot_path
-                            
-                            # Fall back to plain screenshot if no annotated screenshot captured
-                            if not result.screenshot:
-                                if await self.browser.take_screenshot(screenshot_path, full_page=False):
+                
+                # CAPTURE EVIDENCE SCREENSHOT FOR ALL FINDINGS (passed and failed)
+                # Evidence is non-negotiable - every finding needs visual proof
+                if self.browser.page:
+                    try:
+                        import os
+                        screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                        os.makedirs(screenshot_dir, exist_ok=True)
+                        
+                        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                        screenshot_path = os.path.join(
+                            screenshot_dir, 
+                            f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
+                        )
+                        
+                        # Try to get element bounds for annotated screenshot if selector available and item passed
+                        if result.passed and result.found_selector:
+                            bounds = await self.browser.get_element_bounds(result.found_selector)
+                            if bounds:
+                                # Green for passed items
+                                annotations = [{
+                                    'bounds': bounds,
+                                    'color': (0, 255, 0),  # Green circle for detected element
+                                    'type': 'circle',
+                                    'label': result.name
+                                }]
+                                
+                                if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
                                     result.screenshot = screenshot_path
-                        except Exception as screenshot_error:
-                            if self.config.verbose:
-                                print(f"    {Colors.DIM}Could not capture screenshot: {screenshot_error}{Colors.RESET}")
+                        
+                        # Capture plain screenshot if no annotated screenshot captured
+                        # This provides evidence for admin to manually review (especially for failed items)
+                        if not result.screenshot:
+                            if await self.browser.take_screenshot(screenshot_path, full_page=False):
+                                result.screenshot = screenshot_path
+                    except Exception as screenshot_error:
+                        if self.config.verbose:
+                            print(f"    {Colors.DIM}Could not capture screenshot: {screenshot_error}{Colors.RESET}")
                                 
             except Exception as e:
                 result.details = f"Check failed: {str(e)}"
