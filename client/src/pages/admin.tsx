@@ -68,7 +68,9 @@ import {
   Save,
   FlaskConical,
   ClipboardCheck,
-  BookOpen
+  BookOpen,
+  Download,
+  AlertCircle
 } from "lucide-react";
 
 type Lead = {
@@ -2064,8 +2066,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {sectorStats.map(s => {
                 const sectorFindings = findings.filter(f => f.sector === s.sector);
-                const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || f.manualStatus === "scanned").length;
-                const inReview = sectorFindings.filter(f => f.manualStatus === "in_review").length;
+                const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || (f.manualStatus as string) === "scanned").length;
+                const inReview = sectorFindings.filter(f => (f.manualStatus as string) === "in_review").length;
                 const approved = sectorFindings.filter(f => f.manualStatus === "approved").length;
                 const rejected = sectorFindings.filter(f => f.manualStatus === "rejected").length;
                 const withEvidence = sectorFindings.filter(f => f.screenshotPath || f.evidence).length;
@@ -2169,7 +2171,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
               <div className="grid grid-cols-4 gap-3 mb-4">
                 {(() => {
                   const sectorFindings = findings.filter(f => f.sector === activeSector);
-                  const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || f.manualStatus === "scanned").length;
+                  const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review" || (f.manualStatus as string) === "scanned").length;
                   const approved = sectorFindings.filter(f => f.manualStatus === "approved").length;
                   const rejected = sectorFindings.filter(f => f.manualStatus === "rejected").length;
                   const withEvidence = sectorFindings.filter(f => f.screenshotPath).length;
@@ -4042,7 +4044,7 @@ function TestValidatorPanel() {
     return true;
   });
 
-  const sectors = [...new Set((resultsData || []).map(r => r.sectorName).filter(Boolean))];
+  const sectors = Array.from(new Set((resultsData || []).map(r => r.sectorName).filter(Boolean)));
 
   const stats = {
     total: resultsData?.length || 0,
