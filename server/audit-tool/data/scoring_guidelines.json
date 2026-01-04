@@ -1,0 +1,227 @@
+{
+  "sectorDefaults": {
+    "1": {
+      "sectorName": "Checkout Process",
+      "defaultScale": "0-4",
+      "defaultBands": [
+        {"score": 4, "label": "Excellent", "criteria": "Feature fully present and optimized", "evidenceRequired": "Screenshot showing complete implementation"},
+        {"score": 3, "label": "Good", "criteria": "Feature present with minor issues", "evidenceRequired": "Screenshot with notes on minor issues"},
+        {"score": 2, "label": "Partial", "criteria": "Feature present but hidden or suboptimal", "evidenceRequired": "Screenshot showing where feature is hidden/limited"},
+        {"score": 1, "label": "Minimal", "criteria": "Feature barely present or very hard to find", "evidenceRequired": "Screenshot with navigation steps to find it"},
+        {"score": 0, "label": "Missing", "criteria": "Feature not found", "evidenceRequired": "Screenshot of checkout flow without feature"}
+      ]
+    },
+    "2": {
+      "sectorName": "Customer Retention & CRM",
+      "defaultScale": "0-4",
+      "defaultBands": [
+        {"score": 4, "label": "Excellent", "criteria": "Retention tool active and well-integrated", "evidenceRequired": "Screenshot of tool in action"},
+        {"score": 3, "label": "Good", "criteria": "Tool present, minor gaps", "evidenceRequired": "Screenshot with notes"},
+        {"score": 2, "label": "Partial", "criteria": "Basic implementation only", "evidenceRequired": "Screenshot showing basic version"},
+        {"score": 1, "label": "Minimal", "criteria": "Evidence of tool but poorly implemented", "evidenceRequired": "Screenshot with issues noted"},
+        {"score": 0, "label": "Missing", "criteria": "No retention tools found", "evidenceRequired": "Screenshot showing absence"}
+      ]
+    }
+  },
+  "featureGuidelines": {
+    "CHECKOUT-001": {
+      "name": "Guest Checkout",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Guest checkout option clearly visible at checkout start. No account required to complete purchase. Option labeled clearly (e.g., 'Continue as Guest', 'Checkout without account').",
+      "partialPointsCriteria": "Guest checkout exists but hidden behind extra clicks, or requires email that could be confused with registration.",
+      "zeroPointsCriteria": "Account creation required before checkout. No guest option available.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Guest checkout is prominently displayed as first/equal option on checkout page", "evidenceRequired": "Screenshot of checkout page with guest option visible"},
+        {"score": 3, "label": "Good", "criteria": "Guest checkout available but below account login option", "evidenceRequired": "Screenshot showing guest option placement"},
+        {"score": 2, "label": "Partial", "criteria": "Guest checkout requires clicking 'Skip' or similar after account prompt", "evidenceRequired": "Screenshot of the flow to access guest checkout"},
+        {"score": 1, "label": "Minimal", "criteria": "Guest checkout only available via hidden link or after failed login attempts", "evidenceRequired": "Screenshot + navigation steps"},
+        {"score": 0, "label": "Missing", "criteria": "Account creation is mandatory for checkout", "evidenceRequired": "Screenshot showing account requirement"}
+      ],
+      "exampleEvidence": "Screenshot of checkout page showing 'Continue as Guest' button clearly visible",
+      "manualReviewProtocol": {
+        "dataCollection": {
+          "targetPages": ["Cart page", "Checkout page"],
+          "navigationSteps": ["Add item to cart", "Proceed to checkout", "Look for guest option before login form"],
+          "evidenceArtifacts": ["Screenshot of checkout start page", "Screenshot of any account prompts"],
+          "dataPoints": ["Is guest option visible?", "Is it labeled clearly?", "How many clicks to checkout as guest?"]
+        },
+        "scoring": {
+          "scale": "0-4",
+          "bands": [
+            {"score": 4, "label": "Excellent", "criteria": "Prominent guest option", "evidenceRequired": "Screenshot"},
+            {"score": 2, "label": "Partial", "criteria": "Hidden guest option", "evidenceRequired": "Screenshot + steps"},
+            {"score": 0, "label": "Missing", "criteria": "No guest option", "evidenceRequired": "Screenshot"}
+          ]
+        },
+        "flags": {
+          "requiresCheckout": true
+        }
+      }
+    },
+    "CHECKOUT-002": {
+      "name": "One-Page/One-Step Checkout",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "All checkout steps (shipping, billing, payment, review) visible on single page or collapsible accordion without page reloads.",
+      "partialPointsCriteria": "Checkout has 2-3 pages but with progress indicator and quick transitions.",
+      "zeroPointsCriteria": "Multi-page checkout with 4+ separate pages and full page reloads.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Single page with all fields visible or accordion-style", "evidenceRequired": "Screenshot of full checkout page"},
+        {"score": 3, "label": "Good", "criteria": "2-step checkout with minimal friction", "evidenceRequired": "Screenshots of both steps"},
+        {"score": 2, "label": "Partial", "criteria": "3-step checkout", "evidenceRequired": "Screenshots showing all steps"},
+        {"score": 1, "label": "Minimal", "criteria": "4+ steps but with progress indicator", "evidenceRequired": "Screenshots of flow"},
+        {"score": 0, "label": "Poor", "criteria": "4+ separate pages with full reloads, no progress indicator", "evidenceRequired": "Screenshots of confusing flow"}
+      ],
+      "exampleEvidence": "Full page screenshot showing shipping, billing, payment on one page",
+      "manualReviewProtocol": {
+        "dataCollection": {
+          "targetPages": ["Checkout page(s)"],
+          "navigationSteps": ["Go through entire checkout without completing", "Count number of pages/steps"],
+          "evidenceArtifacts": ["Screenshot of each checkout step", "Screenshot of progress indicator if present"],
+          "dataPoints": ["Number of checkout pages", "Is there a progress indicator?", "Are page reloads required?"]
+        },
+        "scoring": {
+          "scale": "0-4",
+          "bands": [
+            {"score": 4, "label": "1 page", "criteria": "All on one page", "evidenceRequired": "Single screenshot"},
+            {"score": 3, "label": "2 steps", "criteria": "Two steps max", "evidenceRequired": "Two screenshots"},
+            {"score": 2, "label": "3 steps", "criteria": "Three steps", "evidenceRequired": "Screenshots"},
+            {"score": 0, "label": "4+ steps", "criteria": "Too many steps", "evidenceRequired": "Screenshots"}
+          ]
+        },
+        "flags": {
+          "requiresCheckout": true
+        }
+      }
+    },
+    "CHECKOUT-003": {
+      "name": "Progress Indicator",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Clear visual progress bar/steps showing where customer is in checkout and what's remaining.",
+      "partialPointsCriteria": "Some indication of steps but not clearly showing progress or remaining steps.",
+      "zeroPointsCriteria": "No progress indicator visible during checkout.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Numbered steps with visual progress bar, current step highlighted, remaining steps clear", "evidenceRequired": "Screenshot of progress indicator"},
+        {"score": 3, "label": "Good", "criteria": "Steps shown but without visual progress bar", "evidenceRequired": "Screenshot showing step names"},
+        {"score": 2, "label": "Partial", "criteria": "Only current step name shown, no total or remaining visible", "evidenceRequired": "Screenshot of minimal indicator"},
+        {"score": 1, "label": "Minimal", "criteria": "Step numbers without names (e.g., 'Step 2 of 4')", "evidenceRequired": "Screenshot"},
+        {"score": 0, "label": "Missing", "criteria": "No indication of checkout progress", "evidenceRequired": "Screenshot showing no indicator"}
+      ],
+      "exampleEvidence": "Screenshot of checkout header showing 'Step 2 of 3: Shipping' with visual progress bar"
+    },
+    "CHECKOUT-005": {
+      "name": "Express Checkout Options",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Multiple express checkout options (PayPal, Apple Pay, Google Pay, Shop Pay) visible on cart and/or checkout pages.",
+      "partialPointsCriteria": "Only one express option available, or options only visible on cart but not checkout.",
+      "zeroPointsCriteria": "No express checkout options available.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "3+ express options (PayPal, Apple Pay, Google Pay, Shop Pay) prominently displayed", "evidenceRequired": "Screenshot showing all express buttons"},
+        {"score": 3, "label": "Good", "criteria": "2 express options available", "evidenceRequired": "Screenshot of buttons"},
+        {"score": 2, "label": "Partial", "criteria": "1 express option only (usually PayPal)", "evidenceRequired": "Screenshot"},
+        {"score": 1, "label": "Minimal", "criteria": "Express option present but hidden or at very bottom", "evidenceRequired": "Screenshot + location notes"},
+        {"score": 0, "label": "Missing", "criteria": "No express checkout options", "evidenceRequired": "Screenshot of checkout without express options"}
+      ],
+      "exampleEvidence": "Screenshot showing 'Pay with PayPal', 'Apple Pay', 'Google Pay' buttons on cart page"
+    },
+    "CHECKOUT-006": {
+      "name": "Multiple Payment Options",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Wide variety of payment methods: Credit cards, PayPal, Buy Now Pay Later, Apple Pay, Google Pay, bank transfer.",
+      "partialPointsCriteria": "Credit cards plus 1-2 other options.",
+      "zeroPointsCriteria": "Credit cards only, no alternative payment methods.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "5+ payment options including cards, wallets, and BNPL", "evidenceRequired": "Screenshot of payment options section"},
+        {"score": 3, "label": "Good", "criteria": "3-4 payment options", "evidenceRequired": "Screenshot"},
+        {"score": 2, "label": "Partial", "criteria": "2 payment options (cards + PayPal)", "evidenceRequired": "Screenshot"},
+        {"score": 1, "label": "Minimal", "criteria": "Cards only but multiple card types accepted", "evidenceRequired": "Screenshot showing card logos"},
+        {"score": 0, "label": "Poor", "criteria": "Very limited (1 card type, no alternatives)", "evidenceRequired": "Screenshot"}
+      ],
+      "exampleEvidence": "Screenshot of payment section showing Visa, Mastercard, PayPal, Klarna, Apple Pay"
+    },
+    "CHECKOUT-007": {
+      "name": "BNPL (Buy Now Pay Later)",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "BNPL option (Klarna, Afterpay, Affirm, Clearpay) prominently displayed at checkout and on product pages.",
+      "partialPointsCriteria": "BNPL only at checkout, not on product pages.",
+      "zeroPointsCriteria": "No BNPL options available.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "BNPL on product pages AND checkout with clear installment info", "evidenceRequired": "Screenshots of product page and checkout showing BNPL"},
+        {"score": 3, "label": "Good", "criteria": "BNPL at checkout with clear terms", "evidenceRequired": "Screenshot of checkout BNPL option"},
+        {"score": 2, "label": "Partial", "criteria": "BNPL available but poorly displayed or buried", "evidenceRequired": "Screenshot showing location"},
+        {"score": 1, "label": "Minimal", "criteria": "BNPL logo visible but not functional or no clear info", "evidenceRequired": "Screenshot"},
+        {"score": 0, "label": "Missing", "criteria": "No BNPL options", "evidenceRequired": "Screenshot of payment options without BNPL"}
+      ],
+      "exampleEvidence": "Screenshot showing 'Pay in 4 installments with Klarna' on product page"
+    },
+    "RETENTION-001": {
+      "name": "Email Signup Popup/Offer",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Email capture popup with clear value proposition (discount, exclusive access) appears within first 30 seconds or on exit intent.",
+      "partialPointsCriteria": "Email signup in footer/header only, no popup or incentive.",
+      "zeroPointsCriteria": "No visible email capture mechanism.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Timed popup with 10-15% discount offer and clear CTA", "evidenceRequired": "Screenshot of popup with offer visible"},
+        {"score": 3, "label": "Good", "criteria": "Popup with generic 'Join newsletter' without discount", "evidenceRequired": "Screenshot of popup"},
+        {"score": 2, "label": "Partial", "criteria": "Email signup in footer with small incentive", "evidenceRequired": "Screenshot of footer signup"},
+        {"score": 1, "label": "Minimal", "criteria": "Email field in footer with no incentive", "evidenceRequired": "Screenshot"},
+        {"score": 0, "label": "Missing", "criteria": "No email capture visible", "evidenceRequired": "Full page screenshot showing no signup option"}
+      ],
+      "exampleEvidence": "Screenshot of popup saying 'Get 10% off your first order - Sign up now'",
+      "manualReviewProtocol": {
+        "dataCollection": {
+          "targetPages": ["Homepage", "Product page", "Any page after 30 seconds"],
+          "navigationSteps": ["Wait 30 seconds on homepage", "Try to exit page (move mouse to browser close)", "Check footer for signup"],
+          "evidenceArtifacts": ["Screenshot of any popup", "Screenshot of footer email area"],
+          "dataPoints": ["Does popup appear?", "What incentive offered?", "Where else is signup available?"]
+        },
+        "scoring": {
+          "scale": "0-4",
+          "bands": [
+            {"score": 4, "label": "Popup with offer", "criteria": "Timed popup with discount", "evidenceRequired": "Screenshot"},
+            {"score": 2, "label": "Footer only", "criteria": "No popup, footer signup", "evidenceRequired": "Screenshot"},
+            {"score": 0, "label": "None", "criteria": "No email capture", "evidenceRequired": "Screenshot"}
+          ]
+        }
+      }
+    },
+    "SEO-001": {
+      "name": "Robots.txt",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Valid robots.txt file exists, properly formatted, blocks sensitive areas, allows important pages.",
+      "partialPointsCriteria": "Robots.txt exists but has issues (blocking too much, poor formatting).",
+      "zeroPointsCriteria": "No robots.txt file or returns 404.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Well-structured robots.txt with sitemap reference, proper allow/disallow rules", "evidenceRequired": "Screenshot of robots.txt content"},
+        {"score": 3, "label": "Good", "criteria": "Basic robots.txt with reasonable rules", "evidenceRequired": "Screenshot"},
+        {"score": 2, "label": "Partial", "criteria": "Robots.txt exists but blocks too much or has issues", "evidenceRequired": "Screenshot with issues noted"},
+        {"score": 1, "label": "Minimal", "criteria": "Empty or minimal robots.txt", "evidenceRequired": "Screenshot"},
+        {"score": 0, "label": "Missing", "criteria": "No robots.txt (404)", "evidenceRequired": "Screenshot of 404 error"}
+      ],
+      "exampleEvidence": "Screenshot of robots.txt showing User-agent, Allow, Disallow rules and Sitemap reference"
+    },
+    "SOCIAL-001": {
+      "name": "Star Ratings Display",
+      "maxScore": 4,
+      "scoringScale": "0-4",
+      "fullPointsCriteria": "Star ratings displayed on product cards, product pages, with review count visible.",
+      "partialPointsCriteria": "Ratings on product pages only, not on category/search results.",
+      "zeroPointsCriteria": "No visible star ratings anywhere.",
+      "bands": [
+        {"score": 4, "label": "Excellent", "criteria": "Stars + review count on product cards AND product pages", "evidenceRequired": "Screenshot of category page and product page showing ratings"},
+        {"score": 3, "label": "Good", "criteria": "Stars on product pages only with review count", "evidenceRequired": "Screenshot of product page"},
+        {"score": 2, "label": "Partial", "criteria": "Stars visible but no review count", "evidenceRequired": "Screenshot"},
+        {"score": 1, "label": "Minimal", "criteria": "Stars hidden below fold or only for some products", "evidenceRequired": "Screenshot"},
+        {"score": 0, "label": "Missing", "criteria": "No star ratings visible", "evidenceRequired": "Screenshot showing products without ratings"}
+      ],
+      "exampleEvidence": "Screenshot of product card showing '4.5 stars (127 reviews)'"
+    }
+  }
+}

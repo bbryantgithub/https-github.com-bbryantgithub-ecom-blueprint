@@ -1327,6 +1327,111 @@ export async function registerRoutes(
     }
   });
 
+  // Get scoring guidelines from JSON file
+  app.get("/api/admin/master/scoring-guidelines", requireAdmin, async (req, res) => {
+    try {
+      const fs = await import("fs");
+      const path = await import("path");
+      const guidelinesPath = path.join(process.cwd(), "server/audit-tool/data/scoring_guidelines.json");
+      
+      if (!fs.existsSync(guidelinesPath)) {
+        return res.status(404).json({ success: false, error: "Scoring guidelines file not found" });
+      }
+      
+      const content = fs.readFileSync(guidelinesPath, "utf-8");
+      const data = JSON.parse(content);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error("Error loading scoring guidelines:", error);
+      res.status(500).json({ success: false, error: "Failed to load scoring guidelines" });
+    }
+  });
+
+  // Seed scoring guidelines into master_features
+  app.post("/api/admin/master/seed-scoring-guidelines", requireAdmin, async (req, res) => {
+    try {
+      const fs = await import("fs");
+      const path = await import("path");
+      const guidelinesPath = path.join(process.cwd(), "server/audit-tool/data/scoring_guidelines.json");
+      
+      if (!fs.existsSync(guidelinesPath)) {
+        return res.status(404).json({ success: false, error: "Scoring guidelines file not found" });
+      }
+      
+      const content = fs.readFileSync(guidelinesPath, "utf-8");
+      const data = JSON.parse(content);
+      
+      const featureGuidelines = data.featureGuidelines || {};
+      let updated = 0;
+      let errors: string[] = [];
+      
+      for (const [featureId, guidelines] of Object.entries(featureGuidelines)) {
+        try {
+          const feature = await storage.getMasterFeatureByFeatureId(featureId);
+          if (feature) {
+            const guidelinesData = guidelines as any;
+            await storage.updateMasterFeature(feature.id, {
+              scoringGuidelines: {
+                maxScore: guidelinesData.maxScore || 4,
+                scoringScale: guidelinesData.scoringScale || "0-4",
+                fullPointsCriteria: guidelinesData.fullPointsCriteria || "",
+                partialPointsCriteria: guidelinesData.partialPointsCriteria || "",
+                zeroPointsCriteria: guidelinesData.zeroPointsCriteria || "",
+                bands: guidelinesData.bands || [],
+                exampleEvidence: guidelinesData.exampleEvidence || ""
+              },
+              manualReviewProtocol: guidelinesData.manualReviewProtocol || null
+            });
+            updated++;
+          } else {
+            errors.push(`Feature ${featureId} not found`);
+          }
+        } catch (e) {
+          errors.push(`Error updating ${featureId}: ${e}`);
+        }
+      }
+      
+      res.json({ 
+        success: true, 
+        updated,
+        total: Object.keys(featureGuidelines).length,
+        errors: errors.length > 0 ? errors : undefined
+      });
+    } catch (error) {
+      console.error("Error seeding scoring guidelines:", error);
+      res.status(500).json({ success: false, error: "Failed to seed scoring guidelines" });
+    }
+  });
+
+  // Get feature scoring guidelines (for outsourced workers)
+  app.get("/api/admin/master/features/:id/scoring", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const feature = await storage.getMasterFeature(id);
+      if (!feature) {
+        return res.status(404).json({ success: false, error: "Feature not found" });
+      }
+      
+      res.json({
+        success: true,
+        feature: {
+          id: feature.id,
+          featureId: feature.featureId,
+          name: feature.name,
+          definition: feature.definition,
+          whyItMatters: feature.whyItMatters,
+          tier: feature.tier,
+          maxScore: feature.maxScore,
+          scoringGuidelines: feature.scoringGuidelines,
+          manualReviewProtocol: feature.manualReviewProtocol
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching feature scoring:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch feature" });
+    }
+  });
+
   // ========================
   // DETECTION ISSUES API (Issue Queue)
   // ========================

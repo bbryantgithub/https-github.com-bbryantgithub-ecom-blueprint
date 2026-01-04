@@ -376,6 +376,44 @@ export const insertMasterSectorSchema = createInsertSchema(masterSectors).omit({
 export type InsertMasterSector = z.infer<typeof insertMasterSectorSchema>;
 export type MasterSector = typeof masterSectors.$inferSelect;
 
+// Scoring band for manual review rubrics
+export type ScoringBand = {
+  score: number;
+  label: string;
+  criteria: string;
+  evidenceRequired: string;
+};
+
+// Manual review protocol for outsourced data collection
+export type ManualReviewProtocol = {
+  dataCollection: {
+    targetPages: string[];
+    navigationSteps: string[];
+    evidenceArtifacts: string[];
+    dataPoints: string[];
+  };
+  scoring: {
+    scale: string;
+    bands: ScoringBand[];
+  };
+  flags?: {
+    requiresLogin?: boolean;
+    requiresCheckout?: boolean;
+    geoRequirements?: string;
+  };
+};
+
+// Scoring guidelines for the feature
+export type ScoringGuidelines = {
+  maxScore: number;
+  scoringScale: string;
+  fullPointsCriteria: string;
+  partialPointsCriteria: string;
+  zeroPointsCriteria: string;
+  bands: ScoringBand[];
+  exampleEvidence: string;
+};
+
 // Master Features - The 522 audit features/checks
 export const masterFeatures = pgTable("master_features", {
   id: serial("id").primaryKey(),
@@ -400,6 +438,8 @@ export const masterFeatures = pgTable("master_features", {
   requiresHumanReview: integer("requires_human_review").default(0),
   evidenceRequired: integer("evidence_required").default(1),
   screenshotRequired: integer("screenshot_required").default(0),
+  scoringGuidelines: jsonb("scoring_guidelines").$type<ScoringGuidelines>(),
+  manualReviewProtocol: jsonb("manual_review_protocol").$type<ManualReviewProtocol>(),
   isActive: integer("is_active").default(1),
   sortOrder: integer("sort_order").default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
