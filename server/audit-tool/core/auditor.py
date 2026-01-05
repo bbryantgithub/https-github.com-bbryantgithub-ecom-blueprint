@@ -135,12 +135,14 @@ class EcomAuditor:
             self.main_screenshot = None
             if self.browser.page:
                 import os
-                screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                base_dir = os.path.dirname(os.path.dirname(__file__))
+                screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
                 os.makedirs(screenshot_dir, exist_ok=True)
                 timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                screenshot_path = os.path.join(screenshot_dir, f'{self.domain.replace(".", "_")}_{timestamp}.png')
-                if await self.browser.take_screenshot(screenshot_path):
-                    self.main_screenshot = screenshot_path
+                screenshot_filename = f'{self.domain.replace(".", "_")}_{timestamp}.png'
+                abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
+                if await self.browser.take_screenshot(abs_screenshot_path):
+                    self.main_screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'
                     print(f"  {Colors.DIM}Screenshot captured{Colors.RESET}")
             
             # Run sector audits
@@ -380,8 +382,13 @@ class EcomAuditor:
             # Run the check
             try:
                 await self._run_feature_check(result, feature)
-                # Set auto_status based on pass/fail
-                result.auto_status = 'passed' if result.passed else 'failed'
+                # Set auto_status using correct enum values: detected/not_detected/partial/error/manual_only
+                if tier == 'T3-HUMAN':
+                    result.auto_status = 'manual_only'
+                elif result.passed:
+                    result.auto_status = 'detected'
+                else:
+                    result.auto_status = 'not_detected'
                 
                 # Mark T2-FLAG and T3-HUMAN items for human verification
                 if tier in ('T2-FLAG', 'T3-HUMAN'):
@@ -392,14 +399,16 @@ class EcomAuditor:
                 if self.browser.page:
                     try:
                         import os
-                        screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                        # Use relative path from project root for portability
+                        base_dir = os.path.dirname(os.path.dirname(__file__))
+                        screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
                         os.makedirs(screenshot_dir, exist_ok=True)
                         
                         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                        screenshot_path = os.path.join(
-                            screenshot_dir, 
-                            f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
-                        )
+                        filename = f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
+                        abs_screenshot_path = os.path.join(screenshot_dir, filename)
+                        # Store relative path in result for portability
+                        rel_screenshot_path = f'server/audit-tool/reports/screenshots/{filename}'
                         
                         # Try to get element bounds for annotated screenshot if selector available and item passed
                         if result.passed and result.found_selector:
@@ -413,14 +422,18 @@ class EcomAuditor:
                                     'label': result.name
                                 }]
                                 
-                                if await self.browser.take_annotated_screenshot(screenshot_path, annotations):
-                                    result.screenshot = screenshot_path
+                                if await self.browser.take_annotated_screenshot(abs_screenshot_path, annotations):
+                                    result.screenshot = rel_screenshot_path
                         
                         # Capture plain screenshot if no annotated screenshot captured
                         # This provides evidence for admin to manually review (especially for failed items)
                         if not result.screenshot:
-                            if await self.browser.take_screenshot(screenshot_path, full_page=False):
-                                result.screenshot = screenshot_path
+                            if await self.browser.take_screenshot(abs_screenshot_path, full_page=False):
+                                result.screenshot = rel_screenshot_path
+                        
+                        # Ensure text evidence is captured if not already set
+                        if not result.evidence and result.details:
+                            result.evidence = result.details
                     except Exception as screenshot_error:
                         if self.config.verbose:
                             print(f"    {Colors.DIM}Could not capture screenshot: {screenshot_error}{Colors.RESET}")
@@ -696,12 +709,13 @@ class EcomAuditor:
                     await self.browser.page.goto(full_url, wait_until='domcontentloaded', timeout=15000)
                     await asyncio.sleep(0.5)
                     
-                    screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+                    base_dir = os.path.dirname(os.path.dirname(__file__))
+                    screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
                     os.makedirs(screenshot_dir, exist_ok=True)
                     screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'file')}_{int(time.time())}.png"
-                    screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
-                    if await self.browser.take_screenshot(screenshot_path, full_page=True):
-                        result.screenshot = screenshot_path
+                    abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
+                    if await self.browser.take_screenshot(abs_screenshot_path, full_page=True):
+                        result.screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'
                     
                     await self.browser.page.goto(self.url, wait_until='domcontentloaded', timeout=30000)
                 except Exception as nav_err:
@@ -925,7 +939,8 @@ class EcomAuditor:
         
         # Take mobile viewport screenshot
         try:
-            screenshot_dir = os.path.join(os.path.dirname(__file__), '..', 'reports', 'screenshots')
+            base_dir = os.path.dirname(os.path.dirname(__file__))
+            screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
             os.makedirs(screenshot_dir, exist_ok=True)
             
             # Set mobile viewport
@@ -933,9 +948,9 @@ class EcomAuditor:
             await asyncio.sleep(0.3)
             
             screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'viewport')}_mobile_{int(time.time())}.png"
-            screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
-            if await self.browser.take_screenshot(screenshot_path, full_page=False):
-                result.screenshot = screenshot_path
+            abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
+            if await self.browser.take_screenshot(abs_screenshot_path, full_page=False):
+                result.screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'
             
             # Reset to desktop viewport
             await self.browser.page.set_viewport_size({'width': 1280, 'height': 800})

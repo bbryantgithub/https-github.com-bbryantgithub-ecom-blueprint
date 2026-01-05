@@ -13,12 +13,12 @@ interface AuditFinding {
   max_score: number;
   tier: string;
   details: string;
-  evidence: string | null;
+  evidence: string | object | null; // Can be string or structured object from Python
   screenshot: string | null;
   recommendation: any;
   impact: string;
   detected_tools: string[];
-  auto_status: string;
+  auto_status: 'detected' | 'not_detected' | 'partial' | 'error' | 'manual_only' | 'pending';
   requires_human: boolean;
   time_to_implement?: string;
   cost?: string;
@@ -200,12 +200,32 @@ export async function runAudit(
           const requiresHuman = f.requires_human || f.tier === 'T2-FLAG' || f.tier === 'T3-HUMAN';
           const hasAccessIssue = accessIssueStatuses.includes(autoStatus);
           
-          // Set initial status based on scan results
+          // Set initial status based on scan results using new enum values
           let manualStatus: 'pending' | 'scanned' | 'needs_review' = 'pending';
-          if (autoStatus === 'passed' || autoStatus === 'failed') {
+          if (autoStatus === 'detected' || autoStatus === 'not_detected' || autoStatus === 'partial') {
             manualStatus = requiresHuman ? 'needs_review' : 'scanned';
-          } else if (hasAccessIssue) {
+          } else if (autoStatus === 'manual_only' || hasAccessIssue) {
             manualStatus = 'needs_review';
+          }
+          
+          // Serialize evidence to JSON string if it's an object
+          let evidenceStr: string | null = null;
+          if (f.evidence) {
+            evidenceStr = typeof f.evidence === 'object' ? JSON.stringify(f.evidence) : f.evidence;
+          }
+          
+          // Validate screenshot file exists before saving path
+          let validatedScreenshotPath: string | null = null;
+          if (f.screenshot) {
+            try {
+              if (fs.existsSync(f.screenshot)) {
+                validatedScreenshotPath = f.screenshot;
+              } else {
+                console.warn(`Screenshot not found: ${f.screenshot}`);
+              }
+            } catch (e) {
+              console.warn(`Error checking screenshot: ${f.screenshot}`);
+            }
           }
           
           return {
@@ -220,8 +240,8 @@ export async function runAudit(
             impact: f.impact || 'medium',
             tier: f.tier || 'T1-AUTO',
             details: f.details || null,
-            evidence: f.evidence || null,
-            screenshotPath: f.screenshot || null,
+            evidence: evidenceStr,
+            screenshotPath: validatedScreenshotPath,
             recommendation: f.recommendation ? JSON.stringify(f.recommendation) : null,
             detectedTools: f.detected_tools || [],
             autoStatus: autoStatus,

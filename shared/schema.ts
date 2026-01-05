@@ -149,8 +149,10 @@ export const FINDING_STATUS_ORDER = ["pending", "scanned", "needs_review", "in_r
 // Auto status enum - granular test result status to distinguish real results from access issues
 export const autoStatusEnum = z.enum([
   "pending",       // Not yet tested
-  "passed",        // Test passed - feature detected
-  "failed",        // Test failed - feature not detected
+  "detected",      // Feature detected (passed)
+  "not_detected",  // Feature not detected (failed)
+  "partial",       // Partial detection - needs human review
+  "manual_only",   // Requires manual review only (T3-HUMAN tier)
   "blocked",       // Bot protection blocked access (generic)
   "no_access",     // Could not access website/page
   "timeout",       // Request timed out
@@ -164,7 +166,7 @@ export type AutoStatus = z.infer<typeof autoStatusEnum>;
 
 // Helper to identify access issues vs actual test results
 export const accessIssueStatuses: AutoStatus[] = ["blocked", "no_access", "timeout", "rate_limited", "bot_detected", "dns_error", "error", "skipped"];
-export const actualResultStatuses: AutoStatus[] = ["passed", "failed"];
+export const actualResultStatuses: AutoStatus[] = ["detected", "not_detected", "partial", "manual_only"];
 
 // Evidence source enum - tracks where evidence came from
 export const evidenceSourceEnum = z.enum(["dom_detection", "api_response", "screenshot_analysis", "manual_input", "html_content", "network_request", "javascript_check"]);
