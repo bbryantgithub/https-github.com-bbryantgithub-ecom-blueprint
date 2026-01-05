@@ -20,6 +20,10 @@ interface AuditFinding {
   detected_tools: string[];
   auto_status: string;
   requires_human: boolean;
+  time_to_implement?: string;
+  cost?: string;
+  priority_score?: number;
+  priority_category?: string;
 }
 
 interface AuditResult {
@@ -176,6 +180,10 @@ export async function runAudit(
             autoStatus: autoStatus,
             manualStatus: manualStatus,
             requiresHuman: requiresHuman ? 1 : 0,
+            timeToImplement: f.time_to_implement || 'weeks',
+            cost: f.cost || 'medium',
+            priorityScore: f.priority_score || 5,
+            priorityCategory: f.priority_category || 'should_do',
           };
         });
 

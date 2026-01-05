@@ -37,6 +37,7 @@ export const leads = pgTable("leads", {
   email: text("email").notNull(),
   company: text("company"),
   phone: text("phone"),
+  websiteUrl: text("website_url"),
   currentRevenue: integer("current_revenue"),
   simulationSnapshot: jsonb("simulation_snapshot").$type<{
     pillars: Array<{ name: string; score: number; category: string }>;

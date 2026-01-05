@@ -38,6 +38,7 @@ export function LeadCaptureDialog({ children, simulationSnapshot, currentRevenue
       email: "",
       company: "",
       phone: "",
+      websiteUrl: "",
       currentRevenue: currentRevenue,
       simulationSnapshot: simulationSnapshot || undefined
     }
@@ -168,6 +169,23 @@ export function LeadCaptureDialog({ children, simulationSnapshot, currentRevenue
                     placeholder="Acme Inc."
                     className="bg-background/50 border-border"
                   />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="websiteUrl" data-testid="label-website">Website URL *</Label>
+                  <Input
+                    id="websiteUrl"
+                    data-testid="input-website-url"
+                    {...register("websiteUrl")}
+                    placeholder="https://www.yourstore.com"
+                    className="bg-background/50 border-border"
+                  />
+                  {errors.websiteUrl && (
+                    <p className="text-sm text-destructive flex items-center gap-1">
+                      <AlertCircle className="w-3 h-3" />
+                      {errors.websiteUrl.message}
+                    </p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
