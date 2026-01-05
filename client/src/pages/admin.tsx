@@ -81,7 +81,8 @@ import {
   BookOpen,
   Download,
   AlertCircle,
-  Flag
+  Flag,
+  Bug
 } from "lucide-react";
 
 type Lead = {
@@ -5339,6 +5340,13 @@ function SectorWizardPanel() {
     description: "",
     priority: "medium"
   });
+  
+  // Filter states
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [showSignedOff, setShowSignedOff] = useState(true);
+  const [showPending, setShowPending] = useState(true);
+  const [showInProgress, setShowInProgress] = useState(true);
+  const [sortBy, setSortBy] = useState<"name" | "progress" | "issues">("name");
 
   const validationStatuses = [
     { value: "accurate", label: "Accurate", color: "bg-green-500", icon: CheckCircle },
@@ -5456,105 +5464,260 @@ function SectorWizardPanel() {
 
   const currentFeature: WizardFeature | null = wizardData?.features?.[currentStep] || null;
 
+  // Filter and sort sectors
+  const filteredSectors = sectorsData?.filter((sector) => {
+    // Status filter
+    if (statusFilter === "signed_off" && !sector.isSignedOff) return false;
+    if (statusFilter === "pending" && sector.isSignedOff) return false;
+    if (statusFilter === "has_issues" && sector.progress.issues === 0) return false;
+    
+    // Toggle filters
+    if (!showSignedOff && sector.isSignedOff) return false;
+    if (!showPending && sector.progress.pending > 0 && !sector.isSignedOff) return false;
+    if (!showInProgress && sector.progress.reviewed > 0 && sector.progress.reviewed < sector.progress.total) return false;
+    
+    return true;
+  }).sort((a, b) => {
+    if (sortBy === "name") return a.name.localeCompare(b.name);
+    if (sortBy === "progress") {
+      const progressA = a.progress.total > 0 ? a.progress.reviewed / a.progress.total : 0;
+      const progressB = b.progress.total > 0 ? b.progress.reviewed / b.progress.total : 0;
+      return progressB - progressA;
+    }
+    if (sortBy === "issues") return b.progress.issues - a.progress.issues;
+    return 0;
+  }) || [];
+
   // Render sector list view
   if (!selectedSector) {
     return (
-      <div className="space-y-6">
-        {/* Progress Overview */}
+      <div className="space-y-4">
+        {/* Compact Stats Bar */}
         {progressData && (
-          <Card className="border-white/10 bg-gradient-to-r from-primary/10 to-transparent">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ClipboardCheck className="w-5 h-5" />
-                Sector Sign-Off Progress
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold">{progressData.signedOffSectors}/{progressData.totalSectors}</div>
-                  <div className="text-xs text-muted-foreground">Sectors Signed Off</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold">{progressData.completionPercentage}%</div>
-                  <div className="text-xs text-muted-foreground">Features Reviewed</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold text-green-400">{progressData.accurateFeatures}</div>
-                  <div className="text-xs text-muted-foreground">Accurate</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold text-yellow-400">{progressData.featuresWithIssues}</div>
-                  <div className="text-xs text-muted-foreground">Issues Found</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold text-blue-400">{progressData.totalFeatures - progressData.reviewedFeatures}</div>
-                  <div className="text-xs text-muted-foreground">Pending Review</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold text-orange-400">{progressData.openBugs}</div>
-                  <div className="text-xs text-muted-foreground">Open Bugs</div>
-                </div>
-                <div className="text-center p-3 bg-card/50 rounded-lg">
-                  <div className="text-2xl font-bold text-red-400">{progressData.criticalBugs}</div>
-                  <div className="text-xs text-muted-foreground">Critical Bugs</div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="flex flex-wrap items-center gap-4 p-3 bg-card/30 rounded-lg border border-white/10">
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground text-sm">Signed Off:</span>
+              <Badge variant="outline">{progressData.signedOffSectors}/{progressData.totalSectors}</Badge>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-muted-foreground text-sm">Reviewed:</span>
+              <Badge variant="outline">{progressData.completionPercentage}%</Badge>
+            </div>
+            <div className="flex items-center gap-2 text-green-400">
+              <CheckCircle className="w-4 h-4" />
+              <span className="text-sm">{progressData.accurateFeatures} accurate</span>
+            </div>
+            <div className="flex items-center gap-2 text-yellow-400">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-sm">{progressData.featuresWithIssues} issues</span>
+            </div>
+            <div className="flex items-center gap-2 text-blue-400">
+              <Clock className="w-4 h-4" />
+              <span className="text-sm">{progressData.totalFeatures - progressData.reviewedFeatures} pending</span>
+            </div>
+            <div className="flex items-center gap-2 text-orange-400">
+              <Bug className="w-4 h-4" />
+              <span className="text-sm">{progressData.openBugs} bugs</span>
+            </div>
+          </div>
         )}
 
-        {/* Sector Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {sectorsLoading ? (
-            <div className="col-span-full flex justify-center py-8">
-              <Loader2 className="w-6 h-6 animate-spin" />
-            </div>
-          ) : (
-            sectorsData?.map((sector) => (
-              <Card 
-                key={sector.sectorId}
-                className={`border-white/10 cursor-pointer transition-all hover:border-primary/50 ${
-                  sector.isSignedOff ? 'bg-green-500/5 border-green-500/30' : ''
-                }`}
-                onClick={() => setSelectedSector(sector.sectorId)}
-                data-testid={`sector-card-${sector.sectorId}`}
-              >
-                <CardHeader className="pb-2">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg">{sector.name}</CardTitle>
-                    {sector.isSignedOff && (
-                      <Badge className="bg-green-500/20 text-green-400">
-                        <CheckCircle className="w-3 h-3 mr-1" />
-                        Signed Off
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-muted-foreground">{sector.description}</p>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex justify-between text-sm">
-                      <span>Progress</span>
-                      <span>{sector.progress.reviewed}/{sector.progress.total} features</span>
-                    </div>
-                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${sector.progress.total > 0 ? (sector.progress.reviewed / sector.progress.total * 100) : 0}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span className="text-green-400">{sector.progress.accurate} accurate</span>
-                      <span className="text-yellow-400">{sector.progress.issues} issues</span>
-                      <span className="text-blue-400">{sector.progress.pending} pending</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          )}
+        {/* Filters Bar */}
+        <div className="flex flex-wrap items-center gap-3 p-3 bg-card/20 rounded-lg border border-white/5">
+          <div className="flex items-center gap-2">
+            <Filter className="w-4 h-4 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">Filters:</span>
+          </div>
+          
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-[140px] h-8 text-sm">
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Sectors</SelectItem>
+              <SelectItem value="signed_off">Signed Off</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="has_issues">Has Issues</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <div className="h-4 w-px bg-white/10" />
+
+          <div className="flex items-center gap-2">
+            <Switch 
+              id="show-signed" 
+              checked={showSignedOff} 
+              onCheckedChange={setShowSignedOff}
+              className="scale-75"
+            />
+            <Label htmlFor="show-signed" className="text-xs cursor-pointer">Signed Off</Label>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <Switch 
+              id="show-pending" 
+              checked={showPending} 
+              onCheckedChange={setShowPending}
+              className="scale-75"
+            />
+            <Label htmlFor="show-pending" className="text-xs cursor-pointer">Pending</Label>
+          </div>
+          
+          <div className="flex items-center gap-2">
+            <Switch 
+              id="show-progress" 
+              checked={showInProgress} 
+              onCheckedChange={setShowInProgress}
+              className="scale-75"
+            />
+            <Label htmlFor="show-progress" className="text-xs cursor-pointer">In Progress</Label>
+          </div>
+
+          <div className="h-4 w-px bg-white/10" />
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">Sort:</span>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as "name" | "progress" | "issues")}>
+              <SelectTrigger className="w-[100px] h-8 text-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="name">Name</SelectItem>
+                <SelectItem value="progress">Progress</SelectItem>
+                <SelectItem value="issues">Issues</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="ml-auto text-xs text-muted-foreground">
+            Showing {filteredSectors.length} of {sectorsData?.length || 0} sectors
+          </div>
         </div>
+
+        {/* Sector List Table */}
+        <Card className="border-white/10">
+          <CardContent className="p-0">
+            {sectorsLoading ? (
+              <div className="flex justify-center py-8">
+                <Loader2 className="w-6 h-6 animate-spin" />
+              </div>
+            ) : (
+              <div className="divide-y divide-white/5">
+                {/* Header */}
+                <div className="grid grid-cols-12 gap-4 px-4 py-3 bg-white/5 text-xs text-muted-foreground font-medium">
+                  <div className="col-span-4">Sector</div>
+                  <div className="col-span-2 text-center">Progress</div>
+                  <div className="col-span-1 text-center">Accurate</div>
+                  <div className="col-span-1 text-center">Issues</div>
+                  <div className="col-span-1 text-center">Pending</div>
+                  <div className="col-span-2 text-center">Status</div>
+                  <div className="col-span-1 text-center">Action</div>
+                </div>
+                
+                {/* Rows */}
+                {filteredSectors.map((sector) => {
+                  const progressPct = sector.progress.total > 0 
+                    ? Math.round((sector.progress.reviewed / sector.progress.total) * 100) 
+                    : 0;
+                  
+                  return (
+                    <div 
+                      key={sector.sectorId}
+                      className="grid grid-cols-12 gap-4 px-4 py-3 items-center hover:bg-white/5 transition-colors cursor-pointer"
+                      onClick={() => setSelectedSector(sector.sectorId)}
+                      data-testid={`sector-row-${sector.sectorId}`}
+                    >
+                      <div className="col-span-4">
+                        <div className="font-medium">{sector.name}</div>
+                        <div className="text-xs text-muted-foreground truncate">{sector.description}</div>
+                      </div>
+                      
+                      <div className="col-span-2">
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2 bg-white/10 rounded-full overflow-hidden">
+                            <div 
+                              className={`h-full transition-all ${
+                                sector.isSignedOff ? 'bg-green-500' : progressPct === 100 ? 'bg-blue-500' : 'bg-primary'
+                              }`}
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
+                          <span className="text-xs text-muted-foreground w-12 text-right">{progressPct}%</span>
+                        </div>
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {sector.progress.reviewed}/{sector.progress.total} features
+                        </div>
+                      </div>
+                      
+                      <div className="col-span-1 text-center">
+                        <span className="text-green-400 font-medium">{sector.progress.accurate}</span>
+                      </div>
+                      
+                      <div className="col-span-1 text-center">
+                        {sector.progress.issues > 0 ? (
+                          <Badge className="bg-yellow-500/20 text-yellow-400">{sector.progress.issues}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </div>
+                      
+                      <div className="col-span-1 text-center">
+                        {sector.progress.pending > 0 ? (
+                          <span className="text-blue-400">{sector.progress.pending}</span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </div>
+                      
+                      <div className="col-span-2 text-center">
+                        {sector.isSignedOff ? (
+                          <Badge className="bg-green-500/20 text-green-400">
+                            <CheckCircle className="w-3 h-3 mr-1" />
+                            Signed Off
+                          </Badge>
+                        ) : progressPct === 100 ? (
+                          <Badge className="bg-blue-500/20 text-blue-400">
+                            <Clock className="w-3 h-3 mr-1" />
+                            Ready to Sign
+                          </Badge>
+                        ) : progressPct > 0 ? (
+                          <Badge className="bg-orange-500/20 text-orange-400">
+                            <Play className="w-3 h-3 mr-1" />
+                            In Progress
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-muted-foreground">
+                            Not Started
+                          </Badge>
+                        )}
+                      </div>
+                      
+                      <div className="col-span-1 text-center">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedSector(sector.sectorId);
+                          }}
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+                
+                {filteredSectors.length === 0 && (
+                  <div className="py-8 text-center text-muted-foreground">
+                    No sectors match the current filters
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       </div>
     );
   }
