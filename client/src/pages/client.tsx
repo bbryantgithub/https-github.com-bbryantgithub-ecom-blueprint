@@ -16,6 +16,7 @@ import {
   Target, TrendingUp, Shield, Lightbulb, ChevronRight,
   BarChart3, Building2, Globe, Calendar, Zap
 } from "lucide-react";
+import { BlueprintRadar } from "@/components/blueprint-radar";
 
 type ClientInfo = { id: number; name: string; company: string };
 
@@ -495,6 +496,64 @@ export default function ClientPortal() {
                   </TabsContent>
 
                   <TabsContent value="sectors">
+                    <div className="grid gap-6 lg:grid-cols-2 mb-6">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Target className="h-5 w-5 text-primary" />
+                            Sector Performance Radar
+                          </CardTitle>
+                          <CardDescription>
+                            Visual overview of performance across all audit sectors
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <BlueprintRadar 
+                            data={sectorSummaries.map(s => ({
+                              name: s.sector.length > 15 ? s.sector.substring(0, 12) + '...' : s.sector,
+                              score: s.score,
+                              fullMark: 100
+                            }))}
+                            growthPercent={auditSummary?.audit.overallScore || 0}
+                            compact={true}
+                          />
+                        </CardContent>
+                      </Card>
+                      
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <TrendingUp className="h-5 w-5 text-green-500" />
+                            Top Performing Sectors
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            {sectorSummaries
+                              .sort((a, b) => b.score - a.score)
+                              .slice(0, 5)
+                              .map((sector, index) => (
+                                <div key={sector.sector} className="flex items-center justify-between">
+                                  <div className="flex items-center gap-3">
+                                    <span className="text-lg font-bold text-muted-foreground">{index + 1}</span>
+                                    <span className="font-medium">{sector.sector}</span>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <div className="w-24 h-2 bg-gray-200 rounded-full overflow-hidden">
+                                      <div 
+                                        className="h-full bg-gradient-to-r from-green-500 to-emerald-400"
+                                        style={{ width: `${sector.score}%` }}
+                                      />
+                                    </div>
+                                    <span className="font-semibold text-sm w-10">{sector.score}%</span>
+                                  </div>
+                                </div>
+                              ))}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+                    
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                       {sectorSummaries.map((sector) => (
                         <Card 
