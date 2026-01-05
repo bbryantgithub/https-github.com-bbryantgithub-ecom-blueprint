@@ -80,7 +80,8 @@ import {
   ClipboardCheck,
   BookOpen,
   Download,
-  AlertCircle
+  AlertCircle,
+  Flag
 } from "lucide-react";
 
 type Lead = {
@@ -4170,6 +4171,37 @@ function TestValidatorPanel() {
     },
   });
 
+  const flagIssueMutation = useMutation({
+    mutationFn: async (result: ValidationRunResult) => {
+      const issueType = result.testPassed === false ? "false_negative" : 
+                        result.testPassed === true ? "false_positive" : "inaccurate";
+      const res = await fetch("/api/admin/issues", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          featureId: result.featureId,
+          targetUrl: selectedRun?.targetUrl,
+          issueType,
+          description: `Validation run #${selectedRun?.id}: ${result.featureName || result.featureId} - Execution: ${result.executionStatus}, Result: ${result.resultStatus}`,
+          expectedResult: "Accurate detection with evidence",
+          actualResult: `Passed: ${result.testPassed}, Evidence: ${result.evidenceStatus}`,
+          priority: "medium",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to flag issue");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/issues"] });
+      updateResultMutation.mutate({ 
+        runId: selectedRun!.id, 
+        resultId: flagIssueMutation.variables?.id || 0, 
+        accuracyFlag: "needs_fix" 
+      });
+    },
+  });
+
   const executionStatusColors: Record<string, string> = {
     pending: "bg-zinc-500/20 text-zinc-400",
     running: "bg-blue-500/20 text-blue-400",
@@ -4389,14 +4421,27 @@ function TestValidatorPanel() {
                     </Select>
                   </td>
                   <td className="py-3 px-4 text-center">
-                    <Button 
-                      variant="ghost" 
-                      size="sm"
-                      onClick={() => retestMutation.mutate({ runId: selectedRun.id, resultId: result.id })}
-                      disabled={retestMutation.isPending}
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                    </Button>
+                    <div className="flex items-center justify-center gap-1">
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => retestMutation.mutate({ runId: selectedRun.id, resultId: result.id })}
+                        disabled={retestMutation.isPending}
+                        title="Retest"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => flagIssueMutation.mutate(result)}
+                        disabled={flagIssueMutation.isPending}
+                        title="Flag Issue (Kaizen)"
+                        className="text-orange-400 hover:text-orange-300"
+                      >
+                        <Flag className="w-4 h-4" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
