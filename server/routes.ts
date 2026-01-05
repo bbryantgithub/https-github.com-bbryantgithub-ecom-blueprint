@@ -2298,9 +2298,13 @@ export async function registerRoutes(
       const reviews = await storage.getFeatureValidationReviews(sectorId);
       const reviewMap = new Map(reviews.map(r => [r.featureId, r]));
       
-      // Get latest validation run results for evidence
+      // Get latest validation run results for evidence (use most recent run regardless of status)
       const validationRuns = await storage.getAllValidationRuns();
-      const latestRun = validationRuns.find(r => r.status === "completed");
+      // Sort by created date descending to get the most recent
+      const sortedRuns = validationRuns.sort((a, b) => 
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      const latestRun = sortedRuns[0] || null;
       let validationResults: any[] = [];
       if (latestRun) {
         validationResults = await storage.getValidationRunResults(latestRun.id);
@@ -2358,7 +2362,15 @@ export async function registerRoutes(
         },
         features: wizardFeatures,
         progress,
-        canSignOff
+        canSignOff,
+        latestRun: latestRun ? {
+          id: latestRun.id,
+          targetUrl: latestRun.targetUrl,
+          status: latestRun.status,
+          createdAt: latestRun.createdAt,
+          totalResults: validationResults.length,
+          executedResults: validationResults.filter(r => r.executionStatus !== "pending").length
+        } : null
       });
     } catch (error) {
       console.error("Error fetching wizard data:", error);

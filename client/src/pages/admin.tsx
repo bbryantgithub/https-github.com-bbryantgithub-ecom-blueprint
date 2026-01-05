@@ -5766,6 +5766,52 @@ function SectorWizardPanel() {
         </div>
       </div>
 
+      {/* Test Run Info Banner */}
+      {wizardData?.latestRun && (
+        <Card className={`border-white/10 ${
+          wizardData.latestRun.status === "completed" ? "bg-green-500/5" :
+          wizardData.latestRun.status === "failed" ? "bg-red-500/5" : "bg-blue-500/5"
+        }`}>
+          <CardContent className="py-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Test Site:</span>
+                  <span className="text-sm text-primary">{wizardData.latestRun.targetUrl}</span>
+                </div>
+                <Badge className={
+                  wizardData.latestRun.status === "completed" ? "bg-green-500/20 text-green-400" :
+                  wizardData.latestRun.status === "failed" ? "bg-red-500/20 text-red-400" :
+                  "bg-blue-500/20 text-blue-400"
+                }>
+                  {wizardData.latestRun.status}
+                </Badge>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                {wizardData.latestRun.executedResults}/{wizardData.latestRun.totalResults} features tested
+              </div>
+            </div>
+            {wizardData.latestRun.status === "failed" && (
+              <div className="mt-2 text-xs text-red-400">
+                The test run failed before completing. Results shown are from partial execution. Run a new validation scan in the Test Validator tab.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {!wizardData?.latestRun && (
+        <Card className="border-orange-500/30 bg-orange-500/5">
+          <CardContent className="py-3">
+            <div className="flex items-center gap-2 text-orange-400">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="text-sm">No validation run found. Go to the Test Validator tab to run a scan on a test site.</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Sign-off blockers */}
       {wizardData?.canSignOff?.blockers?.length > 0 && (
         <Card className="border-yellow-500/50 bg-yellow-500/5">
