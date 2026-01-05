@@ -120,6 +120,7 @@ export const audits = pgTable("audits", {
   triggeredBy: varchar("triggered_by"),
   startedAt: timestamp("started_at"),
   finishedAt: timestamp("finished_at"),
+  progressLogs: text("progress_logs").array(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

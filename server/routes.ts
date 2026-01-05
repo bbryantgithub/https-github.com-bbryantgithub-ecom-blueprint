@@ -553,6 +553,29 @@ export async function registerRoutes(
     }
   });
 
+  // Get progress logs for an audit (for live console view)
+  app.get("/api/admin/audits/:id/progress", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      res.json({ 
+        success: true, 
+        status: audit.status,
+        progressLogs: audit.progressLogs || [],
+        startedAt: audit.startedAt,
+        finishedAt: audit.finishedAt,
+      });
+    } catch (error) {
+      console.error("Error fetching audit progress:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch audit progress" });
+    }
+  });
+
   // Get findings for an audit
   app.get("/api/admin/audits/:id/findings", requireAdmin, async (req, res) => {
     try {

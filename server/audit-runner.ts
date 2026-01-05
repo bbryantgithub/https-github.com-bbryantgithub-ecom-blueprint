@@ -89,26 +89,68 @@ export async function runAudit(
 
   let stdout = "";
   let stderr = "";
+  let progressLogs: string[] = [];
+  
+  const addProgressLog = async (message: string) => {
+    const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+    const logEntry = `[${timestamp}] ${message}`;
+    progressLogs.push(logEntry);
+    try {
+      const currentAudit = await storage.getAudit(auditId);
+      const existingLogs = currentAudit?.progressLogs || [];
+      const mergedLogs = [...existingLogs, logEntry];
+      progressLogs = mergedLogs;
+      await storage.updateAudit(auditId, { progressLogs: mergedLogs });
+    } catch (e) {
+      console.error(`Failed to update progress log for audit ${auditId}:`, e);
+    }
+  };
+  
+  await addProgressLog(`Starting ${mode} audit for ${targetUrl}`);
+  await addProgressLog(`Initializing browser automation...`);
 
   pythonProcess.stdout.on("data", (data) => {
     stdout += data.toString();
+    const lines = data.toString().split('\n').filter((l: string) => l.trim());
+    for (const line of lines) {
+      if (line.includes('Checking sector') || 
+          line.includes('Analyzing') || 
+          line.includes('Detected') ||
+          line.includes('Screenshot') ||
+          line.includes('Feature') ||
+          line.includes('Completed') ||
+          line.includes('Error') ||
+          line.includes('Starting')) {
+        addProgressLog(line.trim());
+      }
+    }
   });
 
   pythonProcess.stderr.on("data", (data) => {
     stderr += data.toString();
     console.error(`Audit ${auditId} stderr:`, data.toString());
+    const lines = data.toString().split('\n').filter((l: string) => l.trim());
+    for (const line of lines) {
+      if (line.includes('[INFO]') || line.includes('[SECTOR]') || line.includes('[FEATURE]')) {
+        addProgressLog(line.replace(/\[INFO\]|\[SECTOR\]|\[FEATURE\]/g, '').trim());
+      }
+    }
   });
 
   pythonProcess.on("close", async (code) => {
     try {
       if (code !== 0) {
+        await addProgressLog(`Audit failed with exit code ${code}`);
         await storage.updateAudit(auditId, {
           status: "failed",
           errorMessage: stderr || `Process exited with code ${code}`,
           finishedAt: new Date(),
+          progressLogs,
         });
         return;
       }
+      
+      await addProgressLog(`Audit process completed, processing results...`);
 
       const files = fs.readdirSync(reportsDir)
         .filter(f => f.endsWith('.json'))
@@ -123,6 +165,10 @@ export async function runAudit(
       const jsonContent = fs.readFileSync(jsonReportPath, 'utf-8');
       const result = JSON.parse(jsonContent);
 
+      await addProgressLog(`Found ${result.features_checked} features, ${result.features_passed} passed`);
+      await addProgressLog(`Overall score: ${result.overall_score}% (Grade: ${result.grade})`);
+      await addProgressLog(`Audit completed successfully!`);
+      
       await storage.updateAudit(auditId, {
         status: "completed",
         overallScore: Math.round(result.overall_score),
@@ -139,6 +185,7 @@ export async function runAudit(
         fullResults: result,
         jsonReportPath: jsonReportPath,
         finishedAt: new Date(),
+        progressLogs,
       });
 
       // Save individual findings to database for manual review

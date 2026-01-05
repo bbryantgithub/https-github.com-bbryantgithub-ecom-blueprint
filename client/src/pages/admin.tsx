@@ -169,7 +169,7 @@ type AuditFinding = {
   recommendation: string | null;
   detectedTools: string[];
   autoStatus: AutoStatus;
-  manualStatus: "pending" | "approved" | "rejected" | "needs_review";
+  manualStatus: "pending" | "scanned" | "needs_review" | "in_review" | "approved" | "rejected";
   reviewerNotes: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
@@ -3007,10 +3007,23 @@ function AuditsTable() {
   const [isRunOpen, setIsRunOpen] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
   const [findingsAuditId, setFindingsAuditId] = useState<number | null>(null);
+  const [progressAuditId, setProgressAuditId] = useState<number | null>(null);
   const [auditForm, setAuditForm] = useState({
     clientId: "",
     targetUrl: "",
     mode: "standard" as "quick" | "standard" | "deep",
+  });
+  
+  const { data: progressData } = useQuery({
+    queryKey: ["/api/admin/audits", progressAuditId, "progress"],
+    queryFn: async () => {
+      if (!progressAuditId) return null;
+      const res = await fetch(`/api/admin/audits/${progressAuditId}/progress`);
+      const data = await res.json();
+      return data as { status: string; progressLogs: string[]; startedAt: string; finishedAt: string | null };
+    },
+    enabled: !!progressAuditId,
+    refetchInterval: progressAuditId ? 2000 : false,
   });
 
   const { data: audits, isLoading, refetch } = useQuery({
@@ -3242,7 +3255,18 @@ function AuditsTable() {
                   <td className="p-3 text-muted-foreground text-sm">
                     {new Date(audit.createdAt).toLocaleDateString()}
                   </td>
-                  <td className="p-3">
+                  <td className="p-3 flex gap-1">
+                    {audit.status === "running" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setProgressAuditId(audit.id)}
+                        data-testid={`button-progress-audit-${audit.id}`}
+                        className="text-blue-400 hover:text-blue-300"
+                      >
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -3409,6 +3433,49 @@ function AuditsTable() {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!progressAuditId} onOpenChange={(open) => !open && setProgressAuditId(null)}>
+        <DialogContent className="max-w-2xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Loader2 className={`w-5 h-5 ${progressData?.status === 'running' ? 'animate-spin' : ''}`} />
+              Audit Progress Console
+            </DialogTitle>
+            <DialogDescription>
+              {progressData?.status === 'running' 
+                ? 'Live progress from the audit scanner...' 
+                : progressData?.status === 'completed' 
+                  ? 'Audit completed successfully' 
+                  : progressData?.status === 'failed' 
+                    ? 'Audit failed' 
+                    : 'Loading...'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="bg-black/80 rounded-lg p-4 font-mono text-xs text-green-400 h-[400px] overflow-y-auto" data-testid="console-progress-logs">
+            {progressData?.progressLogs && progressData.progressLogs.length > 0 ? (
+              progressData.progressLogs.map((log, idx) => (
+                <div key={idx} className="py-0.5 border-b border-white/5">
+                  {log}
+                </div>
+              ))
+            ) : (
+              <div className="text-muted-foreground">Waiting for progress updates...</div>
+            )}
+          </div>
+          <div className="flex justify-between items-center text-sm text-muted-foreground">
+            <span>
+              {progressData?.startedAt && `Started: ${new Date(progressData.startedAt).toLocaleTimeString()}`}
+            </span>
+            <span>
+              {progressData?.finishedAt 
+                ? `Finished: ${new Date(progressData.finishedAt).toLocaleTimeString()}`
+                : progressData?.status === 'running' 
+                  ? 'Running...' 
+                  : ''}
+            </span>
+          </div>
         </DialogContent>
       </Dialog>
     </div>
