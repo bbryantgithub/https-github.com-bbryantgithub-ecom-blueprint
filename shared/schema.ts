@@ -190,6 +190,11 @@ export const auditFindings = pgTable("audit_findings", {
   autoStatus: text("auto_status").$type<AutoStatus>().default("pending"),
   manualStatus: text("manual_status").$type<FindingStatus>().default("pending"),
   requiresHuman: integer("requires_human").default(0),
+  // Priority matrix fields
+  timeToImplement: text("time_to_implement").$type<"days" | "weeks" | "months">().default("weeks"),
+  cost: text("cost").$type<"low" | "medium" | "high">().default("medium"),
+  priorityScore: integer("priority_score").default(5),
+  priorityCategory: text("priority_category").$type<"quick_win" | "should_do" | "strategic" | "backlog">().default("should_do"),
   reviewerNotes: text("reviewer_notes"),
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),

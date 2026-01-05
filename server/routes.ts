@@ -2016,6 +2016,11 @@ export async function registerRoutes(
             bestTools: masterFeature.bestTools,
           } : null,
           recommendation: f.recommendation,
+          // Priority matrix fields
+          timeToImplement: f.timeToImplement,
+          cost: f.cost,
+          priorityScore: f.priorityScore,
+          priorityCategory: f.priorityCategory,
         };
       });
 

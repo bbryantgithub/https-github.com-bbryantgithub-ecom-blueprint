@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   LogOut, FileText, CheckCircle, XCircle, AlertTriangle, 
   Target, TrendingUp, Shield, Lightbulb, ChevronRight,
-  BarChart3, Building2, Globe, Calendar
+  BarChart3, Building2, Globe, Calendar, Zap
 } from "lucide-react";
 
 type ClientInfo = { id: number; name: string; company: string };
@@ -62,6 +62,10 @@ type Finding = {
     bestTools: string[] | null;
   } | null;
   recommendation: string | null;
+  timeToImplement: string | null;
+  cost: string | null;
+  priorityScore: number | null;
+  priorityCategory: string | null;
 };
 
 export default function ClientPortal() {
@@ -379,13 +383,117 @@ export default function ClientPortal() {
                   </Card>
                 </div>
 
-                <Tabs defaultValue="sectors" className="space-y-4">
+                <Tabs defaultValue="quick-wins" className="space-y-4">
                   <TabsList>
+                    <TabsTrigger value="quick-wins" data-testid="tab-quick-wins">Quick Wins</TabsTrigger>
                     <TabsTrigger value="sectors" data-testid="tab-sectors">Sector Breakdown</TabsTrigger>
                     <TabsTrigger value="findings" data-testid="tab-findings">All Findings</TabsTrigger>
                     <TabsTrigger value="recommendations" data-testid="tab-recommendations">Top Recommendations</TabsTrigger>
                   </TabsList>
                   
+                  <TabsContent value="quick-wins">
+                    <div className="space-y-6">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <Zap className="h-5 w-5 text-yellow-500" />
+                            Quick Wins - Maximum Impact, Minimum Effort
+                          </CardTitle>
+                          <CardDescription>
+                            These high-impact improvements can be implemented quickly at low cost. Start here for the fastest ROI.
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <ScrollArea className="h-[500px]">
+                            <div className="space-y-3">
+                              {findings
+                                .filter(f => !f.passed && f.priorityCategory === 'quick_win')
+                                .sort((a, b) => (b.priorityScore || 0) - (a.priorityScore || 0))
+                                .map((finding) => (
+                                  <div 
+                                    key={finding.id}
+                                    className="p-4 border rounded-lg cursor-pointer hover:bg-yellow-50/50 transition-colors border-yellow-200 bg-yellow-50/30"
+                                    onClick={() => setSelectedFinding(finding)}
+                                    data-testid={`quick-win-${finding.id}`}
+                                  >
+                                    <div className="flex items-start justify-between gap-4">
+                                      <div className="flex items-start gap-3 flex-1">
+                                        <Zap className="h-5 w-5 text-yellow-500 mt-0.5 shrink-0" />
+                                        <div className="flex-1 min-w-0">
+                                          <p className="font-medium">{finding.featureName}</p>
+                                          <p className="text-sm text-muted-foreground">{finding.sector}</p>
+                                        </div>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <Badge className="bg-green-100 text-green-700">{finding.timeToImplement || 'days'}</Badge>
+                                        <Badge className="bg-blue-100 text-blue-700">{finding.cost || 'low'} cost</Badge>
+                                        {finding.impact && (
+                                          <Badge className={getImpactColor(finding.impact)} variant="secondary">
+                                            {finding.impact}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                    </div>
+                                    {finding.fixGuidance?.whyItMatters && (
+                                      <p className="text-sm text-muted-foreground mt-2 ml-8 line-clamp-2">
+                                        {finding.fixGuidance.whyItMatters}
+                                      </p>
+                                    )}
+                                  </div>
+                                ))}
+                              {findings.filter(f => !f.passed && f.priorityCategory === 'quick_win').length === 0 && (
+                                <div className="text-center py-8 text-muted-foreground">
+                                  No quick wins identified - all high-impact items are already implemented!
+                                </div>
+                              )}
+                            </div>
+                          </ScrollArea>
+                        </CardContent>
+                      </Card>
+                      
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <CheckCircle className="h-4 w-4 text-green-500" />
+                              Should Do
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{findings.filter(f => !f.passed && f.priorityCategory === 'should_do').length}</p>
+                            <p className="text-xs text-muted-foreground">Medium priority items</p>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <Target className="h-4 w-4 text-purple-500" />
+                              Strategic
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{findings.filter(f => !f.passed && f.priorityCategory === 'strategic').length}</p>
+                            <p className="text-xs text-muted-foreground">Long-term investments</p>
+                          </CardContent>
+                        </Card>
+                        
+                        <Card>
+                          <CardHeader className="pb-2">
+                            <CardTitle className="text-sm flex items-center gap-2">
+                              <FileText className="h-4 w-4 text-gray-500" />
+                              Backlog
+                            </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                            <p className="text-2xl font-bold">{findings.filter(f => !f.passed && f.priorityCategory === 'backlog').length}</p>
+                            <p className="text-xs text-muted-foreground">Lower priority items</p>
+                          </CardContent>
+                        </Card>
+                      </div>
+                    </div>
+                  </TabsContent>
+
                   <TabsContent value="sectors">
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                       {sectorSummaries.map((sector) => (
