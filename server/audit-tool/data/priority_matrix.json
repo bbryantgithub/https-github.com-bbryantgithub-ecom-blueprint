@@ -1,0 +1,3656 @@
+{
+  "CHK-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "CHK-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-003": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "CHK-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-006": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "CHK-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-010": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "CHK-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-019": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "CHK-020": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-021": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-022": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-023": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "CHK-024": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "CHK-025": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-026": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-027": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-028": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-029": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-030": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-031": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-032": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-033": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-034": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-035": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-036": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-037": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-038": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-039": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-040": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-041": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-042": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-043": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-044": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CHK-045": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MET-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-002": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-003": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-004": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-005": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-006": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MET-007": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MET-008": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "RET-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "RET-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "RET-019": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-017": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-018": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SOC-019": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PAD-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "PAD-002": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "PAD-003": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-004": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-005": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-006": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-007": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-008": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-009": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-010": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-011": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-012": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-013": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-014": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-015": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-016": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-017": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-018": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-019": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-020": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-021": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "PAD-022": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "medium",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEO-002": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEO-003": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEO-004": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEO-005": {
+    "impact": "medium",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-008": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEO-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEO-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEO-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-019": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-020": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-021": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-022": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-023": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-024": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-025": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-026": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-027": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "SEO-028": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "low",
+    "priority_score": 8,
+    "priority_category": "quick_win"
+  },
+  "MER-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MER-002": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "MER-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-019": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-020": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-021": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-022": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-023": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-024": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-025": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-026": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-027": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-028": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-029": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-030": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-031": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "MER-032": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CX-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-017": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-018": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-019": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-020": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-021": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-022": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CX-023": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SRV-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRV-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "high",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "DEL-001": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-019": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-020": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-021": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-022": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-023": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-024": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-025": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-026": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-027": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "DEL-028": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "PRF-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "PRF-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SRC-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SRC-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "CRM-001": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-002": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-003": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-004": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-005": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-006": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-007": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "CRM-008": {
+    "impact": "high",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 5,
+    "priority_category": "should_do"
+  },
+  "REV-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-017": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "REV-018": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "INV-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "INV-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "INV-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "INV-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "INV-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "UX-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-017": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-018": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-019": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-020": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "UX-021": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "SUP-001": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SUP-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "OFR-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "OFR-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "BI-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "LEG-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-002": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-003": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-004": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-005": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-006": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-007": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-008": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-009": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-010": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "LEG-011": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "CWV-001": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CWV-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "ADV-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-006": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-007": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-008": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-009": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-010": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-011": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-012": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-013": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-014": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-015": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-016": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-017": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "ADV-018": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-006": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-007": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-008": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-009": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-010": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-011": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-012": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-013": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-014": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-015": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-016": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-017": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "AI-018": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-001": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-002": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-003": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-004": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-005": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-006": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-007": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-008": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-009": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-010": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-011": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SUS-012": {
+    "impact": "low",
+    "time_to_implement": "months",
+    "cost": "medium",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "VOC-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "VOC-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "I18-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-006": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-007": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-008": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-009": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-010": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-011": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-012": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-013": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-014": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "I18-015": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-006": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-007": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-008": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-009": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "API-010": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "CRO-001": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-016": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-017": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-018": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-019": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "CRO-020": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "OMN-001": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-002": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-003": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-004": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-005": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-006": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-007": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-008": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-009": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-010": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-011": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-012": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-013": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "OMN-014": {
+    "impact": "medium",
+    "time_to_implement": "months",
+    "cost": "high",
+    "priority_score": 4,
+    "priority_category": "strategic"
+  },
+  "SEC-001": {
+    "impact": "high",
+    "time_to_implement": "days",
+    "cost": "low",
+    "priority_score": 9,
+    "priority_category": "quick_win"
+  },
+  "SEC-002": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-003": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-004": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-005": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-006": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-007": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-008": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-009": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-010": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-011": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-012": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-013": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-014": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "SEC-015": {
+    "impact": "high",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 7,
+    "priority_category": "quick_win"
+  },
+  "A11Y-001": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-002": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-003": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-004": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-005": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-006": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-007": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-008": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-009": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-010": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-011": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-012": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-013": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-014": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-015": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-016": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-017": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  },
+  "A11Y-018": {
+    "impact": "medium",
+    "time_to_implement": "weeks",
+    "cost": "medium",
+    "priority_score": 6,
+    "priority_category": "should_do"
+  }
+}

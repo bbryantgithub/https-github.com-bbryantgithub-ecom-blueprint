@@ -41,8 +41,12 @@ class AuditResult:
         self.impact = 'medium'
         self.detected_tools = []
         self.auto_status = 'pending'
-        self.found_selector = None  # Store selector for screenshot annotation
-        self.requires_human = False  # Flag for items needing manual review
+        self.found_selector = None
+        self.requires_human = False
+        self.time_to_implement = 'weeks'
+        self.cost = 'medium'
+        self.priority_score = 5
+        self.priority_category = 'should_do'
     
     def to_dict(self) -> dict:
         return {
@@ -60,6 +64,10 @@ class AuditResult:
             'screenshot': self.screenshot,
             'recommendation': self.recommendation,
             'impact': self.impact,
+            'time_to_implement': self.time_to_implement,
+            'cost': self.cost,
+            'priority_score': self.priority_score,
+            'priority_category': self.priority_category,
             'detected_tools': self.detected_tools,
             'auto_status': self.auto_status,
             'requires_human': self.requires_human,
@@ -78,6 +86,16 @@ class EcomAuditor:
         self.technologies = {}
         self.page_data = {}
         self.start_time = None
+        self.priority_data = self._load_priority_data()
+    
+    def _load_priority_data(self) -> dict:
+        """Load priority matrix data for all features."""
+        priority_path = os.path.join(os.path.dirname(__file__), '..', 'data', 'priority_matrix.json')
+        try:
+            with open(priority_path, 'r') as f:
+                return json.load(f)
+        except:
+            return {}
     
     async def audit(self, url: str) -> dict:
         """Run full audit on the given URL."""
@@ -352,6 +370,12 @@ class EcomAuditor:
             result.tier = tier
             result.max_score = feature.get('scoring', {}).get('max', 0)
             result.impact = feature.get('scoring', {}).get('weight', 'medium')
+            
+            priority = self.priority_data.get(feature_id, {})
+            result.time_to_implement = priority.get('time_to_implement', 'weeks')
+            result.cost = priority.get('cost', 'medium')
+            result.priority_score = priority.get('priority_score', 5)
+            result.priority_category = priority.get('priority_category', 'should_do')
             
             # Run the check
             try:
@@ -1055,6 +1079,17 @@ class EcomAuditor:
         # Generate recommendations
         recommendations = self._generate_recommendations()
         
+        failed_results = [r for r in self.results if not r.passed]
+        quick_wins = [r.to_dict() for r in failed_results if r.priority_category == 'quick_win']
+        should_do = [r.to_dict() for r in failed_results if r.priority_category == 'should_do']
+        strategic = [r.to_dict() for r in failed_results if r.priority_category == 'strategic']
+        backlog = [r.to_dict() for r in failed_results if r.priority_category == 'backlog']
+        
+        radar_chart_data = [
+            {'sector': sector_name, 'score': round(sector_percentages[sector_name], 1)}
+            for sector_name in sorted(sector_percentages.keys())
+        ]
+        
         return {
             'url': self.url,
             'domain': self.domain,
@@ -1077,6 +1112,19 @@ class EcomAuditor:
                     'percentage': sector_percentages[sector_name],
                 }
                 for sector_name in sector_scores
+            },
+            'radar_chart_data': radar_chart_data,
+            'priority_segmentation': {
+                'quick_wins': quick_wins,
+                'should_do': should_do,
+                'strategic': strategic,
+                'backlog': backlog,
+                'summary': {
+                    'quick_wins_count': len(quick_wins),
+                    'should_do_count': len(should_do),
+                    'strategic_count': len(strategic),
+                    'backlog_count': len(backlog),
+                }
             },
             'technologies': self.technologies,
             'results': [r.to_dict() for r in self.results],
