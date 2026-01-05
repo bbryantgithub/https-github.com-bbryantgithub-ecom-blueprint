@@ -16,7 +16,7 @@ const MemoryStoreSession = MemoryStore(session);
 declare module "express-session" {
   interface SessionData {
     userId: string;
-    role: "admin" | "client";
+    role: "admin" | "client" | "auditor";
   }
 }
 
@@ -45,6 +45,42 @@ async function requireClient(req: ClientRequest, res: Response, next: NextFuncti
   }
   
   req.clientId = client.id;
+  next();
+}
+
+// Auditor request interface
+interface AuditorRequest extends Request {
+  auditorId?: string;
+  assignedSectors?: number[];
+}
+
+// Auditor middleware - allows auditors and admins to access auditor routes
+async function requireAuditor(req: AuditorRequest, res: Response, next: NextFunction) {
+  if (!req.session.userId) {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  
+  // Admins can access all auditor routes
+  if (req.session.role === "admin") {
+    req.auditorId = req.session.userId;
+    // Admins can access all sectors
+    const allSectors = await storage.getAllMasterSectors();
+    req.assignedSectors = allSectors.map(s => s.sectorId);
+    return next();
+  }
+  
+  if (req.session.role !== "auditor") {
+    return res.status(401).json({ success: false, error: "Unauthorized" });
+  }
+  
+  // Get assigned sectors for this auditor
+  const assignments = await storage.getSectorAssignmentsByUser(req.session.userId);
+  if (assignments.length === 0) {
+    return res.status(403).json({ success: false, error: "No sectors assigned" });
+  }
+  
+  req.auditorId = req.session.userId;
+  req.assignedSectors = assignments.filter(a => a.isActive === 1).map(a => a.sectorId);
   next();
 }
 
@@ -2097,6 +2133,536 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error serving client screenshot:", error);
       res.status(500).json({ success: false, error: "Failed to serve screenshot" });
+    }
+  });
+
+  // =============================================================================
+  // SECTOR SIGN-OFF WIZARD API ROUTES
+  // =============================================================================
+
+  // Get all sectors with their wizard status (for admin)
+  app.get("/api/admin/wizard/sectors", requireAdmin, async (req, res) => {
+    try {
+      const sectors = await storage.getAllMasterSectors();
+      const signoffs = await storage.getAllSectorSignoffs();
+      const assignments = await storage.getAllSectorAssignments();
+      
+      const sectorData = await Promise.all(sectors.map(async (sector) => {
+        const progress = await storage.getSectorReviewProgress(sector.sectorId);
+        const signoff = signoffs.find(s => s.sectorId === sector.sectorId && s.isReopened === 0);
+        const sectorAssignments = assignments.filter(a => a.sectorId === sector.sectorId && a.isActive === 1);
+        
+        return {
+          ...sector,
+          progress,
+          isSignedOff: !!signoff,
+          signoff: signoff || null,
+          assignedUsers: sectorAssignments.length
+        };
+      }));
+      
+      res.json({ success: true, sectors: sectorData });
+    } catch (error) {
+      console.error("Error fetching wizard sectors:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sectors" });
+    }
+  });
+
+  // Assign user to sector
+  app.post("/api/admin/wizard/sectors/:sectorId/assign", requireAdmin, async (req, res) => {
+    try {
+      const sectorId = parseInt(req.params.sectorId);
+      const { userId, permission } = req.body;
+      
+      if (!userId) {
+        return res.status(400).json({ success: false, error: "User ID required" });
+      }
+      
+      const assignment = await storage.createSectorAssignment({
+        sectorId,
+        userId,
+        permission: permission || "reviewer",
+        assignedBy: req.session.userId,
+        isActive: 1
+      });
+      
+      res.json({ success: true, assignment });
+    } catch (error) {
+      console.error("Error assigning user to sector:", error);
+      res.status(500).json({ success: false, error: "Failed to assign user" });
+    }
+  });
+
+  // Remove user from sector
+  app.delete("/api/admin/wizard/assignments/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSectorAssignment(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing assignment:", error);
+      res.status(500).json({ success: false, error: "Failed to remove assignment" });
+    }
+  });
+
+  // Get all auditors (users with auditor role)
+  app.get("/api/admin/wizard/auditors", requireAdmin, async (req, res) => {
+    try {
+      // For now, get all users and filter by role (could be optimized with direct query)
+      const users = await storage.getAllMasterSectors(); // Placeholder - need to add user list query
+      res.json({ success: true, auditors: [] }); // TODO: Implement proper user listing
+    } catch (error) {
+      console.error("Error fetching auditors:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch auditors" });
+    }
+  });
+
+  // Create auditor user
+  app.post("/api/admin/wizard/auditors", requireAdmin, async (req, res) => {
+    try {
+      const { username, password, email } = req.body;
+      
+      if (!username || !password) {
+        return res.status(400).json({ success: false, error: "Username and password required" });
+      }
+      
+      // Check if username exists
+      const existing = await storage.getUserByUsername(username);
+      if (existing) {
+        return res.status(400).json({ success: false, error: "Username already exists" });
+      }
+      
+      // Hash password and create user
+      const hashedPassword = await bcrypt.hash(password, 10);
+      const user = await storage.createUser({
+        username,
+        password: hashedPassword,
+        role: "auditor",
+        email: email || null
+      });
+      
+      res.json({ success: true, user: { id: user.id, username: user.username, role: user.role } });
+    } catch (error) {
+      console.error("Error creating auditor:", error);
+      res.status(500).json({ success: false, error: "Failed to create auditor" });
+    }
+  });
+
+  // ===== AUDITOR WIZARD ROUTES =====
+
+  // Get assigned sectors for auditor
+  app.get("/api/auditor/sectors", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const sectors = await storage.getAllMasterSectors();
+      const assignedSectors = sectors.filter(s => req.assignedSectors?.includes(s.sectorId));
+      
+      const sectorData = await Promise.all(assignedSectors.map(async (sector) => {
+        const progress = await storage.getSectorReviewProgress(sector.sectorId);
+        const signoff = await storage.getSectorSignoff(sector.sectorId);
+        
+        return {
+          ...sector,
+          progress,
+          isSignedOff: !!signoff && signoff.isReopened === 0,
+          signoff: signoff?.isReopened === 0 ? signoff : null
+        };
+      }));
+      
+      res.json({ success: true, sectors: sectorData });
+    } catch (error) {
+      console.error("Error fetching auditor sectors:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sectors" });
+    }
+  });
+
+  // Get sector wizard data (features to review)
+  app.get("/api/auditor/sectors/:sectorId/wizard", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const sectorId = parseInt(req.params.sectorId);
+      
+      // Check if auditor has access to this sector
+      if (!req.assignedSectors?.includes(sectorId)) {
+        return res.status(403).json({ success: false, error: "Access denied to this sector" });
+      }
+      
+      // Get sector details
+      const sector = await storage.getMasterSectorBySectorId(sectorId);
+      if (!sector) {
+        return res.status(404).json({ success: false, error: "Sector not found" });
+      }
+      
+      // Get all features for this sector
+      const features = await storage.getMasterFeaturesBySector(sectorId);
+      
+      // Get existing reviews
+      const reviews = await storage.getFeatureValidationReviews(sectorId);
+      const reviewMap = new Map(reviews.map(r => [r.featureId, r]));
+      
+      // Get latest validation run results for evidence
+      const validationRuns = await storage.getAllValidationRuns();
+      const latestRun = validationRuns.find(r => r.status === "completed");
+      let validationResults: any[] = [];
+      if (latestRun) {
+        validationResults = await storage.getValidationRunResults(latestRun.id);
+      }
+      const resultMap = new Map(validationResults.map(r => [r.featureId, r]));
+      
+      // Combine features with their review status and validation results
+      const wizardFeatures = features.map((feature, index) => {
+        const review = reviewMap.get(feature.featureId);
+        const validationResult = resultMap.get(feature.featureId);
+        
+        return {
+          stepNumber: index + 1,
+          feature: {
+            id: feature.id,
+            featureId: feature.featureId,
+            name: feature.name,
+            definition: feature.definition,
+            tier: feature.tier,
+            maxScore: feature.maxScore,
+            detectionMethod: feature.detectionMethod,
+            scoringGuidelines: feature.scoringGuidelines
+          },
+          review: review ? {
+            id: review.id,
+            status: review.status,
+            notes: review.notes,
+            evidenceFlags: review.evidenceFlags,
+            linkedIssueId: review.linkedIssueId,
+            reviewedAt: review.reviewedAt
+          } : null,
+          evidence: validationResult ? {
+            screenshotPath: validationResult.screenshotPath,
+            evidenceData: validationResult.evidenceData,
+            score: validationResult.score,
+            testPassed: validationResult.testPassed,
+            executionStatus: validationResult.executionStatus
+          } : null
+        };
+      });
+      
+      // Get progress
+      const progress = await storage.getSectorReviewProgress(sectorId);
+      
+      // Check sign-off status
+      const canSignOff = await storage.canSignOffSector(sectorId);
+      
+      res.json({
+        success: true,
+        sector: {
+          id: sector.id,
+          sectorId: sector.sectorId,
+          name: sector.name,
+          description: sector.description
+        },
+        features: wizardFeatures,
+        progress,
+        canSignOff
+      });
+    } catch (error) {
+      console.error("Error fetching wizard data:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch wizard data" });
+    }
+  });
+
+  // Update feature validation status
+  app.post("/api/auditor/features/:featureId/status", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const { featureId } = req.params;
+      const { sectorId, status, notes, evidenceFlags } = req.body;
+      
+      // Check access
+      if (!req.assignedSectors?.includes(sectorId)) {
+        return res.status(403).json({ success: false, error: "Access denied to this sector" });
+      }
+      
+      // Validate status
+      const validStatuses = ["pending", "accurate", "error", "no_data", "wrong_data", "inaccurate", "wrong_element", "needs_refinement"];
+      if (!validStatuses.includes(status)) {
+        return res.status(400).json({ success: false, error: "Invalid status" });
+      }
+      
+      // Check if review exists
+      let review = await storage.getFeatureValidationReviewByFeature(featureId, sectorId);
+      
+      const oldStatus = review?.status || "pending";
+      
+      if (review) {
+        // Update existing review
+        review = await storage.updateFeatureValidationReview(review.id, {
+          status,
+          notes,
+          evidenceFlags,
+          reviewerId: req.auditorId,
+          reviewedAt: new Date()
+        });
+      } else {
+        // Create new review
+        review = await storage.createFeatureValidationReview({
+          featureId,
+          sectorId,
+          status,
+          notes,
+          evidenceFlags,
+          reviewerId: req.auditorId
+        });
+      }
+      
+      // Create history entry
+      if (oldStatus !== status) {
+        await storage.createFeatureReviewHistory({
+          featureValidationId: review!.id,
+          actorId: req.auditorId,
+          action: "status_change",
+          fromStatus: oldStatus as any,
+          toStatus: status
+        });
+      }
+      
+      res.json({ success: true, review });
+    } catch (error) {
+      console.error("Error updating feature status:", error);
+      res.status(500).json({ success: false, error: "Failed to update status" });
+    }
+  });
+
+  // Flag detection bug from feature review
+  app.post("/api/auditor/features/:featureId/flag-issue", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const { featureId } = req.params;
+      const { sectorId, classification, description, issueType, priority, expectedResult, actualResult } = req.body;
+      
+      // Check access
+      if (!req.assignedSectors?.includes(sectorId)) {
+        return res.status(403).json({ success: false, error: "Access denied" });
+      }
+      
+      // Create detection issue
+      const issue = await storage.createDetectionIssue({
+        featureId,
+        issueType: issueType || "inaccurate",
+        classification,
+        pipelineStage: "flagged",
+        description,
+        priority: priority || "medium",
+        expectedResult,
+        actualResult,
+        createdBy: req.auditorId
+      });
+      
+      // Link to feature validation review if exists
+      const review = await storage.getFeatureValidationReviewByFeature(featureId, sectorId);
+      if (review) {
+        await storage.updateFeatureValidationReview(review.id, {
+          linkedIssueId: issue.id
+        });
+      }
+      
+      // Create initial event
+      await storage.createDetectionIssueEvent({
+        issueId: issue.id,
+        actorId: req.auditorId,
+        toStage: "flagged",
+        notes: "Issue flagged during sector review"
+      });
+      
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error flagging issue:", error);
+      res.status(500).json({ success: false, error: "Failed to flag issue" });
+    }
+  });
+
+  // Sign off sector
+  app.post("/api/auditor/sectors/:sectorId/signoff", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const sectorId = parseInt(req.params.sectorId);
+      const { notes } = req.body;
+      
+      // Check access
+      if (!req.assignedSectors?.includes(sectorId)) {
+        return res.status(403).json({ success: false, error: "Access denied" });
+      }
+      
+      // Check if can sign off
+      const { canSignOff, blockers } = await storage.canSignOffSector(sectorId);
+      if (!canSignOff) {
+        return res.status(400).json({ success: false, error: "Cannot sign off sector", blockers });
+      }
+      
+      // Get progress for summary
+      const progress = await storage.getSectorReviewProgress(sectorId);
+      
+      // Create sign-off record
+      const signoff = await storage.createSectorSignoff({
+        sectorId,
+        reviewerId: req.auditorId!,
+        signoffNotes: notes,
+        totalFeatures: progress.total,
+        accurateCount: progress.accurate,
+        issueCount: progress.issues
+      });
+      
+      res.json({ success: true, signoff });
+    } catch (error) {
+      console.error("Error signing off sector:", error);
+      res.status(500).json({ success: false, error: "Failed to sign off sector" });
+    }
+  });
+
+  // Reopen signed-off sector (admin only)
+  app.post("/api/admin/wizard/sectors/:sectorId/reopen", requireAdmin, async (req, res) => {
+    try {
+      const sectorId = parseInt(req.params.sectorId);
+      const { reason } = req.body;
+      
+      if (!reason) {
+        return res.status(400).json({ success: false, error: "Reason required" });
+      }
+      
+      const signoff = await storage.getSectorSignoff(sectorId);
+      if (!signoff || signoff.isReopened === 1) {
+        return res.status(400).json({ success: false, error: "No active sign-off found" });
+      }
+      
+      const updated = await storage.reopenSectorSignoff(signoff.id, req.session.userId!, reason);
+      res.json({ success: true, signoff: updated });
+    } catch (error) {
+      console.error("Error reopening sector:", error);
+      res.status(500).json({ success: false, error: "Failed to reopen sector" });
+    }
+  });
+
+  // Get detection issues for developer queue
+  app.get("/api/admin/wizard/issues", requireAdmin, async (req, res) => {
+    try {
+      const issues = await storage.getAllDetectionIssues();
+      
+      // Enrich with feature details
+      const enrichedIssues = await Promise.all(issues.map(async (issue) => {
+        const feature = await storage.getMasterFeatureByFeatureId(issue.featureId);
+        return {
+          ...issue,
+          featureName: feature?.name || issue.featureId,
+          sectorId: feature?.sectorId
+        };
+      }));
+      
+      res.json({ success: true, issues: enrichedIssues });
+    } catch (error) {
+      console.error("Error fetching issues:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch issues" });
+    }
+  });
+
+  // Update issue pipeline stage
+  app.patch("/api/admin/wizard/issues/:id/stage", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { stage, notes, assignedTo } = req.body;
+      
+      // Update pipeline stage
+      const issue = await storage.updateDetectionIssuePipelineStage(id, stage, req.session.userId!, notes);
+      
+      // Update assigned developer if provided
+      if (assignedTo !== undefined) {
+        await storage.updateDetectionIssue(id, { assignedTo });
+      }
+      
+      res.json({ success: true, issue });
+    } catch (error) {
+      console.error("Error updating issue stage:", error);
+      res.status(500).json({ success: false, error: "Failed to update issue" });
+    }
+  });
+
+  // Get issue history/events
+  app.get("/api/admin/wizard/issues/:id/events", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const events = await storage.getDetectionIssueEvents(id);
+      res.json({ success: true, events });
+    } catch (error) {
+      console.error("Error fetching issue events:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch events" });
+    }
+  });
+
+  // Single feature retest
+  app.post("/api/admin/wizard/issues/:id/retest", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { targetUrl } = req.body;
+      
+      const issue = await storage.getDetectionIssue(id);
+      if (!issue) {
+        return res.status(404).json({ success: false, error: "Issue not found" });
+      }
+      
+      // Update stage to retesting
+      await storage.updateDetectionIssuePipelineStage(id, "retesting", req.session.userId!, "Starting retest");
+      
+      // TODO: Implement single-feature retest using runValidationScan with filtered features
+      // For now, mark as pending_retest
+      await storage.updateDetectionIssue(id, {
+        retestCount: (issue.retestCount || 0) + 1,
+        lastRetestAt: new Date()
+      });
+      
+      res.json({ success: true, message: "Retest initiated" });
+    } catch (error) {
+      console.error("Error initiating retest:", error);
+      res.status(500).json({ success: false, error: "Failed to initiate retest" });
+    }
+  });
+
+  // Get overall wizard progress (admin dashboard)
+  app.get("/api/admin/wizard/progress", requireAdmin, async (req, res) => {
+    try {
+      const sectors = await storage.getAllMasterSectors();
+      const signoffs = await storage.getAllSectorSignoffs();
+      const issues = await storage.getAllDetectionIssues();
+      
+      // Calculate totals
+      let totalFeatures = 0;
+      let totalReviewed = 0;
+      let totalAccurate = 0;
+      let totalIssues = 0;
+      
+      for (const sector of sectors) {
+        const progress = await storage.getSectorReviewProgress(sector.sectorId);
+        totalFeatures += progress.total;
+        totalReviewed += progress.reviewed;
+        totalAccurate += progress.accurate;
+        totalIssues += progress.issues;
+      }
+      
+      const signedOffCount = new Set(
+        signoffs.filter(s => s.isReopened === 0).map(s => s.sectorId)
+      ).size;
+      
+      const openIssues = issues.filter(i => 
+        !["closed", "verified", "wont_fix", "by_design", "duplicate"].includes(i.pipelineStage || "flagged")
+      );
+      
+      res.json({
+        success: true,
+        progress: {
+          totalSectors: sectors.length,
+          signedOffSectors: signedOffCount,
+          totalFeatures,
+          reviewedFeatures: totalReviewed,
+          accurateFeatures: totalAccurate,
+          featuresWithIssues: totalIssues,
+          openBugs: openIssues.length,
+          criticalBugs: openIssues.filter(i => i.priority === "critical").length,
+          completionPercentage: totalFeatures > 0 ? Math.round((totalReviewed / totalFeatures) * 100) : 0
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching wizard progress:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch progress" });
     }
   });
 

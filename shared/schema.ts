@@ -3,8 +3,8 @@ import { pgTable, text, varchar, serial, timestamp, integer, jsonb } from "drizz
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-// User roles
-export const userRoleEnum = z.enum(["admin", "client"]);
+// User roles - admin, client, auditor (for sector review)
+export const userRoleEnum = z.enum(["admin", "client", "auditor"]);
 export type UserRole = z.infer<typeof userRoleEnum>;
 
 export const users = pgTable("users", {
@@ -484,6 +484,8 @@ export const detectionIssues = pgTable("detection_issues", {
   auditId: integer("audit_id"),
   targetUrl: text("target_url"),
   issueType: text("issue_type").$type<"false_positive" | "false_negative" | "no_data" | "inaccurate" | "timeout" | "other">().notNull(),
+  classification: text("classification").$type<IssueClassification>(),
+  pipelineStage: text("pipeline_stage").$type<IssuePipelineStage>().default("flagged"),
   status: text("status").$type<DetectionIssueStatus>().default("flagged").notNull(),
   description: text("description").notNull(),
   expectedResult: text("expected_result"),
@@ -491,9 +493,13 @@ export const detectionIssues = pgTable("detection_issues", {
   evidenceUrl: text("evidence_url"),
   priority: text("priority").$type<"low" | "medium" | "high" | "critical">().default("medium"),
   assignedTo: text("assigned_to"),
+  detectorReference: text("detector_reference"),
   fixNotes: text("fix_notes"),
+  retestCount: integer("retest_count").default(0),
+  lastRetestAt: timestamp("last_retest_at"),
   resolvedAt: timestamp("resolved_at"),
   createdBy: text("created_by"),
+  linkedValidationReviewId: integer("linked_validation_review_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -650,3 +656,173 @@ export const insertTestRefinementSchema = createInsertSchema(testRefinements).om
 
 export type InsertTestRefinement = z.infer<typeof insertTestRefinementSchema>;
 export type TestRefinement = typeof testRefinements.$inferSelect;
+
+// =============================================================================
+// SECTOR SIGN-OFF WIZARD SYSTEM
+// =============================================================================
+
+// Sector assignment permissions
+export const sectorPermissionEnum = z.enum(["owner", "reviewer", "observer"]);
+export type SectorPermission = z.infer<typeof sectorPermissionEnum>;
+
+// Feature validation review status - granular failure reasons
+export const featureValidationStatusEnum = z.enum([
+  "pending",          // Not yet reviewed
+  "accurate",         // Detection is correct
+  "error",            // Technical error during detection
+  "no_data",          // No evidence captured
+  "wrong_data",       // Evidence captured but incorrect
+  "inaccurate",       // Detection logic is flawed
+  "wrong_element",    // Looking at wrong DOM element
+  "needs_refinement"  // Works but could be improved
+]);
+export type FeatureValidationStatus = z.infer<typeof featureValidationStatusEnum>;
+
+// Bug classification for detection issues
+export const issueClassificationEnum = z.enum([
+  "selector_issue",   // Wrong CSS/XPath selector
+  "pattern_issue",    // Regex or string pattern incorrect
+  "timing_issue",     // Element loads async, detector runs too early
+  "anti_bot",         // Site blocks automated detection
+  "logic_error",      // Detection logic fundamentally flawed
+  "missing_fallback", // Primary method fails, no backup
+  "scope_wrong"       // Checking wrong page/section
+]);
+export type IssueClassification = z.infer<typeof issueClassificationEnum>;
+
+// Extended issue pipeline stages
+export const issuePipelineStageEnum = z.enum([
+  "flagged",          // User flagged as not working
+  "assigned",         // Assigned to developer
+  "in_progress",      // Developer working on fix
+  "fix_implemented",  // Fix code written
+  "pending_retest",   // Ready for re-testing
+  "retesting",        // Re-test in progress
+  "verified",         // Fix verified working
+  "closed",           // Issue resolved
+  "wont_fix",         // Not fixable or by design
+  "duplicate",        // Duplicate of another issue
+  "by_design"         // Working as intended
+]);
+export type IssuePipelineStage = z.infer<typeof issuePipelineStageEnum>;
+
+// Sector Assignments - Who can review which sectors
+export const sectorAssignments = pgTable("sector_assignments", {
+  id: serial("id").primaryKey(),
+  sectorId: integer("sector_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  permission: text("permission").$type<SectorPermission>().default("reviewer").notNull(),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+  isActive: integer("is_active").default(1).notNull(),
+});
+
+export const insertSectorAssignmentSchema = createInsertSchema(sectorAssignments).omit({
+  id: true,
+  assignedAt: true,
+});
+
+export type InsertSectorAssignment = z.infer<typeof insertSectorAssignmentSchema>;
+export type SectorAssignment = typeof sectorAssignments.$inferSelect;
+
+// Feature Validation Reviews - Per-feature review status in wizard
+export const featureValidationReviews = pgTable("feature_validation_reviews", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull(),
+  sectorId: integer("sector_id").notNull(),
+  validationRunId: integer("validation_run_id"),
+  reviewerId: varchar("reviewer_id").references(() => users.id),
+  status: text("status").$type<FeatureValidationStatus>().default("pending").notNull(),
+  notes: text("notes"),
+  evidenceFlags: jsonb("evidence_flags").$type<{
+    hasScreenshot: boolean;
+    hasStructuredData: boolean;
+    screenshotValid: boolean;
+    dataAccurate: boolean;
+  }>(),
+  linkedIssueId: integer("linked_issue_id"),
+  isLocked: integer("is_locked").default(0).notNull(),
+  lockedAt: timestamp("locked_at"),
+  lockedBy: varchar("locked_by").references(() => users.id),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFeatureValidationReviewSchema = createInsertSchema(featureValidationReviews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  lockedAt: true,
+  reviewedAt: true,
+});
+
+export type InsertFeatureValidationReview = z.infer<typeof insertFeatureValidationReviewSchema>;
+export type FeatureValidationReview = typeof featureValidationReviews.$inferSelect;
+
+// Sector Sign-offs - Formal sector completion records
+export const sectorSignoffs = pgTable("sector_signoffs", {
+  id: serial("id").primaryKey(),
+  sectorId: integer("sector_id").notNull(),
+  reviewerId: varchar("reviewer_id").notNull().references(() => users.id),
+  validationRunId: integer("validation_run_id"),
+  signedOffAt: timestamp("signed_off_at").defaultNow().notNull(),
+  signoffNotes: text("signoff_notes"),
+  totalFeatures: integer("total_features").default(0).notNull(),
+  accurateCount: integer("accurate_count").default(0).notNull(),
+  issueCount: integer("issue_count").default(0).notNull(),
+  isReopened: integer("is_reopened").default(0).notNull(),
+  reopenedBy: varchar("reopened_by").references(() => users.id),
+  reopenedReason: text("reopened_reason"),
+  reopenedAt: timestamp("reopened_at"),
+});
+
+export const insertSectorSignoffSchema = createInsertSchema(sectorSignoffs).omit({
+  id: true,
+  signedOffAt: true,
+  reopenedAt: true,
+});
+
+export type InsertSectorSignoff = z.infer<typeof insertSectorSignoffSchema>;
+export type SectorSignoff = typeof sectorSignoffs.$inferSelect;
+
+// Feature Review History - Audit trail of all review actions
+export const featureReviewHistory = pgTable("feature_review_history", {
+  id: serial("id").primaryKey(),
+  featureValidationId: integer("feature_validation_id").notNull(),
+  actorId: varchar("actor_id").references(() => users.id),
+  action: text("action").$type<"status_change" | "comment" | "reopen" | "lock" | "unlock" | "flag_issue">().notNull(),
+  fromStatus: text("from_status").$type<FeatureValidationStatus>(),
+  toStatus: text("to_status").$type<FeatureValidationStatus>(),
+  payload: jsonb("payload").$type<Record<string, any>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFeatureReviewHistorySchema = createInsertSchema(featureReviewHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFeatureReviewHistory = z.infer<typeof insertFeatureReviewHistorySchema>;
+export type FeatureReviewHistory = typeof featureReviewHistory.$inferSelect;
+
+// Detection Issue Events - Track issue lifecycle transitions
+export const detectionIssueEvents = pgTable("detection_issue_events", {
+  id: serial("id").primaryKey(),
+  issueId: integer("issue_id").notNull().references(() => detectionIssues.id),
+  actorId: varchar("actor_id").references(() => users.id),
+  fromStage: text("from_stage").$type<IssuePipelineStage>(),
+  toStage: text("to_stage").$type<IssuePipelineStage>().notNull(),
+  notes: text("notes"),
+  retestRunId: integer("retest_run_id"),
+  retestResult: text("retest_result").$type<"pass" | "fail" | "error">(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertDetectionIssueEventSchema = createInsertSchema(detectionIssueEvents).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertDetectionIssueEvent = z.infer<typeof insertDetectionIssueEventSchema>;
+export type DetectionIssueEvent = typeof detectionIssueEvents.$inferSelect;

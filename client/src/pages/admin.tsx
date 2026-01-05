@@ -5277,6 +5277,600 @@ function MasterConfigPanel() {
   );
 }
 
+// =============================================================================
+// SECTOR SIGN-OFF WIZARD PANEL
+// =============================================================================
+
+type WizardSector = {
+  id: number;
+  sectorId: number;
+  name: string;
+  description: string | null;
+  isActive: number;
+  progress: {
+    total: number;
+    reviewed: number;
+    accurate: number;
+    issues: number;
+    pending: number;
+  };
+  isSignedOff: boolean;
+  signoff: any | null;
+  assignedUsers: number;
+};
+
+type WizardFeature = {
+  stepNumber: number;
+  feature: {
+    id: number;
+    featureId: string;
+    name: string;
+    definition: string | null;
+    tier: string | null;
+    maxScore: number | null;
+    detectionMethod: any;
+    scoringGuidelines: any;
+  };
+  review: {
+    id: number;
+    status: string;
+    notes: string | null;
+    evidenceFlags: any;
+    linkedIssueId: number | null;
+    reviewedAt: string | null;
+  } | null;
+  evidence: {
+    screenshotPath: string | null;
+    evidenceData: any;
+    score: number | null;
+    testPassed: number | null;
+    executionStatus: string;
+  } | null;
+};
+
+function SectorWizardPanel() {
+  const queryClient = useQueryClient();
+  const [selectedSector, setSelectedSector] = useState<number | null>(null);
+  const [currentStep, setCurrentStep] = useState(0);
+  const [reviewNotes, setReviewNotes] = useState("");
+  const [showFlagDialog, setShowFlagDialog] = useState(false);
+  const [flagData, setFlagData] = useState({
+    classification: "",
+    description: "",
+    priority: "medium"
+  });
+
+  const validationStatuses = [
+    { value: "accurate", label: "Accurate", color: "bg-green-500", icon: CheckCircle },
+    { value: "error", label: "Error", color: "bg-red-500", icon: XCircle },
+    { value: "no_data", label: "No Data", color: "bg-yellow-500", icon: AlertTriangle },
+    { value: "wrong_data", label: "Wrong Data", color: "bg-orange-500", icon: AlertCircle },
+    { value: "inaccurate", label: "Inaccurate", color: "bg-red-400", icon: XCircle },
+    { value: "wrong_element", label: "Wrong Element", color: "bg-purple-500", icon: Target },
+    { value: "needs_refinement", label: "Needs Refinement", color: "bg-blue-500", icon: Settings }
+  ];
+
+  const issueClassifications = [
+    { value: "selector_issue", label: "Selector Issue" },
+    { value: "pattern_issue", label: "Pattern Issue" },
+    { value: "timing_issue", label: "Timing Issue" },
+    { value: "anti_bot", label: "Anti-Bot Blocked" },
+    { value: "logic_error", label: "Logic Error" },
+    { value: "missing_fallback", label: "Missing Fallback" },
+    { value: "scope_wrong", label: "Wrong Scope" }
+  ];
+
+  // Fetch wizard sectors
+  const { data: sectorsData, isLoading: sectorsLoading } = useQuery({
+    queryKey: ["wizard-sectors"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/wizard/sectors");
+      const data = await res.json();
+      return data.success ? data.sectors as WizardSector[] : [];
+    }
+  });
+
+  // Fetch wizard progress
+  const { data: progressData } = useQuery({
+    queryKey: ["wizard-progress"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/wizard/progress");
+      const data = await res.json();
+      return data.success ? data.progress : null;
+    }
+  });
+
+  // Fetch sector wizard data when sector selected
+  const { data: wizardData, isLoading: wizardLoading } = useQuery({
+    queryKey: ["sector-wizard", selectedSector],
+    queryFn: async () => {
+      if (!selectedSector) return null;
+      const res = await fetch(`/api/auditor/sectors/${selectedSector}/wizard`);
+      const data = await res.json();
+      return data.success ? data : null;
+    },
+    enabled: !!selectedSector
+  });
+
+  // Update feature status mutation
+  const updateStatusMutation = useMutation({
+    mutationFn: async ({ featureId, status, notes }: { featureId: string; status: string; notes: string }) => {
+      const res = await fetch(`/api/auditor/features/${featureId}/status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sectorId: selectedSector, status, notes })
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sector-wizard", selectedSector] });
+      queryClient.invalidateQueries({ queryKey: ["wizard-sectors"] });
+      queryClient.invalidateQueries({ queryKey: ["wizard-progress"] });
+      setReviewNotes("");
+      // Move to next step if not at end
+      if (wizardData?.features && currentStep < wizardData.features.length - 1) {
+        setCurrentStep(currentStep + 1);
+      }
+    }
+  });
+
+  // Flag issue mutation
+  const flagIssueMutation = useMutation({
+    mutationFn: async (data: { featureId: string; classification: string; description: string; priority: string }) => {
+      const res = await fetch(`/api/auditor/features/${data.featureId}/flag-issue`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          sectorId: selectedSector, 
+          classification: data.classification,
+          description: data.description,
+          priority: data.priority,
+          issueType: "inaccurate"
+        })
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["sector-wizard", selectedSector] });
+      setShowFlagDialog(false);
+      setFlagData({ classification: "", description: "", priority: "medium" });
+    }
+  });
+
+  // Sign off sector mutation
+  const signOffMutation = useMutation({
+    mutationFn: async (notes: string) => {
+      const res = await fetch(`/api/auditor/sectors/${selectedSector}/signoff`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ notes })
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["wizard-sectors"] });
+      queryClient.invalidateQueries({ queryKey: ["wizard-progress"] });
+      setSelectedSector(null);
+    }
+  });
+
+  const currentFeature: WizardFeature | null = wizardData?.features?.[currentStep] || null;
+
+  // Render sector list view
+  if (!selectedSector) {
+    return (
+      <div className="space-y-6">
+        {/* Progress Overview */}
+        {progressData && (
+          <Card className="border-white/10 bg-gradient-to-r from-primary/10 to-transparent">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardCheck className="w-5 h-5" />
+                Sector Sign-Off Progress
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold">{progressData.signedOffSectors}/{progressData.totalSectors}</div>
+                  <div className="text-xs text-muted-foreground">Sectors Signed Off</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold">{progressData.completionPercentage}%</div>
+                  <div className="text-xs text-muted-foreground">Features Reviewed</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold text-green-400">{progressData.accurateFeatures}</div>
+                  <div className="text-xs text-muted-foreground">Accurate</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold text-yellow-400">{progressData.featuresWithIssues}</div>
+                  <div className="text-xs text-muted-foreground">Issues Found</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold text-blue-400">{progressData.totalFeatures - progressData.reviewedFeatures}</div>
+                  <div className="text-xs text-muted-foreground">Pending Review</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold text-orange-400">{progressData.openBugs}</div>
+                  <div className="text-xs text-muted-foreground">Open Bugs</div>
+                </div>
+                <div className="text-center p-3 bg-card/50 rounded-lg">
+                  <div className="text-2xl font-bold text-red-400">{progressData.criticalBugs}</div>
+                  <div className="text-xs text-muted-foreground">Critical Bugs</div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Sector Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {sectorsLoading ? (
+            <div className="col-span-full flex justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin" />
+            </div>
+          ) : (
+            sectorsData?.map((sector) => (
+              <Card 
+                key={sector.sectorId}
+                className={`border-white/10 cursor-pointer transition-all hover:border-primary/50 ${
+                  sector.isSignedOff ? 'bg-green-500/5 border-green-500/30' : ''
+                }`}
+                onClick={() => setSelectedSector(sector.sectorId)}
+                data-testid={`sector-card-${sector.sectorId}`}
+              >
+                <CardHeader className="pb-2">
+                  <div className="flex items-center justify-between">
+                    <CardTitle className="text-lg">{sector.name}</CardTitle>
+                    {sector.isSignedOff && (
+                      <Badge className="bg-green-500/20 text-green-400">
+                        <CheckCircle className="w-3 h-3 mr-1" />
+                        Signed Off
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{sector.description}</p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span>Progress</span>
+                      <span>{sector.progress.reviewed}/{sector.progress.total} features</span>
+                    </div>
+                    <div className="h-2 bg-white/10 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-primary transition-all"
+                        style={{ width: `${sector.progress.total > 0 ? (sector.progress.reviewed / sector.progress.total * 100) : 0}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span className="text-green-400">{sector.progress.accurate} accurate</span>
+                      <span className="text-yellow-400">{sector.progress.issues} issues</span>
+                      <span className="text-blue-400">{sector.progress.pending} pending</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Render wizard view for selected sector
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="ghost" onClick={() => { setSelectedSector(null); setCurrentStep(0); }}>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Sectors
+          </Button>
+          <div>
+            <h2 className="text-xl font-bold">{wizardData?.sector?.name}</h2>
+            <p className="text-sm text-muted-foreground">
+              Step {currentStep + 1} of {wizardData?.features?.length || 0} features
+            </p>
+          </div>
+        </div>
+        
+        <div className="flex items-center gap-4">
+          {/* Progress */}
+          <div className="text-sm">
+            <span className="text-green-400">{wizardData?.progress?.accurate || 0} accurate</span>
+            {" / "}
+            <span className="text-yellow-400">{wizardData?.progress?.issues || 0} issues</span>
+            {" / "}
+            <span className="text-blue-400">{wizardData?.progress?.pending || 0} pending</span>
+          </div>
+          
+          {/* Sign Off Button */}
+          <Button
+            onClick={() => signOffMutation.mutate("Sector review complete")}
+            disabled={!wizardData?.canSignOff?.canSignOff || signOffMutation.isPending}
+            className="bg-green-600 hover:bg-green-700"
+          >
+            {signOffMutation.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <CheckCircle className="w-4 h-4 mr-2" />
+            )}
+            Sign Off Sector
+          </Button>
+        </div>
+      </div>
+
+      {/* Sign-off blockers */}
+      {wizardData?.canSignOff?.blockers?.length > 0 && (
+        <Card className="border-yellow-500/50 bg-yellow-500/5">
+          <CardContent className="py-3">
+            <div className="flex items-center gap-2 text-yellow-400">
+              <AlertTriangle className="w-4 h-4" />
+              <span className="font-medium">Cannot sign off:</span>
+              <span>{wizardData.canSignOff.blockers.join(", ")}</span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {wizardLoading ? (
+        <div className="flex justify-center py-8">
+          <Loader2 className="w-8 h-8 animate-spin" />
+        </div>
+      ) : currentFeature ? (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {/* Feature List (Left) */}
+          <Card className="border-white/10 lg:col-span-1">
+            <CardHeader className="py-3">
+              <CardTitle className="text-sm">Features</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <ScrollArea className="h-[500px]">
+                {wizardData?.features?.map((f: WizardFeature, idx: number) => {
+                  const statusInfo = f.review?.status ? validationStatuses.find(s => s.value === f.review?.status) : null;
+                  return (
+                    <div
+                      key={f.feature.featureId}
+                      className={`p-3 border-b border-white/5 cursor-pointer hover:bg-white/5 flex items-center gap-2 ${
+                        idx === currentStep ? 'bg-primary/10 border-l-2 border-l-primary' : ''
+                      }`}
+                      onClick={() => setCurrentStep(idx)}
+                    >
+                      <div className={`w-6 h-6 rounded-full flex items-center justify-center text-xs ${
+                        statusInfo ? statusInfo.color : 'bg-white/10'
+                      }`}>
+                        {idx + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm truncate">{f.feature.name}</div>
+                        <div className="text-xs text-muted-foreground">{f.feature.tier}</div>
+                      </div>
+                      {f.review?.linkedIssueId && (
+                        <Flag className="w-4 h-4 text-red-400" />
+                      )}
+                    </div>
+                  );
+                })}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+
+          {/* Feature Detail (Middle) */}
+          <Card className="border-white/10 lg:col-span-2">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Badge variant="outline" className="mb-2">{currentFeature.feature.tier}</Badge>
+                  <CardTitle>{currentFeature.feature.name}</CardTitle>
+                  <p className="text-sm text-muted-foreground mt-1">{currentFeature.feature.featureId}</p>
+                </div>
+                {currentFeature.review?.status && (
+                  <Badge className={validationStatuses.find(s => s.value === currentFeature.review?.status)?.color}>
+                    {currentFeature.review.status}
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {/* Definition */}
+              <div>
+                <Label className="text-xs text-muted-foreground">Definition</Label>
+                <p className="text-sm">{currentFeature.feature.definition || "No definition available"}</p>
+              </div>
+
+              {/* Evidence */}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-xs text-muted-foreground">Execution Status</Label>
+                  <div className="flex items-center gap-2 mt-1">
+                    {currentFeature.evidence?.executionStatus === "success" ? (
+                      <CheckCircle className="w-4 h-4 text-green-400" />
+                    ) : currentFeature.evidence?.executionStatus === "error" ? (
+                      <XCircle className="w-4 h-4 text-red-400" />
+                    ) : (
+                      <Circle className="w-4 h-4 text-gray-400" />
+                    )}
+                    <span className="text-sm">{currentFeature.evidence?.executionStatus || "Not run"}</span>
+                  </div>
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground">Score</Label>
+                  <p className="text-lg font-bold">
+                    {currentFeature.evidence?.score ?? "N/A"} / {currentFeature.feature.maxScore || 10}
+                  </p>
+                </div>
+              </div>
+
+              {/* Screenshot */}
+              {currentFeature.evidence?.screenshotPath && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">Screenshot</Label>
+                  <div className="mt-1 border border-white/10 rounded-lg overflow-hidden">
+                    <img 
+                      src={`/api/screenshots/${currentFeature.evidence.screenshotPath}`}
+                      alt="Evidence screenshot"
+                      className="w-full max-h-64 object-contain bg-black"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "";
+                        (e.target as HTMLImageElement).alt = "Screenshot not available";
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Evidence Data */}
+              {currentFeature.evidence?.evidenceData && (
+                <div>
+                  <Label className="text-xs text-muted-foreground">Evidence Data</Label>
+                  <pre className="mt-1 p-3 bg-black/20 rounded-lg text-xs overflow-auto max-h-32">
+                    {JSON.stringify(currentFeature.evidence.evidenceData, null, 2)}
+                  </pre>
+                </div>
+              )}
+
+              {/* Review Notes */}
+              <div>
+                <Label className="text-xs text-muted-foreground">Review Notes</Label>
+                <Textarea
+                  value={reviewNotes || currentFeature.review?.notes || ""}
+                  onChange={(e) => setReviewNotes(e.target.value)}
+                  placeholder="Add notes about this feature's detection accuracy..."
+                  className="mt-1"
+                />
+              </div>
+
+              {/* Status Buttons */}
+              <div className="space-y-3">
+                <Label className="text-xs text-muted-foreground">Set Validation Status</Label>
+                <div className="flex flex-wrap gap-2">
+                  {validationStatuses.map((status) => (
+                    <Button
+                      key={status.value}
+                      variant={currentFeature.review?.status === status.value ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => updateStatusMutation.mutate({
+                        featureId: currentFeature.feature.featureId,
+                        status: status.value,
+                        notes: reviewNotes || currentFeature.review?.notes || ""
+                      })}
+                      disabled={updateStatusMutation.isPending}
+                      className={currentFeature.review?.status === status.value ? status.color : ""}
+                    >
+                      <status.icon className="w-3 h-3 mr-1" />
+                      {status.label}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Flag Issue Button */}
+              <div className="pt-2 border-t border-white/10">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowFlagDialog(true)}
+                  className="text-red-400 border-red-400/50 hover:bg-red-400/10"
+                >
+                  <Flag className="w-4 h-4 mr-2" />
+                  Flag Detection Bug
+                </Button>
+              </div>
+
+              {/* Navigation */}
+              <div className="flex justify-between pt-4 border-t border-white/10">
+                <Button
+                  variant="outline"
+                  onClick={() => setCurrentStep(Math.max(0, currentStep - 1))}
+                  disabled={currentStep === 0}
+                >
+                  <ArrowLeft className="w-4 h-4 mr-2" />
+                  Previous
+                </Button>
+                <Button
+                  onClick={() => setCurrentStep(Math.min((wizardData?.features?.length || 1) - 1, currentStep + 1))}
+                  disabled={currentStep >= (wizardData?.features?.length || 1) - 1}
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4 ml-2" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="text-center py-8 text-muted-foreground">
+          No features found for this sector
+        </div>
+      )}
+
+      {/* Flag Issue Dialog */}
+      <Dialog open={showFlagDialog} onOpenChange={setShowFlagDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Flag Detection Bug</DialogTitle>
+            <DialogDescription>
+              Report an issue with the detection mechanism for this feature
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Classification</Label>
+              <Select value={flagData.classification} onValueChange={(v) => setFlagData({...flagData, classification: v})}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select issue type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {issueClassifications.map((c) => (
+                    <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Priority</Label>
+              <Select value={flagData.priority} onValueChange={(v) => setFlagData({...flagData, priority: v})}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="low">Low</SelectItem>
+                  <SelectItem value="medium">Medium</SelectItem>
+                  <SelectItem value="high">High</SelectItem>
+                  <SelectItem value="critical">Critical</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Description</Label>
+              <Textarea
+                value={flagData.description}
+                onChange={(e) => setFlagData({...flagData, description: e.target.value})}
+                placeholder="Describe the issue in detail..."
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setShowFlagDialog(false)}>Cancel</Button>
+              <Button
+                onClick={() => flagIssueMutation.mutate({
+                  featureId: currentFeature!.feature.featureId,
+                  ...flagData
+                })}
+                disabled={!flagData.classification || !flagData.description || flagIssueMutation.isPending}
+              >
+                {flagIssueMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Flag Issue"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -5353,6 +5947,10 @@ export default function AdminPage() {
               <FlaskConical className="w-4 h-4" />
               Test Validator
             </TabsTrigger>
+            <TabsTrigger value="sector-wizard" className="flex items-center gap-2" data-testid="tab-sector-wizard">
+              <ClipboardCheck className="w-4 h-4" />
+              Sector Wizard
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -5399,6 +5997,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <TestValidatorPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="sector-wizard">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <SectorWizardPanel />
               </CardContent>
             </Card>
           </TabsContent>
