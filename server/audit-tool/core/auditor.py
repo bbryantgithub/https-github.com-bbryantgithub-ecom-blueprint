@@ -741,8 +741,9 @@ class EcomAuditor:
             api_url += f"&key={api_key}"
         
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.get(api_url, timeout=60) as response:
+            timeout = aiohttp.ClientTimeout(total=120)  # 2 minutes for complex sites
+            async with aiohttp.ClientSession(timeout=timeout) as session:
+                async with session.get(api_url) as response:
                     if response.status == 200:
                         data = await response.json()
                         

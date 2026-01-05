@@ -2277,7 +2277,7 @@ SECTOR_06_SEO = {
             'best_tools': ['PageSpeed Insights', 'GTmetrix'],
             'detection_method': {
                 'type': 'api',
-                'check': 'PageSpeed Insights API',
+                'source': 'PageSpeed Insights API',
             },
             'scoring': {'max': 9, 'weight': 'critical'},
             'tier': 'T1-AUTO',
