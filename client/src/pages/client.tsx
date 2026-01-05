@@ -387,6 +387,7 @@ export default function ClientPortal() {
                 <Tabs defaultValue="quick-wins" className="space-y-4">
                   <TabsList>
                     <TabsTrigger value="quick-wins" data-testid="tab-quick-wins">Quick Wins</TabsTrigger>
+                    <TabsTrigger value="action-plan" data-testid="tab-action-plan">Action Plan</TabsTrigger>
                     <TabsTrigger value="sectors" data-testid="tab-sectors">Sector Breakdown</TabsTrigger>
                     <TabsTrigger value="findings" data-testid="tab-findings">All Findings</TabsTrigger>
                     <TabsTrigger value="recommendations" data-testid="tab-recommendations">Top Recommendations</TabsTrigger>
@@ -492,6 +493,119 @@ export default function ClientPortal() {
                           </CardContent>
                         </Card>
                       </div>
+                    </div>
+                  </TabsContent>
+
+                  <TabsContent value="action-plan">
+                    <div className="space-y-6">
+                      <Card>
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2">
+                            <FileText className="h-5 w-5 text-blue-500" />
+                            Implementation Roadmap
+                          </CardTitle>
+                          <CardDescription>
+                            A prioritized action plan organized by implementation timeline and business impact
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-8">
+                            <div>
+                              <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
+                                <div className="h-6 w-6 rounded-full bg-yellow-500 flex items-center justify-center text-white text-sm font-bold">1</div>
+                                Phase 1: Quick Wins (1-2 weeks)
+                              </h3>
+                              <p className="text-sm text-muted-foreground mb-3">High-impact changes that can be implemented quickly</p>
+                              <div className="space-y-2">
+                                {findings
+                                  .filter(f => !f.passed && f.priorityCategory === 'quick_win')
+                                  .slice(0, 10)
+                                  .map((finding) => (
+                                    <div key={finding.id} className="flex items-center gap-3 p-2 bg-yellow-50 rounded border border-yellow-200">
+                                      <Zap className="h-4 w-4 text-yellow-500 shrink-0" />
+                                      <span className="flex-1">{finding.featureName}</span>
+                                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
+                                <div className="h-6 w-6 rounded-full bg-blue-500 flex items-center justify-center text-white text-sm font-bold">2</div>
+                                Phase 2: Should Do (2-4 weeks)
+                              </h3>
+                              <p className="text-sm text-muted-foreground mb-3">Important improvements with moderate implementation effort</p>
+                              <div className="space-y-2">
+                                {findings
+                                  .filter(f => !f.passed && f.priorityCategory === 'should_do')
+                                  .slice(0, 10)
+                                  .map((finding) => (
+                                    <div key={finding.id} className="flex items-center gap-3 p-2 bg-blue-50 rounded border border-blue-200">
+                                      <CheckCircle className="h-4 w-4 text-blue-500 shrink-0" />
+                                      <span className="flex-1">{finding.featureName}</span>
+                                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                            
+                            <div>
+                              <h3 className="font-semibold text-lg flex items-center gap-2 mb-4">
+                                <div className="h-6 w-6 rounded-full bg-purple-500 flex items-center justify-center text-white text-sm font-bold">3</div>
+                                Phase 3: Strategic (1-3 months)
+                              </h3>
+                              <p className="text-sm text-muted-foreground mb-3">Long-term investments requiring planning and resources</p>
+                              <div className="space-y-2">
+                                {findings
+                                  .filter(f => !f.passed && f.priorityCategory === 'strategic')
+                                  .slice(0, 10)
+                                  .map((finding) => (
+                                    <div key={finding.id} className="flex items-center gap-3 p-2 bg-purple-50 rounded border border-purple-200">
+                                      <Target className="h-4 w-4 text-purple-500 shrink-0" />
+                                      <span className="flex-1">{finding.featureName}</span>
+                                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                                    </div>
+                                  ))}
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                      
+                      <Card>
+                        <CardHeader>
+                          <CardTitle>Implementation Summary</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="grid gap-4 md:grid-cols-4">
+                            <div className="text-center p-4 bg-yellow-50 rounded-lg">
+                              <Zap className="h-6 w-6 text-yellow-500 mx-auto mb-2" />
+                              <p className="text-2xl font-bold text-yellow-700">{findings.filter(f => !f.passed && f.priorityCategory === 'quick_win').length}</p>
+                              <p className="text-sm text-yellow-600">Quick Wins</p>
+                              <p className="text-xs text-muted-foreground mt-1">1-2 weeks</p>
+                            </div>
+                            <div className="text-center p-4 bg-blue-50 rounded-lg">
+                              <CheckCircle className="h-6 w-6 text-blue-500 mx-auto mb-2" />
+                              <p className="text-2xl font-bold text-blue-700">{findings.filter(f => !f.passed && f.priorityCategory === 'should_do').length}</p>
+                              <p className="text-sm text-blue-600">Should Do</p>
+                              <p className="text-xs text-muted-foreground mt-1">2-4 weeks</p>
+                            </div>
+                            <div className="text-center p-4 bg-purple-50 rounded-lg">
+                              <Target className="h-6 w-6 text-purple-500 mx-auto mb-2" />
+                              <p className="text-2xl font-bold text-purple-700">{findings.filter(f => !f.passed && f.priorityCategory === 'strategic').length}</p>
+                              <p className="text-sm text-purple-600">Strategic</p>
+                              <p className="text-xs text-muted-foreground mt-1">1-3 months</p>
+                            </div>
+                            <div className="text-center p-4 bg-gray-50 rounded-lg">
+                              <FileText className="h-6 w-6 text-gray-500 mx-auto mb-2" />
+                              <p className="text-2xl font-bold text-gray-700">{findings.filter(f => !f.passed && f.priorityCategory === 'backlog').length}</p>
+                              <p className="text-sm text-gray-600">Backlog</p>
+                              <p className="text-xs text-muted-foreground mt-1">Future</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
                     </div>
                   </TabsContent>
 
