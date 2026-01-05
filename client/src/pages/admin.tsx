@@ -8,6 +8,16 @@ import {
   actualResultStatuses as SHARED_ACTUAL_RESULT_STATUSES 
 } from "@shared/schema";
 import { motion } from "framer-motion";
+import { 
+  RadarChart, 
+  PolarGrid, 
+  PolarAngleAxis, 
+  PolarRadiusAxis, 
+  Radar, 
+  ResponsiveContainer,
+  Legend,
+  Tooltip
+} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1469,6 +1479,78 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             <div>
               <div className="text-lg font-bold">{withEvidence}/{findings.length}</div>
               <div className="text-xs text-muted-foreground">With Evidence Data</div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-white/10">
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <LayoutGrid className="w-4 h-4" />
+              Review Workflow Progress
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-3 gap-4 mb-4">
+              <div className="text-center p-4 bg-gray-500/10 rounded-lg border border-gray-500/20" data-testid="card-review-not-started">
+                <div className="text-3xl font-bold text-gray-400" data-testid="text-review-not-started">{findings.filter(f => f.manualStatus === 'pending').length}</div>
+                <div className="text-sm text-muted-foreground">Not Started</div>
+                <div className="w-full h-1 bg-gray-500/20 rounded mt-2">
+                  <div className="h-full bg-gray-400 rounded" data-testid="bar-review-not-started" style={{ width: `${findings.length > 0 ? (findings.filter(f => f.manualStatus === 'pending').length / findings.length * 100) : 0}%` }} />
+                </div>
+              </div>
+              <div className="text-center p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/20" data-testid="card-review-in-progress">
+                <div className="text-3xl font-bold text-yellow-400" data-testid="text-review-in-progress">{findings.filter(f => f.manualStatus === 'in_review' || f.manualStatus === 'needs_review' || f.manualStatus === 'scanned').length}</div>
+                <div className="text-sm text-muted-foreground">In Progress</div>
+                <div className="w-full h-1 bg-yellow-500/20 rounded mt-2">
+                  <div className="h-full bg-yellow-400 rounded" data-testid="bar-review-in-progress" style={{ width: `${findings.length > 0 ? (findings.filter(f => f.manualStatus === 'in_review' || f.manualStatus === 'needs_review' || f.manualStatus === 'scanned').length / findings.length * 100) : 0}%` }} />
+                </div>
+              </div>
+              <div className="text-center p-4 bg-emerald-500/10 rounded-lg border border-emerald-500/20" data-testid="card-review-completed">
+                <div className="text-3xl font-bold text-emerald-400" data-testid="text-review-completed">{findings.filter(f => f.manualStatus === 'approved' || f.manualStatus === 'rejected').length}</div>
+                <div className="text-sm text-muted-foreground">Completed</div>
+                <div className="w-full h-1 bg-emerald-500/20 rounded mt-2">
+                  <div className="h-full bg-emerald-400 rounded" data-testid="bar-review-completed" style={{ width: `${completionPercent}%` }} />
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Overall Progress</span>
+              <span className="font-bold text-emerald-400" data-testid="text-review-overall-percent">{completionPercent}%</span>
+            </div>
+            <div className="w-full h-2 bg-white/10 rounded-full overflow-hidden mt-2">
+              <div className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 transition-all" data-testid="bar-review-overall" style={{ width: `${completionPercent}%` }} />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-white/10">
+          <CardHeader className="py-3">
+            <CardTitle className="text-sm flex items-center gap-2">
+              <Target className="w-4 h-4" />
+              Sector Review Coverage
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px]" data-testid="chart-sector-review-coverage">
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={sectorStats.slice(0, 12).map(s => ({
+                  sector: s.sector.length > 15 ? s.sector.substring(0, 12) + '...' : s.sector,
+                  completion: s.completion,
+                  passed: s.total > 0 ? Math.round((s.passed / s.total) * 100) : 0,
+                  failed: s.total > 0 ? Math.round((s.failed / s.total) * 100) : 0
+                }))}>
+                  <PolarGrid stroke="#333" />
+                  <PolarAngleAxis dataKey="sector" tick={{ fill: '#888', fontSize: 10 }} />
+                  <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#666', fontSize: 9 }} />
+                  <Radar name="Review Complete" dataKey="completion" stroke="#10b981" fill="#10b981" fillOpacity={0.3} />
+                  <Radar name="Pass Rate" dataKey="passed" stroke="#3b82f6" fill="#3b82f6" fillOpacity={0.2} />
+                  <Tooltip contentStyle={{ background: '#1a1a1a', border: '1px solid #333' }} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                </RadarChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
