@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { sendLeadNotification } from "./email";
-import { runAudit } from "./audit-runner";
+import { runAudit, runValidationScan } from "./audit-runner";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -61,10 +61,9 @@ async function executeValidationRun(
   let withEvidence = 0;
 
   try {
-    // Run the full audit using the Python auditor
-    const auditResult = await runAudit(targetUrl, {
-      mode: "standard",
-      validationMode: true,
+    // Run the validation scan using the Python auditor
+    const auditResult = await runValidationScan(targetUrl, "standard", (msg) => {
+      console.log(`[Validation ${runId}] ${msg}`);
     });
 
     // Process each finding from the audit

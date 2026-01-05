@@ -1018,7 +1018,7 @@ function AnnotationModal({
             <div>
               <Label className="text-sm font-medium">Detection Result</Label>
               <div className="flex items-center gap-2 mt-1">
-                <Badge className={finding.autoStatus === "passed" ? "bg-green-500/20 text-green-400" : "bg-rose-500/20 text-rose-400"}>
+                <Badge className={finding.autoStatus === "detected" ? "bg-green-500/20 text-green-400" : "bg-rose-500/20 text-rose-400"}>
                   Auto: {finding.autoStatus}
                 </Badge>
                 <Badge variant="outline">{finding.tier}</Badge>
@@ -1321,8 +1321,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     setBulkAction("");
   };
 
-  const passedCount = findings.filter(f => f.autoStatus === "passed").length;
-  const failedCount = findings.filter(f => f.autoStatus === "failed").length;
+  const passedCount = findings.filter(f => f.autoStatus === "detected").length;
+  const failedCount = findings.filter(f => f.autoStatus === "not_detected").length;
   const manualReviewRequired = findings.filter(f => f.requiresHuman || f.tier === "T2-FLAG" || f.tier === "T3-HUMAN").length;
   const withScreenshot = findings.filter(f => f.screenshotPath).length;
   const withEvidence = findings.filter(f => f.evidence || f.screenshotPath).length;
@@ -1332,7 +1332,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const checkEvidenceComplete = (finding: AuditFinding) => {
     const hasScreenshot = !!finding.screenshotPath;
     const hasEvidence = !!finding.evidence;
-    const hasAutoResult = finding.autoStatus === "passed" || finding.autoStatus === "failed";
+    const hasAutoResult = finding.autoStatus === "detected" || finding.autoStatus === "not_detected";
     return { 
       complete: hasScreenshot || (hasEvidence && hasAutoResult), 
       hasScreenshot, 
@@ -1355,8 +1355,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
       total: sectorFindings.length,
       reviewed,
       pending: sectorFindings.filter(f => f.manualStatus === "pending").length,
-      passed: sectorFindings.filter(f => f.autoStatus === "passed").length,
-      failed: sectorFindings.filter(f => f.autoStatus === "failed").length,
+      passed: sectorFindings.filter(f => f.autoStatus === "detected").length,
+      failed: sectorFindings.filter(f => f.autoStatus === "not_detected").length,
       completion: sectorFindings.length > 0 ? Math.round((reviewed / sectorFindings.length) * 100) : 0
     };
   }).sort((a, b) => a.completion - b.completion);
@@ -1645,8 +1645,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
               <SelectItem value="all">All Results</SelectItem>
               <SelectItem value="actual_results">Actual Results Only</SelectItem>
               <SelectItem value="access_issues">Access Issues Only</SelectItem>
-              <SelectItem value="passed">Passed</SelectItem>
-              <SelectItem value="failed">Failed</SelectItem>
+              <SelectItem value="detected">Detected</SelectItem>
+              <SelectItem value="not_detected">Not Detected</SelectItem>
               <SelectItem value="blocked">Blocked</SelectItem>
               <SelectItem value="no_access">No Access</SelectItem>
               <SelectItem value="timeout">Timeout</SelectItem>
@@ -1667,7 +1667,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
               variant="outline"
               className="text-green-400 border-green-500/30"
               onClick={() => batchUpdateMutation.mutate({ 
-                findingIds: pendingFindings.filter(f => f.autoStatus === 'passed').map(f => f.id), 
+                findingIds: pendingFindings.filter(f => f.autoStatus === 'detected').map(f => f.id), 
                 status: "approved" 
               })}
               disabled={batchUpdateMutation.isPending}
@@ -1681,7 +1681,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
               variant="outline"
               className="text-rose-400 border-rose-500/30"
               onClick={() => batchUpdateMutation.mutate({ 
-                findingIds: pendingFindings.filter(f => f.autoStatus === 'failed').map(f => f.id), 
+                findingIds: pendingFindings.filter(f => f.autoStatus === 'not_detected').map(f => f.id), 
                 status: "rejected" 
               })}
               disabled={batchUpdateMutation.isPending}
@@ -1782,8 +1782,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
               <tbody>
                 {filteredFindings.map((finding) => {
                   const statusInfo = autoStatusColors[finding.autoStatus] || autoStatusColors.pending;
-                  const isTested = finding.autoStatus === "passed" || finding.autoStatus === "failed";
-                  const isPassed = finding.autoStatus === "passed";
+                  const isTested = finding.autoStatus === "detected" || finding.autoStatus === "not_detected";
+                  const isPassed = finding.autoStatus === "detected";
                   return (
                   <tr 
                     key={finding.id} 
@@ -1963,7 +1963,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       ) : (
                         <ChevronRight className="w-4 h-4 text-muted-foreground" />
                       )}
-                      <div className={`w-2 h-2 rounded-full ${finding.autoStatus === 'passed' ? 'bg-green-400' : finding.autoStatus === 'failed' ? 'bg-rose-400' : 'bg-yellow-400'}`} />
+                      <div className={`w-2 h-2 rounded-full ${finding.autoStatus === 'detected' ? 'bg-green-400' : finding.autoStatus === 'not_detected' ? 'bg-rose-400' : 'bg-yellow-400'}`} />
                       <span className="font-medium">{finding.featureName}</span>
                       <span className="text-muted-foreground text-sm">{finding.featureId}</span>
                     </div>
@@ -4087,6 +4087,8 @@ function TestValidatorPanel() {
   const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
 
+  const hasRunningRun = selectedRun?.status === "running";
+  
   const { data: runsData, isLoading: runsLoading } = useQuery({
     queryKey: ["/api/admin/validation-runs"],
     queryFn: async () => {
@@ -4094,6 +4096,7 @@ function TestValidatorPanel() {
       const data = await res.json();
       return data.runs as ValidationRun[];
     },
+    refetchInterval: hasRunningRun ? 3000 : false,
   });
 
   const { data: resultsData, isLoading: resultsLoading } = useQuery({
@@ -4105,7 +4108,17 @@ function TestValidatorPanel() {
       return data.results as ValidationRunResult[];
     },
     enabled: !!selectedRun,
+    refetchInterval: hasRunningRun ? 5000 : false,
   });
+  
+  useEffect(() => {
+    if (runsData && selectedRun) {
+      const updatedRun = runsData.find(r => r.id === selectedRun.id);
+      if (updatedRun && updatedRun.status !== selectedRun.status) {
+        setSelectedRun(updatedRun);
+      }
+    }
+  }, [runsData, selectedRun]);
 
   const createRunMutation = useMutation({
     mutationFn: async ({ targetUrl, mode }: { targetUrl: string; mode: string }) => {
@@ -4173,8 +4186,8 @@ function TestValidatorPanel() {
 
   const flagIssueMutation = useMutation({
     mutationFn: async (result: ValidationRunResult) => {
-      const issueType = result.testPassed === false ? "false_negative" : 
-                        result.testPassed === true ? "false_positive" : "inaccurate";
+      const issueType = result.testPassed === 0 ? "false_negative" : 
+                        result.testPassed === 1 ? "false_positive" : "inaccurate";
       const res = await fetch("/api/admin/issues", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

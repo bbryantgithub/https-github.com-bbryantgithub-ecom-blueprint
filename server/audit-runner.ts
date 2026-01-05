@@ -282,3 +282,97 @@ export async function runAudit(
     });
   });
 }
+
+export async function runValidationScan(
+  targetUrl: string,
+  mode: "quick" | "standard" | "deep" = "standard",
+  onProgress?: (message: string) => void
+): Promise<AuditResult | null> {
+  return new Promise((resolve, reject) => {
+    const auditToolPath = path.join(process.cwd(), "server", "audit-tool");
+    const reportsDir = path.join(auditToolPath, "reports");
+
+    if (!fs.existsSync(reportsDir)) {
+      fs.mkdirSync(reportsDir, { recursive: true });
+    }
+
+    const args = [
+      path.join(auditToolPath, "main.py"),
+      targetUrl,
+      "--format", "json",
+    ];
+    
+    if (mode === "quick") {
+      args.push("--quick");
+    } else if (mode === "deep") {
+      args.push("--deep");
+    }
+
+    onProgress?.(`Starting validation scan for ${targetUrl}...`);
+
+    const pythonProcess = spawn("python3", args, {
+      cwd: auditToolPath,
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1",
+      },
+    });
+
+    let outputData = "";
+    let errorData = "";
+
+    pythonProcess.stdout.on("data", (data) => {
+      const text = data.toString();
+      outputData += text;
+      
+      const lines = text.split("\n");
+      for (const line of lines) {
+        if (line.startsWith("[PROGRESS]")) {
+          onProgress?.(line.replace("[PROGRESS]", "").trim());
+        }
+      }
+    });
+
+    pythonProcess.stderr.on("data", (data) => {
+      errorData += data.toString();
+    });
+
+    pythonProcess.on("close", (code) => {
+      if (code !== 0) {
+        console.error(`Validation scan failed with code ${code}`);
+        console.error("Stderr:", errorData);
+        reject(new Error(`Scan process exited with code ${code}: ${errorData}`));
+        return;
+      }
+
+      try {
+        const jsonMatch = outputData.match(/```json\n([\s\S]*?)\n```/);
+        let jsonData: AuditResult;
+        
+        if (jsonMatch && jsonMatch[1]) {
+          jsonData = JSON.parse(jsonMatch[1]);
+        } else {
+          const cleanOutput = outputData.replace(/\[PROGRESS\][^\n]*/g, '').trim();
+          const lines = cleanOutput.split('\n');
+          const jsonLine = lines.find(l => l.trim().startsWith('{'));
+          if (jsonLine) {
+            jsonData = JSON.parse(jsonLine);
+          } else {
+            throw new Error("No JSON output found");
+          }
+        }
+        
+        onProgress?.(`Scan completed with ${jsonData.findings?.length || 0} findings`);
+        resolve(jsonData);
+      } catch (parseError) {
+        console.error("Failed to parse validation scan results:", parseError);
+        reject(parseError);
+      }
+    });
+
+    pythonProcess.on("error", (error) => {
+      console.error("Failed to start validation scan:", error);
+      reject(error);
+    });
+  });
+}
