@@ -346,19 +346,35 @@ export async function runValidationScan(
       }
 
       try {
-        const jsonMatch = outputData.match(/```json\n([\s\S]*?)\n```/);
+        // Read from the reports directory (like runAudit does)
+        const files = fs.readdirSync(reportsDir)
+          .filter(f => f.endsWith('.json'))
+          .map(f => ({ name: f, time: fs.statSync(path.join(reportsDir, f)).mtime.getTime() }))
+          .sort((a, b) => b.time - a.time);
+
         let jsonData: AuditResult;
-        
-        if (jsonMatch && jsonMatch[1]) {
-          jsonData = JSON.parse(jsonMatch[1]);
+
+        if (files.length > 0) {
+          // Use the most recent JSON report file
+          const jsonReportPath = path.join(reportsDir, files[0].name);
+          const jsonContent = fs.readFileSync(jsonReportPath, 'utf-8');
+          jsonData = JSON.parse(jsonContent);
+          onProgress?.(`Read results from ${files[0].name}`);
         } else {
-          const cleanOutput = outputData.replace(/\[PROGRESS\][^\n]*/g, '').trim();
-          const lines = cleanOutput.split('\n');
-          const jsonLine = lines.find(l => l.trim().startsWith('{'));
-          if (jsonLine) {
-            jsonData = JSON.parse(jsonLine);
+          // Fallback: try parsing from stdout
+          const jsonMatch = outputData.match(/```json\n([\s\S]*?)\n```/);
+          
+          if (jsonMatch && jsonMatch[1]) {
+            jsonData = JSON.parse(jsonMatch[1]);
           } else {
-            throw new Error("No JSON output found");
+            const cleanOutput = outputData.replace(/\[PROGRESS\][^\n]*/g, '').trim();
+            const lines = cleanOutput.split('\n');
+            const jsonLine = lines.find(l => l.trim().startsWith('{'));
+            if (jsonLine) {
+              jsonData = JSON.parse(jsonLine);
+            } else {
+              throw new Error("No JSON output found in reports directory or stdout");
+            }
           }
         }
         
