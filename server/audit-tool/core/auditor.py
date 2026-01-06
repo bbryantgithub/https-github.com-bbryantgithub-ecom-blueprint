@@ -87,6 +87,8 @@ class EcomAuditor:
         self.page_data = {}
         self.start_time = None
         self.priority_data = self._load_priority_data()
+        self.features_completed = 0
+        self.total_features = 0
     
     def _load_priority_data(self) -> dict:
         """Load priority matrix data for all features."""
@@ -333,6 +335,21 @@ class EcomAuditor:
         """Run audits for all sectors."""
         total_sectors = len(ALL_SECTORS)
         
+        # Count total features first for progress tracking
+        self.total_features = 0
+        for sector_id, sector_data in ALL_SECTORS.items():
+            features = sector_data.get('features', {})
+            for feature_id, feature in features.items():
+                tier = feature.get('tier', 'T3-HUMAN')
+                if self.config.audit_mode == 'quick' and tier != 'T1-AUTO':
+                    continue
+                if self.config.audit_mode == 'standard' and tier == 'T3-HUMAN':
+                    continue
+                self.total_features += 1
+        
+        self.features_completed = 0
+        print(f"[PROGRESS] Starting audit with {self.total_features} features", flush=True)
+        
         for idx, (sector_id, sector_data) in enumerate(ALL_SECTORS.items()):
             sector_name = sector_data.get('sector_name', f'Sector {sector_id}')
             
@@ -445,6 +462,12 @@ class EcomAuditor:
                     print(f"    {Colors.RED}Error checking {feature_id}: {e}{Colors.RESET}")
             
             self.results.append(result)
+            
+            # Emit progress for real-time updates
+            self.features_completed += 1
+            status = "passed" if result.passed else "failed"
+            has_evidence = "yes" if result.screenshot or result.evidence else "no"
+            print(f"[PROGRESS] {self.features_completed}/{self.total_features} | {feature_id} | {status} | evidence:{has_evidence}", flush=True)
     
     async def _run_feature_check(self, result: AuditResult, feature: dict):
         """Run a single feature check."""
