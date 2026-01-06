@@ -1658,13 +1658,50 @@ export async function registerRoutes(
     }
   });
 
+  // Helper function to normalize URLs
+  function normalizeUrl(input: string): string {
+    let url = input.trim().toLowerCase();
+    
+    // Remove any leading/trailing whitespace and quotes
+    url = url.replace(/^["']+|["']+$/g, '');
+    
+    // Add https:// if no protocol specified
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://' + url;
+    }
+    
+    // Add www. if not present and no subdomain
+    try {
+      const parsed = new URL(url);
+      const hostParts = parsed.hostname.split('.');
+      // If only domain.tld (2 parts), add www
+      if (hostParts.length === 2) {
+        parsed.hostname = 'www.' + parsed.hostname;
+      }
+      return parsed.href.replace(/\/$/, ''); // Remove trailing slash
+    } catch {
+      // If URL parsing fails, return with https:// prefix
+      return url;
+    }
+  }
+
   // Start a new validation run
   app.post("/api/admin/validation-runs", requireAdmin, async (req, res) => {
     try {
-      const { targetUrl, mode, sectorFilter } = req.body;
+      const { targetUrl: rawUrl, mode, sectorFilter } = req.body;
       
-      if (!targetUrl) {
+      if (!rawUrl) {
         return res.status(400).json({ success: false, error: "targetUrl is required" });
+      }
+      
+      // Normalize the URL
+      const targetUrl = normalizeUrl(rawUrl);
+      
+      // Validate the URL
+      try {
+        new URL(targetUrl);
+      } catch {
+        return res.status(400).json({ success: false, error: "Invalid URL format" });
       }
       
       // Get all master features to populate results
@@ -1758,6 +1795,74 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error executing validation run:", error);
       res.status(500).json({ success: false, error: "Failed to execute validation run" });
+    }
+  });
+
+  // Retry a failed validation run
+  app.post("/api/admin/validation-runs/:id/retry", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const originalRun = await storage.getValidationRun(id);
+      
+      if (!originalRun) {
+        return res.status(404).json({ success: false, error: "Validation run not found" });
+      }
+      
+      if (originalRun.status !== "failed") {
+        return res.status(400).json({ success: false, error: "Only failed runs can be retried" });
+      }
+      
+      // Get all master features to populate results
+      const features = await storage.getAllMasterFeatures();
+      const sectors = await storage.getAllMasterSectors();
+      const sectorMap = new Map(sectors.map(s => [s.sectorId, s.name]));
+      
+      // Filter by sector if original had a filter
+      let featuresToTest = features;
+      if (originalRun.sectorFilter && Array.isArray(originalRun.sectorFilter)) {
+        const sectorIds = (originalRun.sectorFilter as string[]).map((s: string) => {
+          const sector = sectors.find(sec => sec.name === s || sec.slug === s);
+          return sector?.sectorId;
+        }).filter(Boolean);
+        featuresToTest = features.filter(f => sectorIds.includes(f.sectorId));
+      }
+      
+      // Create new validation run (clone of original)
+      const run = await storage.createValidationRun({
+        targetUrl: originalRun.targetUrl,
+        mode: originalRun.mode || "standard",
+        status: "pending",
+        triggeredBy: (req.session as any)?.userId || "admin",
+        totalFeatures: featuresToTest.length,
+        featuresCompleted: 0,
+        sectorFilter: originalRun.sectorFilter || null,
+      });
+      
+      // Create placeholder results for all features
+      const results = featuresToTest.map(f => ({
+        runId: run.id,
+        featureId: f.featureId,
+        featureName: f.name,
+        sectorId: f.sectorId,
+        sectorName: sectorMap.get(f.sectorId) || "Unknown",
+        tier: f.tier,
+        executionStatus: "pending" as const,
+        resultStatus: "pending" as const,
+        evidenceStatus: "pending" as const,
+        accuracyFlag: "unknown" as const,
+        maxScore: f.maxScore,
+      }));
+      
+      await storage.createValidationRunResults(results);
+      
+      res.json({ 
+        success: true, 
+        run,
+        message: `Created retry run #${run.id} from failed run #${id}`
+      });
+    } catch (error) {
+      console.error("Error retrying validation run:", error);
+      res.status(500).json({ success: false, error: "Failed to retry validation run" });
     }
   });
 

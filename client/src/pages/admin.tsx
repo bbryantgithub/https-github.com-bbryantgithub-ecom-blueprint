@@ -4083,7 +4083,7 @@ function TestValidatorPanel() {
   const queryClient = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<ValidationRun | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [targetUrl, setTargetUrl] = useState("https://example.com");
+  const [targetUrl, setTargetUrl] = useState("");
   const [filterExecution, setFilterExecution] = useState<string>("all");
   const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
@@ -4150,6 +4150,21 @@ function TestValidatorPanel() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
+    },
+  });
+
+  const retryRunMutation = useMutation({
+    mutationFn: async (runId: number) => {
+      const res = await fetch(`/api/admin/validation-runs/${runId}/retry`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to retry run");
+      return data;
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
+      setSelectedRun(data.run);
     },
   });
 
@@ -4271,6 +4286,20 @@ function TestValidatorPanel() {
                   <Play className="w-4 h-4 mr-2" />
                 )}
                 Execute Validation Run
+              </Button>
+            )}
+            {selectedRun.status === "failed" && (
+              <Button 
+                onClick={() => retryRunMutation.mutate(selectedRun.id)}
+                disabled={retryRunMutation.isPending}
+                className="bg-orange-600 hover:bg-orange-700"
+              >
+                {retryRunMutation.isPending ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                )}
+                Retry Run
               </Button>
             )}
             <Button variant="outline" onClick={() => queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs", selectedRun.id, "results"] })}>
@@ -4500,9 +4529,12 @@ function TestValidatorPanel() {
               <Input 
                 value={targetUrl} 
                 onChange={(e) => setTargetUrl(e.target.value)}
-                placeholder="https://example.com"
+                placeholder="levi.co.za or newbalance.co.za"
                 className="bg-background/50 border-white/10 mt-1"
               />
+              <p className="text-xs text-muted-foreground mt-1">
+                Enter domain only - https:// and www. will be added automatically
+              </p>
             </div>
             <Button 
               onClick={() => createRunMutation.mutate({ targetUrl, mode: "standard" })}
@@ -4573,9 +4605,26 @@ function TestValidatorPanel() {
                   {new Date(run.createdAt).toLocaleDateString()}
                 </td>
                 <td className="py-3 px-4 text-center">
-                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }}>
-                    <Eye className="w-4 h-4" />
-                  </Button>
+                  <div className="flex items-center justify-center gap-1">
+                    {run.status === "failed" && (
+                      <Button 
+                        variant="ghost" 
+                        size="sm" 
+                        onClick={(e) => { 
+                          e.stopPropagation(); 
+                          retryRunMutation.mutate(run.id); 
+                        }}
+                        disabled={retryRunMutation.isPending}
+                        className="text-orange-400 hover:text-orange-300"
+                        title="Retry this run"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }}>
+                      <Eye className="w-4 h-4" />
+                    </Button>
+                  </div>
                 </td>
               </tr>
             ))}
