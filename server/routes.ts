@@ -97,10 +97,34 @@ async function executeValidationRun(
   let withEvidence = 0;
 
   try {
-    // Run the validation scan using the Python auditor
-    const auditResult = await runValidationScan(targetUrl, "standard", (msg) => {
-      console.log(`[Validation ${runId}] ${msg}`);
-    });
+    // Run the validation scan using the Python auditor with real-time progress updates
+    const auditResult = await runValidationScan(
+      targetUrl, 
+      "standard", 
+      (msg) => {
+        console.log(`[Validation ${runId}] ${msg}`);
+      },
+      async (progressData) => {
+        // Real-time progress callback - update database as each feature completes
+        try {
+          await storage.updateValidationRun(runId, {
+            featuresCompleted: progressData.completed,
+            featuresSuccessful: progressData.status === "passed" ? (successful + 1) : successful,
+            featuresWithEvidence: progressData.hasEvidence ? (withEvidence + 1) : withEvidence,
+          });
+          
+          // Track local counters for accurate final tallies
+          if (progressData.status === "passed") successful++;
+          else failed++;
+          if (progressData.hasEvidence) withEvidence++;
+          completed = progressData.completed;
+          
+          console.log(`[Validation ${runId}] Progress: ${progressData.completed}/${progressData.total} - ${progressData.featureId}`);
+        } catch (err) {
+          console.error(`[Validation ${runId}] Failed to update progress:`, err);
+        }
+      }
+    );
 
     // Process each finding from the audit
     for (const result of results) {

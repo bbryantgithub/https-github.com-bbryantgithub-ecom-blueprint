@@ -283,10 +283,19 @@ export async function runAudit(
   });
 }
 
+export interface ProgressData {
+  completed: number;
+  total: number;
+  featureId: string;
+  status: "passed" | "failed";
+  hasEvidence: boolean;
+}
+
 export async function runValidationScan(
   targetUrl: string,
   mode: "quick" | "standard" | "deep" = "standard",
-  onProgress?: (message: string) => void
+  onProgress?: (message: string) => void,
+  onFeatureProgress?: (data: ProgressData) => void
 ): Promise<AuditResult | null> {
   return new Promise((resolve, reject) => {
     const auditToolPath = path.join(process.cwd(), "server", "audit-tool");
@@ -328,7 +337,20 @@ export async function runValidationScan(
       const lines = text.split("\n");
       for (const line of lines) {
         if (line.startsWith("[PROGRESS]")) {
-          onProgress?.(line.replace("[PROGRESS]", "").trim());
+          const progressMsg = line.replace("[PROGRESS]", "").trim();
+          onProgress?.(progressMsg);
+          
+          // Parse structured progress: "5/522 | CHK-001 | passed | evidence:yes"
+          const match = progressMsg.match(/(\d+)\/(\d+) \| ([A-Z]+-\d+) \| (passed|failed) \| evidence:(yes|no)/);
+          if (match && onFeatureProgress) {
+            onFeatureProgress({
+              completed: parseInt(match[1]),
+              total: parseInt(match[2]),
+              featureId: match[3],
+              status: match[4] as "passed" | "failed",
+              hasEvidence: match[5] === "yes"
+            });
+          }
         }
       }
     });
