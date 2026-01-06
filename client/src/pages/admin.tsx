@@ -4097,7 +4097,7 @@ function TestValidatorPanel() {
       const data = await res.json();
       return data.runs as ValidationRun[];
     },
-    refetchInterval: hasRunningRun ? 3000 : false,
+    refetchInterval: hasRunningRun ? 2000 : false,
   });
 
   const { data: resultsData, isLoading: resultsLoading } = useQuery({
@@ -4109,7 +4109,7 @@ function TestValidatorPanel() {
       return data.results as ValidationRunResult[];
     },
     enabled: !!selectedRun,
-    refetchInterval: hasRunningRun ? 5000 : false,
+    refetchInterval: hasRunningRun ? 2000 : false,
   });
   
   useEffect(() => {
@@ -4308,6 +4308,59 @@ function TestValidatorPanel() {
             </Button>
           </div>
         </div>
+
+        {/* Running Scan Progress Banner */}
+        {selectedRun.status === "running" && (
+          <Card className="border-blue-500/50 bg-gradient-to-r from-blue-500/10 to-primary/10 overflow-hidden">
+            <CardContent className="py-4">
+              <div className="flex items-center gap-4">
+                <div className="relative">
+                  <div className="w-12 h-12 rounded-full border-4 border-blue-500/30 border-t-blue-500 animate-spin" />
+                  <Zap className="w-5 h-5 text-blue-400 absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2" />
+                </div>
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-lg font-bold text-blue-400">Validation Scan Running</span>
+                    <Badge className="bg-blue-500/20 text-blue-300 animate-pulse">Live</Badge>
+                  </div>
+                  <p className="text-sm text-muted-foreground mb-2">
+                    Scanning {selectedRun.targetUrl} - Testing all 522 features with evidence capture
+                  </p>
+                  <div className="flex items-center gap-4 text-sm">
+                    <span className="text-blue-400">
+                      {selectedRun.featuresCompleted || 0} / {selectedRun.totalFeatures} features tested
+                    </span>
+                    <span className="text-muted-foreground">|</span>
+                    <span className="text-green-400">{selectedRun.featuresSuccessful || 0} successful</span>
+                    <span className="text-muted-foreground">|</span>
+                    <span className="text-yellow-400">{selectedRun.featuresWithEvidence || 0} with evidence</span>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-2xl font-bold text-blue-400">
+                    {selectedRun.totalFeatures > 0 
+                      ? Math.round(((selectedRun.featuresCompleted || 0) / selectedRun.totalFeatures) * 100) 
+                      : 0}%
+                  </div>
+                  <div className="text-xs text-muted-foreground">Progress</div>
+                </div>
+              </div>
+              {/* Animated progress bar */}
+              <div className="mt-4 h-2 bg-white/10 rounded-full overflow-hidden">
+                <div 
+                  className="h-full bg-gradient-to-r from-blue-500 to-primary transition-all duration-500 relative"
+                  style={{ 
+                    width: `${selectedRun.totalFeatures > 0 
+                      ? ((selectedRun.featuresCompleted || 0) / selectedRun.totalFeatures) * 100 
+                      : 0}%` 
+                  }}
+                >
+                  <div className="absolute inset-0 bg-white/20 animate-pulse" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         <div className="grid grid-cols-6 gap-4">
           <Card className="border-white/10 bg-card/50">
