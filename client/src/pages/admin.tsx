@@ -3013,7 +3013,7 @@ function AuditsTable() {
   const [auditForm, setAuditForm] = useState({
     clientId: "",
     targetUrl: "",
-    mode: "standard" as "quick" | "standard" | "deep",
+    mode: "deep" as "quick" | "standard" | "deep",
   });
   
   const { data: progressData } = useQuery({
@@ -3059,7 +3059,7 @@ function AuditsTable() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/audits"] });
       setIsRunOpen(false);
-      setAuditForm({ clientId: "", targetUrl: "", mode: "standard" });
+      setAuditForm({ clientId: "", targetUrl: "", mode: "deep" });
     },
   });
 
@@ -3160,24 +3160,12 @@ function AuditsTable() {
                     required
                   />
                 </div>
-                <div>
-                  <Label>Scan Speed</Label>
-                  <Select
-                    value={auditForm.mode}
-                    onValueChange={(value: "quick" | "standard" | "deep") =>
-                      setAuditForm({ ...auditForm, mode: value })
-                    }
-                  >
-                    <SelectTrigger data-testid="select-audit-mode">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="quick">Fast (~2-3 min) - Lower accuracy</SelectItem>
-                      <SelectItem value="standard">Standard (~5-8 min) - Recommended</SelectItem>
-                      <SelectItem value="deep">Thorough (~10-15 min) - Best accuracy</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground mt-1">All 522 tests run regardless - this controls timing and retry behavior</p>
+                <div className="bg-muted/30 rounded-lg p-3 border border-white/10">
+                  <div className="flex items-center gap-2 text-sm">
+                    <CheckCircle className="w-4 h-4 text-green-400" />
+                    <span className="font-medium">Thorough Mode</span>
+                    <span className="text-muted-foreground">- All 522 features, best accuracy (~10-15 min)</span>
+                  </div>
                 </div>
                 <Button
                   type="submit"
