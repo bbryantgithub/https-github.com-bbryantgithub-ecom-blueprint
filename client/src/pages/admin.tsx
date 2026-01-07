@@ -4087,6 +4087,7 @@ function TestValidatorPanel() {
   const [filterExecution, setFilterExecution] = useState<string>("all");
   const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
+  const [detailResult, setDetailResult] = useState<ValidationRunResult | null>(null);
 
   const hasRunningRun = selectedRun?.status === "running";
   
@@ -4462,7 +4463,7 @@ function TestValidatorPanel() {
               ) : filteredResults.length === 0 ? (
                 <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No results match filters</td></tr>
               ) : filteredResults.slice(0, 100).map(result => (
-                <tr key={result.id} className="hover:bg-white/5">
+                <tr key={result.id} className="hover:bg-white/5 cursor-pointer" onClick={() => setDetailResult(result)}>
                   <td className="py-3 px-4">
                     <div className="font-medium text-sm">{result.featureName || result.featureId}</div>
                     <div className="text-xs text-muted-foreground">{result.featureId}</div>
@@ -4549,6 +4550,149 @@ function TestValidatorPanel() {
             </div>
           )}
         </div>
+
+        {/* Result Detail Dialog */}
+        <Dialog open={!!detailResult} onOpenChange={(open) => !open && setDetailResult(null)}>
+          <DialogContent className="bg-card border-white/10 max-w-3xl max-h-[80vh] overflow-auto">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <span>{detailResult?.featureName || detailResult?.featureId}</span>
+                <Badge className={detailResult?.resultStatus === "found" ? "bg-green-500/20 text-green-400" : detailResult?.resultStatus === "error" ? "bg-red-500/20 text-red-400" : "bg-zinc-500/20 text-zinc-400"}>
+                  {detailResult?.resultStatus}
+                </Badge>
+              </DialogTitle>
+              <DialogDescription>
+                {detailResult?.sectorName} | Tier: {detailResult?.tier} | Feature ID: {detailResult?.featureId}
+              </DialogDescription>
+            </DialogHeader>
+            
+            {detailResult && (
+              <div className="space-y-4 mt-4">
+                {/* Status Summary */}
+                <div className="grid grid-cols-4 gap-4">
+                  <div className="bg-white/5 rounded-lg p-3 text-center">
+                    <div className="text-xs text-muted-foreground">Execution</div>
+                    <Badge className={`mt-1 ${executionStatusColors[detailResult.executionStatus]}`}>
+                      {detailResult.executionStatus}
+                    </Badge>
+                  </div>
+                  <div className="bg-white/5 rounded-lg p-3 text-center">
+                    <div className="text-xs text-muted-foreground">Result</div>
+                    <div className="mt-1">
+                      {detailResult.resultStatus === "found" ? (
+                        detailResult.testPassed ? (
+                          <CheckCircle className="w-5 h-5 text-green-400 mx-auto" />
+                        ) : (
+                          <XCircle className="w-5 h-5 text-red-400 mx-auto" />
+                        )
+                      ) : (
+                        <span className="text-sm text-muted-foreground">{detailResult.resultStatus}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="bg-white/5 rounded-lg p-3 text-center">
+                    <div className="text-xs text-muted-foreground">Evidence</div>
+                    <Badge className={`mt-1 ${detailResult.evidenceStatus === "captured" ? "bg-green-500/20 text-green-400" : detailResult.evidenceStatus === "partial" ? "bg-yellow-500/20 text-yellow-400" : "bg-zinc-500/20 text-zinc-400"}`}>
+                      {detailResult.evidenceStatus}
+                    </Badge>
+                  </div>
+                  <div className="bg-white/5 rounded-lg p-3 text-center">
+                    <div className="text-xs text-muted-foreground">Score</div>
+                    <div className="mt-1 font-bold">
+                      {detailResult.score !== null ? `${detailResult.score}/${detailResult.maxScore || 10}` : "-"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Error Message */}
+                {detailResult.errorMessage && (
+                  <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3">
+                    <div className="text-sm font-medium text-red-400 mb-1">Error</div>
+                    <div className="text-xs text-red-300 font-mono whitespace-pre-wrap">{detailResult.errorMessage}</div>
+                  </div>
+                )}
+
+                {/* Screenshot */}
+                {detailResult.screenshotPath && (
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium">Screenshot</div>
+                    <div className="border border-white/10 rounded-lg overflow-hidden">
+                      <img 
+                        src={`/api/admin/screenshots/${detailResult.screenshotPath.split('/').pop()}`} 
+                        alt="Evidence screenshot"
+                        className="w-full"
+                        onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Evidence Data */}
+                {detailResult.evidenceData && Object.keys(detailResult.evidenceData).length > 0 && (
+                  <div className="space-y-2">
+                    <div className="text-sm font-medium">Evidence Data</div>
+                    <div className="bg-white/5 rounded-lg p-3 max-h-60 overflow-auto">
+                      <pre className="text-xs font-mono text-muted-foreground whitespace-pre-wrap">
+                        {JSON.stringify(detailResult.evidenceData, null, 2)}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+
+                {/* Meta Info */}
+                <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground">
+                  <div>
+                    <span className="font-medium">Execution Time:</span> {detailResult.executionTimeMs ? `${detailResult.executionTimeMs}ms` : "-"}
+                  </div>
+                  <div>
+                    <span className="font-medium">Iteration:</span> {detailResult.iterationCount}
+                  </div>
+                  <div>
+                    <span className="font-medium">Last Tested:</span> {detailResult.lastTestedAt ? new Date(detailResult.lastTestedAt).toLocaleString() : "-"}
+                  </div>
+                  <div>
+                    <span className="font-medium">Accuracy:</span> {detailResult.accuracyFlag}
+                  </div>
+                </div>
+
+                {/* Refinement Notes */}
+                {detailResult.refinementNotes && (
+                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-3">
+                    <div className="text-sm font-medium text-yellow-400 mb-1">Refinement Notes</div>
+                    <div className="text-xs text-yellow-300">{detailResult.refinementNotes}</div>
+                  </div>
+                )}
+
+                {/* Actions */}
+                <div className="flex gap-2 pt-2 border-t border-white/10">
+                  <Button 
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      retestMutation.mutate({ runId: selectedRun!.id, resultId: detailResult.id });
+                      setDetailResult(null);
+                    }}
+                  >
+                    <RotateCcw className="w-4 h-4 mr-2" />
+                    Retest This Feature
+                  </Button>
+                  <Button 
+                    variant="outline"
+                    size="sm"
+                    className="text-orange-400 border-orange-400/30"
+                    onClick={() => {
+                      flagIssueMutation.mutate(detailResult);
+                      setDetailResult(null);
+                    }}
+                  >
+                    <Flag className="w-4 h-4 mr-2" />
+                    Flag Detection Issue
+                  </Button>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
