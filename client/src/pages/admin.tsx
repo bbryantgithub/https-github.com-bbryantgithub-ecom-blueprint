@@ -4079,17 +4079,76 @@ type ValidationRunResult = {
   refinementNotes: string | null;
 };
 
+type TestTargetSite = {
+  id: number;
+  name: string;
+  url: string;
+  platform: string;
+  region: string;
+  requiresAuth: number;
+  authNotes: string | null;
+  isActive: number;
+  lastTestedAt: string | null;
+  lastPassRate: number | null;
+  notes: string | null;
+};
+
 function TestValidatorPanel() {
   const queryClient = useQueryClient();
   const [selectedRun, setSelectedRun] = useState<ValidationRun | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isSitesOpen, setIsSitesOpen] = useState(false);
+  const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);
   const [targetUrl, setTargetUrl] = useState("");
   const [filterExecution, setFilterExecution] = useState<string>("all");
   const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
   const [detailResult, setDetailResult] = useState<ValidationRunResult | null>(null);
+  const [newSiteName, setNewSiteName] = useState("");
+  const [newSiteUrl, setNewSiteUrl] = useState("");
+  const [newSitePlatform, setNewSitePlatform] = useState("unknown");
 
   const hasRunningRun = selectedRun?.status === "running";
+
+  const { data: sitesData } = useQuery({
+    queryKey: ["/api/admin/test-sites"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/test-sites");
+      const data = await res.json();
+      return data.sites as TestTargetSite[];
+    },
+  });
+
+  const createSiteMutation = useMutation({
+    mutationFn: async ({ name, url, platform }: { name: string; url: string; platform: string }) => {
+      const res = await fetch("/api/admin/test-sites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, url, platform }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to create site");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/test-sites"] });
+      setNewSiteName("");
+      setNewSiteUrl("");
+      setNewSitePlatform("unknown");
+    },
+  });
+
+  const deleteSiteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/admin/test-sites/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to delete site");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/test-sites"] });
+    },
+  });
   
   const { data: runsData, isLoading: runsLoading } = useQuery({
     queryKey: ["/api/admin/validation-runs"],
@@ -4697,45 +4756,181 @@ function TestValidatorPanel() {
     );
   }
 
+  const platformColors: Record<string, string> = {
+    shopify: "bg-green-500/20 text-green-400",
+    magento: "bg-orange-500/20 text-orange-400",
+    woocommerce: "bg-purple-500/20 text-purple-400",
+    bigcommerce: "bg-blue-500/20 text-blue-400",
+    salesforce: "bg-cyan-500/20 text-cyan-400",
+    custom: "bg-zinc-500/20 text-zinc-400",
+    unknown: "bg-zinc-500/20 text-zinc-400",
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-xl font-semibold">Test Validation System</h2>
           <p className="text-sm text-muted-foreground">
-            Validate all 522 audit tests work correctly, capture evidence, and refine as needed
+            Validate all 522 audit tests across {sitesData?.length || 0} test sites with different platforms
           </p>
         </div>
-        <Button onClick={() => setIsCreateOpen(true)} className="bg-primary">
-          <Plus className="w-4 h-4 mr-2" />
-          New Validation Run
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={() => setIsSitesOpen(true)} className="border-white/20">
+            <Globe className="w-4 h-4 mr-2" />
+            Manage Sites ({sitesData?.length || 0})
+          </Button>
+          <Button onClick={() => setIsCreateOpen(true)} className="bg-primary">
+            <Plus className="w-4 h-4 mr-2" />
+            New Validation Run
+          </Button>
+        </div>
       </div>
 
+      {/* Manage Sites Dialog */}
+      <Dialog open={isSitesOpen} onOpenChange={setIsSitesOpen}>
+        <DialogContent className="bg-card border-white/10 max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Test Target Sites</DialogTitle>
+            <DialogDescription>
+              Manage test sites across different e-commerce platforms (Shopify, Magento, WooCommerce, etc.)
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {/* Add New Site Form */}
+            <div className="flex gap-2 items-end">
+              <div className="flex-1">
+                <Label className="text-xs">Site Name</Label>
+                <Input 
+                  value={newSiteName}
+                  onChange={(e) => setNewSiteName(e.target.value)}
+                  placeholder="My Store"
+                  className="bg-background/50 border-white/10 h-9"
+                />
+              </div>
+              <div className="flex-1">
+                <Label className="text-xs">URL</Label>
+                <Input 
+                  value={newSiteUrl}
+                  onChange={(e) => setNewSiteUrl(e.target.value)}
+                  placeholder="https://example.com"
+                  className="bg-background/50 border-white/10 h-9"
+                />
+              </div>
+              <div className="w-32">
+                <Label className="text-xs">Platform</Label>
+                <Select value={newSitePlatform} onValueChange={setNewSitePlatform}>
+                  <SelectTrigger className="h-9 bg-background/50 border-white/10">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="shopify">Shopify</SelectItem>
+                    <SelectItem value="magento">Magento</SelectItem>
+                    <SelectItem value="woocommerce">WooCommerce</SelectItem>
+                    <SelectItem value="bigcommerce">BigCommerce</SelectItem>
+                    <SelectItem value="salesforce">Salesforce</SelectItem>
+                    <SelectItem value="custom">Custom</SelectItem>
+                    <SelectItem value="unknown">Unknown</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <Button 
+                size="sm"
+                onClick={() => createSiteMutation.mutate({ name: newSiteName, url: newSiteUrl, platform: newSitePlatform })}
+                disabled={!newSiteName || !newSiteUrl || createSiteMutation.isPending}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* Sites List */}
+            <div className="rounded-lg border border-white/10 divide-y divide-white/5 max-h-80 overflow-auto">
+              {sitesData?.map(site => (
+                <div key={site.id} className="flex items-center justify-between p-3 hover:bg-white/5">
+                  <div className="flex items-center gap-3">
+                    <Badge className={platformColors[site.platform] || platformColors.unknown}>
+                      {site.platform}
+                    </Badge>
+                    <div>
+                      <div className="font-medium text-sm">{site.name}</div>
+                      <div className="text-xs text-muted-foreground">{site.url}</div>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {site.lastPassRate !== null && (
+                      <span className={`text-xs ${site.lastPassRate >= 50 ? "text-green-400" : "text-red-400"}`}>
+                        {site.lastPassRate}% pass
+                      </span>
+                    )}
+                    <Button 
+                      variant="ghost" 
+                      size="sm"
+                      className="text-red-400 hover:text-red-300"
+                      onClick={() => deleteSiteMutation.mutate(site.id)}
+                    >
+                      <XCircle className="w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+              {!sitesData?.length && (
+                <div className="p-8 text-center text-muted-foreground">
+                  No test sites configured. Add some above.
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Create Validation Run Dialog */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="bg-card border-white/10">
           <DialogHeader>
             <DialogTitle>Create Validation Run</DialogTitle>
             <DialogDescription>
-              Run all 522 tests against a target URL to validate they work correctly
+              Run all 522 tests against a test site to validate detection across platforms
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
-              <Label>Target URL</Label>
+              <Label>Select Test Site</Label>
+              <Select value={selectedSiteId?.toString() || ""} onValueChange={(v) => {
+                setSelectedSiteId(parseInt(v));
+                const site = sitesData?.find(s => s.id === parseInt(v));
+                if (site) setTargetUrl(site.url);
+              }}>
+                <SelectTrigger className="bg-background/50 border-white/10 mt-1">
+                  <SelectValue placeholder="Choose a test site..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {sitesData?.map(site => (
+                    <SelectItem key={site.id} value={site.id.toString()}>
+                      <div className="flex items-center gap-2">
+                        <Badge className={`${platformColors[site.platform]} text-xs`}>{site.platform}</Badge>
+                        {site.name}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            
+            <div className="text-center text-muted-foreground">or</div>
+            
+            <div>
+              <Label>Custom URL</Label>
               <Input 
                 value={targetUrl} 
-                onChange={(e) => setTargetUrl(e.target.value)}
-                placeholder="levi.co.za or newbalance.co.za"
+                onChange={(e) => { setTargetUrl(e.target.value); setSelectedSiteId(null); }}
+                placeholder="https://example.com"
                 className="bg-background/50 border-white/10 mt-1"
               />
-              <p className="text-xs text-muted-foreground mt-1">
-                Enter domain only - https:// and www. will be added automatically
-              </p>
             </div>
+            
             <Button 
               onClick={() => createRunMutation.mutate({ targetUrl, mode: "standard" })}
-              disabled={createRunMutation.isPending}
+              disabled={createRunMutation.isPending || !targetUrl}
               className="w-full bg-primary"
             >
               {createRunMutation.isPending ? (
@@ -4743,7 +4938,7 @@ function TestValidatorPanel() {
               ) : (
                 <FlaskConical className="w-4 h-4 mr-2" />
               )}
-              Create Validation Run
+              Start Validation Run
             </Button>
           </div>
         </DialogContent>

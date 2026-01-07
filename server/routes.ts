@@ -1623,6 +1623,86 @@ export async function registerRoutes(
   });
 
   // ========================================
+  // TEST TARGET SITES ENDPOINTS
+  // ========================================
+
+  // Get all test target sites
+  app.get("/api/admin/test-sites", requireAdmin, async (req, res) => {
+    try {
+      const sites = await storage.getAllTestTargetSites();
+      res.json({ success: true, sites });
+    } catch (error) {
+      console.error("Error fetching test sites:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch test sites" });
+    }
+  });
+
+  // Get active test target sites only
+  app.get("/api/admin/test-sites/active", requireAdmin, async (req, res) => {
+    try {
+      const sites = await storage.getActiveTestTargetSites();
+      res.json({ success: true, sites });
+    } catch (error) {
+      console.error("Error fetching active test sites:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch active test sites" });
+    }
+  });
+
+  // Create a new test target site
+  app.post("/api/admin/test-sites", requireAdmin, async (req, res) => {
+    try {
+      const { name, url, platform, region, requiresAuth, authNotes, notes } = req.body;
+      if (!name || !url) {
+        return res.status(400).json({ success: false, error: "Name and URL are required" });
+      }
+      const site = await storage.createTestTargetSite({
+        name,
+        url,
+        platform: platform || "unknown",
+        region: region || "ZA",
+        requiresAuth: requiresAuth ? 1 : 0,
+        authNotes,
+        notes,
+        isActive: 1
+      });
+      res.json({ success: true, site });
+    } catch (error) {
+      console.error("Error creating test site:", error);
+      res.status(500).json({ success: false, error: "Failed to create test site" });
+    }
+  });
+
+  // Update a test target site
+  app.patch("/api/admin/test-sites/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const site = await storage.updateTestTargetSite(id, req.body);
+      if (!site) {
+        return res.status(404).json({ success: false, error: "Test site not found" });
+      }
+      res.json({ success: true, site });
+    } catch (error) {
+      console.error("Error updating test site:", error);
+      res.status(500).json({ success: false, error: "Failed to update test site" });
+    }
+  });
+
+  // Delete a test target site
+  app.delete("/api/admin/test-sites/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const deleted = await storage.deleteTestTargetSite(id);
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Test site not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting test site:", error);
+      res.status(500).json({ success: false, error: "Failed to delete test site" });
+    }
+  });
+
+  // ========================================
   // TEST VALIDATION SYSTEM ENDPOINTS
   // ========================================
 

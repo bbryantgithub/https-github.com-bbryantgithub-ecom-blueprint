@@ -568,10 +568,43 @@ export const accuracyFlagEnum = z.enum([
 ]);
 export type AccuracyFlag = z.infer<typeof accuracyFlagEnum>;
 
+// Platform type for test sites
+export const platformTypeEnum = z.enum([
+  "shopify", "magento", "woocommerce", "bigcommerce", "salesforce", 
+  "prestashop", "opencart", "custom", "unknown"
+]);
+export type PlatformType = z.infer<typeof platformTypeEnum>;
+
+// Test Target Sites - Multiple sites to validate detection across platforms
+export const testTargetSites = pgTable("test_target_sites", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  platform: text("platform").$type<PlatformType>().default("unknown").notNull(),
+  region: text("region").default("ZA"),
+  requiresAuth: integer("requires_auth").default(0),
+  authNotes: text("auth_notes"),
+  isActive: integer("is_active").default(1),
+  lastTestedAt: timestamp("last_tested_at"),
+  lastPassRate: integer("last_pass_rate"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTestTargetSiteSchema = createInsertSchema(testTargetSites).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTestTargetSite = z.infer<typeof insertTestTargetSiteSchema>;
+export type TestTargetSite = typeof testTargetSites.$inferSelect;
+
 // Validation Runs - Track batch validation test runs
 export const validationRuns = pgTable("validation_runs", {
   id: serial("id").primaryKey(),
+  siteId: integer("site_id"),
   targetUrl: text("target_url").notNull(),
+  platform: text("platform").$type<PlatformType>(),
   mode: text("mode").$type<"quick" | "standard" | "thorough">().default("standard"),
   status: text("status").$type<ValidationRunStatus>().default("pending").notNull(),
   triggeredBy: text("triggered_by"),

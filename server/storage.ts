@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, featureValidationReviews, sectorSignoffs, featureReviewHistory, detectionIssueEvents, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorPermission, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type SectorSignoff, type InsertSectorSignoff, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, featureValidationReviews, sectorSignoffs, featureReviewHistory, detectionIssueEvents, testTargetSites, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorPermission, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type SectorSignoff, type InsertSectorSignoff, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -109,6 +109,14 @@ export interface IStorage {
   updateDetectionIssue(id: number, data: Partial<InsertDetectionIssue>): Promise<DetectionIssue | undefined>;
   updateDetectionIssueStatus(id: number, status: DetectionIssueStatus, fixNotes?: string): Promise<DetectionIssue | undefined>;
   getDetectionIssueStats(): Promise<Record<DetectionIssueStatus, number>>;
+  
+  // Test Target Site operations
+  createTestTargetSite(site: InsertTestTargetSite): Promise<TestTargetSite>;
+  getAllTestTargetSites(): Promise<TestTargetSite[]>;
+  getActiveTestTargetSites(): Promise<TestTargetSite[]>;
+  getTestTargetSite(id: number): Promise<TestTargetSite | undefined>;
+  updateTestTargetSite(id: number, data: Partial<InsertTestTargetSite>): Promise<TestTargetSite | undefined>;
+  deleteTestTargetSite(id: number): Promise<boolean>;
   
   // Validation Run operations
   createValidationRun(run: InsertValidationRun): Promise<ValidationRun>;
@@ -725,6 +733,39 @@ export class DatabaseStorage implements IStorage {
     }
     
     return stats as Record<DetectionIssueStatus, number>;
+  }
+
+  // Test Target Site operations
+  async createTestTargetSite(site: InsertTestTargetSite): Promise<TestTargetSite> {
+    const [created] = await db.insert(testTargetSites).values(site as any).returning();
+    return created;
+  }
+
+  async getAllTestTargetSites(): Promise<TestTargetSite[]> {
+    return await db.select().from(testTargetSites).orderBy(desc(testTargetSites.createdAt));
+  }
+
+  async getActiveTestTargetSites(): Promise<TestTargetSite[]> {
+    return await db.select().from(testTargetSites).where(eq(testTargetSites.isActive, 1)).orderBy(testTargetSites.name);
+  }
+
+  async getTestTargetSite(id: number): Promise<TestTargetSite | undefined> {
+    const [site] = await db.select().from(testTargetSites).where(eq(testTargetSites.id, id));
+    return site || undefined;
+  }
+
+  async updateTestTargetSite(id: number, data: Partial<InsertTestTargetSite>): Promise<TestTargetSite | undefined> {
+    const [site] = await db
+      .update(testTargetSites)
+      .set(data as any)
+      .where(eq(testTargetSites.id, id))
+      .returning();
+    return site || undefined;
+  }
+
+  async deleteTestTargetSite(id: number): Promise<boolean> {
+    const result = await db.delete(testTargetSites).where(eq(testTargetSites.id, id)).returning();
+    return result.length > 0;
   }
 
   // Validation Run operations
