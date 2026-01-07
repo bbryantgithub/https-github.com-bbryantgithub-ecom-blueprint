@@ -1800,23 +1800,21 @@ export async function registerRoutes(
     }
   }
 
-  // Start a new validation run
+  // Start a new validation run (supports multiple sites for cross-platform testing)
   app.post("/api/admin/validation-runs", requireAdmin, async (req, res) => {
     try {
-      const { targetUrl: rawUrl, mode, sectorFilter } = req.body;
+      const { siteIds, mode, sectorFilter } = req.body;
       
-      if (!rawUrl) {
-        return res.status(400).json({ success: false, error: "targetUrl is required" });
+      if (!siteIds || !Array.isArray(siteIds) || siteIds.length === 0) {
+        return res.status(400).json({ success: false, error: "At least one site must be selected" });
       }
       
-      // Normalize the URL
-      const targetUrl = normalizeUrl(rawUrl);
+      // Get all selected sites
+      const allSites = await storage.getAllTestTargetSites();
+      const selectedSites = allSites.filter(s => siteIds.includes(s.id));
       
-      // Validate the URL
-      try {
-        new URL(targetUrl);
-      } catch {
-        return res.status(400).json({ success: false, error: "Invalid URL format" });
+      if (selectedSites.length === 0) {
+        return res.status(400).json({ success: false, error: "No valid sites found" });
       }
       
       // Get all master features to populate results
@@ -1827,45 +1825,62 @@ export async function registerRoutes(
       // Filter by sector if provided
       let featuresToTest = features;
       if (sectorFilter && Array.isArray(sectorFilter) && sectorFilter.length > 0) {
-        const sectorIds = sectorFilter.map((s: string) => {
+        const sectorFilterIds = sectorFilter.map((s: string) => {
           const sector = sectors.find(sec => sec.name === s || sec.slug === s);
           return sector?.sectorId;
         }).filter(Boolean);
-        featuresToTest = features.filter(f => sectorIds.includes(f.sectorId));
+        featuresToTest = features.filter(f => sectorFilterIds.includes(f.sectorId));
       }
+      
+      // Create target URL label for display (multiple sites)
+      const targetUrlLabel = selectedSites.length === 1 
+        ? selectedSites[0].url 
+        : `${selectedSites.length} platforms: ${selectedSites.map(s => s.platform).join(", ")}`;
+      
+      // Total features = features × sites
+      const totalFeatures = featuresToTest.length * selectedSites.length;
       
       // Create validation run
       const run = await storage.createValidationRun({
-        targetUrl,
+        targetUrl: targetUrlLabel,
         mode: mode || "standard",
         status: "pending",
         triggeredBy: (req.session as any)?.userId || "admin",
-        totalFeatures: featuresToTest.length,
+        totalFeatures,
         featuresCompleted: 0,
         sectorFilter: sectorFilter || null,
       });
       
-      // Create placeholder results for all features
-      const results = featuresToTest.map(f => ({
-        runId: run.id,
-        featureId: f.featureId,
-        featureName: f.name,
-        sectorId: f.sectorId,
-        sectorName: sectorMap.get(f.sectorId) || "Unknown",
-        tier: f.tier,
-        executionStatus: "pending" as const,
-        resultStatus: "pending" as const,
-        evidenceStatus: "pending" as const,
-        accuracyFlag: "unknown" as const,
-        maxScore: f.maxScore,
-      }));
+      // Create placeholder results for each feature × site combination
+      const results: any[] = [];
+      for (const site of selectedSites) {
+        for (const f of featuresToTest) {
+          results.push({
+            runId: run.id,
+            siteId: site.id,
+            siteName: site.name,
+            platform: site.platform,
+            featureId: f.featureId,
+            featureName: f.name,
+            sectorId: f.sectorId,
+            sectorName: sectorMap.get(f.sectorId) || "Unknown",
+            tier: f.tier,
+            executionStatus: "pending" as const,
+            resultStatus: "pending" as const,
+            evidenceStatus: "pending" as const,
+            accuracyFlag: "unknown" as const,
+            maxScore: f.maxScore,
+          });
+        }
+      }
       
       await storage.createValidationRunResults(results);
       
       res.json({ 
         success: true, 
         run,
-        message: `Created validation run with ${featuresToTest.length} features to test`
+        sites: selectedSites.map(s => ({ id: s.id, name: s.name, platform: s.platform })),
+        message: `Created validation run: ${featuresToTest.length} features × ${selectedSites.length} platforms = ${totalFeatures} tests`
       });
     } catch (error) {
       console.error("Error creating validation run:", error);

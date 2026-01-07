@@ -4098,8 +4098,7 @@ function TestValidatorPanel() {
   const [selectedRun, setSelectedRun] = useState<ValidationRun | null>(null);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isSitesOpen, setIsSitesOpen] = useState(false);
-  const [selectedSiteId, setSelectedSiteId] = useState<number | null>(null);
-  const [targetUrl, setTargetUrl] = useState("");
+  const [selectedSiteIds, setSelectedSiteIds] = useState<number[]>([]);
   const [filterExecution, setFilterExecution] = useState<string>("all");
   const [filterAccuracy, setFilterAccuracy] = useState<string>("all");
   const [filterSector, setFilterSector] = useState<string>("all");
@@ -4195,11 +4194,11 @@ function TestValidatorPanel() {
   }, [runsData, selectedRun]);
 
   const createRunMutation = useMutation({
-    mutationFn: async ({ targetUrl, mode }: { targetUrl: string; mode: string }) => {
+    mutationFn: async ({ siteIds, mode }: { siteIds: number[]; mode: string }) => {
       const res = await fetch("/api/admin/validation-runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ targetUrl, mode }),
+        body: JSON.stringify({ siteIds, mode }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.error || "Failed to create run");
@@ -4208,6 +4207,7 @@ function TestValidatorPanel() {
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
       setIsCreateOpen(false);
+      setSelectedSiteIds([]);
       setSelectedRun(data.run);
     },
   });
@@ -4898,52 +4898,48 @@ function TestValidatorPanel() {
 
       {/* Create Validation Run Dialog */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="bg-card border-white/10">
+        <DialogContent className="bg-card border-white/10 max-w-lg">
           <DialogHeader>
-            <DialogTitle>Create Validation Run</DialogTitle>
+            <DialogTitle>Create Multi-Platform Validation Run</DialogTitle>
             <DialogDescription>
-              Run all 522 tests against a test site to validate detection across platforms
+              Test all 522 features across multiple platforms to identify platform-specific vs universal issues
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 pt-4">
             <div>
-              <Label>Select Test Site</Label>
-              <Select value={selectedSiteId?.toString() || ""} onValueChange={(v) => {
-                setSelectedSiteId(parseInt(v));
-                const site = sitesData?.find(s => s.id === parseInt(v));
-                if (site) setTargetUrl(site.url);
-              }}>
-                <SelectTrigger className="bg-background/50 border-white/10 mt-1">
-                  <SelectValue placeholder="Choose a test site..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {sitesData?.map(site => (
-                    <SelectItem key={site.id} value={site.id.toString()}>
-                      <div className="flex items-center gap-2">
-                        <Badge className={`${platformColors[site.platform]} text-xs`}>{site.platform}</Badge>
-                        {site.name}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <div className="text-center text-muted-foreground">or</div>
-            
-            <div>
-              <Label>Custom URL</Label>
-              <Input 
-                value={targetUrl} 
-                onChange={(e) => { setTargetUrl(e.target.value); setSelectedSiteId(null); }}
-                placeholder="https://example.com"
-                className="bg-background/50 border-white/10 mt-1"
-              />
+              <Label className="mb-2 block">Select Platforms to Test</Label>
+              <div className="space-y-2 max-h-60 overflow-auto rounded-lg border border-white/10 p-3">
+                {sitesData?.map(site => (
+                  <label key={site.id} className="flex items-center gap-3 p-2 rounded hover:bg-white/5 cursor-pointer">
+                    <Checkbox 
+                      checked={selectedSiteIds.includes(site.id)}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedSiteIds([...selectedSiteIds, site.id]);
+                        } else {
+                          setSelectedSiteIds(selectedSiteIds.filter(id => id !== site.id));
+                        }
+                      }}
+                    />
+                    <Badge className={`${platformColors[site.platform]} text-xs`}>{site.platform}</Badge>
+                    <span className="flex-1">{site.name}</span>
+                    <span className="text-xs text-muted-foreground truncate max-w-[150px]">{site.url}</span>
+                  </label>
+                ))}
+                {!sitesData?.length && (
+                  <div className="text-center text-muted-foreground py-4">
+                    No test sites configured. Add sites first.
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground mt-2">
+                {selectedSiteIds.length} site(s) selected - results will show side-by-side comparison
+              </p>
             </div>
             
             <Button 
-              onClick={() => createRunMutation.mutate({ targetUrl, mode: "standard" })}
-              disabled={createRunMutation.isPending || !targetUrl}
+              onClick={() => createRunMutation.mutate({ siteIds: selectedSiteIds, mode: "standard" })}
+              disabled={createRunMutation.isPending || selectedSiteIds.length === 0}
               className="w-full bg-primary"
             >
               {createRunMutation.isPending ? (
@@ -4951,7 +4947,7 @@ function TestValidatorPanel() {
               ) : (
                 <FlaskConical className="w-4 h-4 mr-2" />
               )}
-              Start Validation Run
+              Start Validation Run ({selectedSiteIds.length} platforms)
             </Button>
           </div>
         </DialogContent>
@@ -4977,16 +4973,32 @@ function TestValidatorPanel() {
             ) : !runsData?.length ? (
               <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No validation runs yet. Create one to start testing.</td></tr>
             ) : runsData.map(run => {
-              const site = sitesData?.find(s => run.targetUrl.includes(new URL(s.url).hostname));
-              const platform = site?.platform || "unknown";
+              const isMultiPlatform = run.targetUrl.includes("platforms:");
+              const platforms = isMultiPlatform 
+                ? run.targetUrl.split(": ")[1]?.split(", ") || []
+                : [];
+              const singleSite = !isMultiPlatform ? sitesData?.find(s => {
+                try { return run.targetUrl.includes(new URL(s.url).hostname); } catch { return false; }
+              }) : null;
               return (
               <tr key={run.id} className="hover:bg-white/5 cursor-pointer" onClick={() => setSelectedRun(run)}>
                 <td className="py-3 px-4">#{run.id}</td>
-                <td className="py-3 px-4 max-w-[180px] truncate">{run.targetUrl}</td>
+                <td className="py-3 px-4 max-w-[200px] truncate" title={run.targetUrl}>{run.targetUrl}</td>
                 <td className="py-3 px-4 text-center">
-                  <Badge className={`border-0 text-xs ${platformColors[platform] || platformColors.unknown}`}>
-                    {platform}
-                  </Badge>
+                  {isMultiPlatform ? (
+                    <div className="flex flex-wrap gap-1 justify-center">
+                      {platforms.slice(0, 3).map(p => (
+                        <Badge key={p} className={`border-0 text-xs ${platformColors[p.trim()] || platformColors.unknown}`}>
+                          {p.trim()}
+                        </Badge>
+                      ))}
+                      {platforms.length > 3 && <span className="text-xs text-muted-foreground">+{platforms.length - 3}</span>}
+                    </div>
+                  ) : (
+                    <Badge className={`border-0 text-xs ${platformColors[singleSite?.platform || "unknown"]}`}>
+                      {singleSite?.platform || "custom"}
+                    </Badge>
+                  )}
                 </td>
                 <td className="py-3 px-4 text-center">
                   <Badge className={`border-0 ${

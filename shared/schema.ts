@@ -634,6 +634,9 @@ export type ValidationRun = typeof validationRuns.$inferSelect;
 export const validationRunResults = pgTable("validation_run_results", {
   id: serial("id").primaryKey(),
   runId: integer("run_id").notNull(),
+  siteId: integer("site_id"),
+  siteName: text("site_name"),
+  platform: text("platform"),
   featureId: text("feature_id").notNull(),
   featureName: text("feature_name"),
   sectorId: integer("sector_id"),
