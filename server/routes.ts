@@ -1724,6 +1724,26 @@ export async function registerRoutes(
     }
   });
 
+  // Delete validation run and all its results
+  app.delete("/api/admin/validation-runs/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const run = await storage.getValidationRun(id);
+      if (!run) {
+        return res.status(404).json({ success: false, error: "Validation run not found" });
+      }
+      
+      // Delete all results first, then the run
+      await storage.deleteValidationRunResults(id);
+      await storage.deleteValidationRun(id);
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting validation run:", error);
+      res.status(500).json({ success: false, error: "Failed to delete validation run" });
+    }
+  });
+
   // Get validation run results with filtering
   app.get("/api/admin/validation-runs/:id/results", requireAdmin, async (req, res) => {
     try {

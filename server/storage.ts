@@ -123,6 +123,8 @@ export interface IStorage {
   getValidationRun(id: number): Promise<ValidationRun | undefined>;
   getAllValidationRuns(): Promise<ValidationRun[]>;
   updateValidationRun(id: number, data: Partial<InsertValidationRun>): Promise<ValidationRun | undefined>;
+  deleteValidationRun(id: number): Promise<boolean>;
+  deleteValidationRunResults(runId: number): Promise<void>;
   
   // Validation Run Result operations
   createValidationRunResult(result: InsertValidationRunResult): Promise<ValidationRunResult>;
@@ -790,6 +792,15 @@ export class DatabaseStorage implements IStorage {
       .where(eq(validationRuns.id, id))
       .returning();
     return run || undefined;
+  }
+
+  async deleteValidationRun(id: number): Promise<boolean> {
+    const result = await db.delete(validationRuns).where(eq(validationRuns.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteValidationRunResults(runId: number): Promise<void> {
+    await db.delete(validationRunResults).where(eq(validationRunResults.runId, runId));
   }
 
   // Validation Run Result operations

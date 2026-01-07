@@ -4149,6 +4149,19 @@ function TestValidatorPanel() {
       queryClient.invalidateQueries({ queryKey: ["/api/admin/test-sites"] });
     },
   });
+
+  const deleteRunMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/admin/validation-runs/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to delete run");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/validation-runs"] });
+      if (selectedRun) setSelectedRun(null);
+    },
+  });
   
   const { data: runsData, isLoading: runsLoading } = useQuery({
     queryKey: ["/api/admin/validation-runs"],
@@ -4950,6 +4963,7 @@ function TestValidatorPanel() {
             <tr>
               <th className="text-left py-3 px-4 font-medium">ID</th>
               <th className="text-left py-3 px-4 font-medium">Target URL</th>
+              <th className="text-center py-3 px-4 font-medium">Platform</th>
               <th className="text-center py-3 px-4 font-medium">Status</th>
               <th className="text-center py-3 px-4 font-medium">Progress</th>
               <th className="text-center py-3 px-4 font-medium">Coverage</th>
@@ -4959,13 +4973,21 @@ function TestValidatorPanel() {
           </thead>
           <tbody className="divide-y divide-white/5">
             {runsLoading ? (
-              <tr><td colSpan={7} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></td></tr>
+              <tr><td colSpan={8} className="text-center py-8"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></td></tr>
             ) : !runsData?.length ? (
-              <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No validation runs yet. Create one to start testing.</td></tr>
-            ) : runsData.map(run => (
+              <tr><td colSpan={8} className="text-center py-8 text-muted-foreground">No validation runs yet. Create one to start testing.</td></tr>
+            ) : runsData.map(run => {
+              const site = sitesData?.find(s => run.targetUrl.includes(new URL(s.url).hostname));
+              const platform = site?.platform || "unknown";
+              return (
               <tr key={run.id} className="hover:bg-white/5 cursor-pointer" onClick={() => setSelectedRun(run)}>
                 <td className="py-3 px-4">#{run.id}</td>
-                <td className="py-3 px-4 max-w-[200px] truncate">{run.targetUrl}</td>
+                <td className="py-3 px-4 max-w-[180px] truncate">{run.targetUrl}</td>
+                <td className="py-3 px-4 text-center">
+                  <Badge className={`border-0 text-xs ${platformColors[platform] || platformColors.unknown}`}>
+                    {platform}
+                  </Badge>
+                </td>
                 <td className="py-3 px-4 text-center">
                   <Badge className={`border-0 ${
                     run.status === "completed" ? "bg-green-500/20 text-green-400" :
@@ -5013,13 +5035,28 @@ function TestValidatorPanel() {
                         <RotateCcw className="w-4 h-4" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }}>
+                    <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelectedRun(run); }} title="View details">
                       <Eye className="w-4 h-4" />
+                    </Button>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={(e) => { 
+                        e.stopPropagation(); 
+                        if (confirm("Delete this validation run and all its results?")) {
+                          deleteRunMutation.mutate(run.id);
+                        }
+                      }}
+                      className="text-red-400 hover:text-red-300"
+                      title="Delete run"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </Button>
                   </div>
                 </td>
               </tr>
-            ))}
+            );
+            })}
           </tbody>
         </table>
       </div>
