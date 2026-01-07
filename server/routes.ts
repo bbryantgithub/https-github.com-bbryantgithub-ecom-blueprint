@@ -179,17 +179,8 @@ async function executeValidationRun(
           failed++;
         }
 
-        completed++;
-
-        // Update run progress periodically
-        if (completed % 50 === 0 || completed === results.length) {
-          await storage.updateValidationRun(runId, {
-            featuresCompleted: completed,
-            featuresSuccessful: successful,
-            featuresFailed: failed,
-            featuresWithEvidence: withEvidence,
-          });
-        }
+        // Progress is already tracked via real-time callback from Python
+        // Don't duplicate the counter here
       } catch (err) {
         console.error(`Error processing result ${result.featureId}:`, err);
         await storage.updateValidationRunResult(result.id, {
