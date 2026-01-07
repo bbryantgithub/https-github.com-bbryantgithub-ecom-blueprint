@@ -3062,6 +3062,20 @@ function AuditsTable() {
       setAuditForm({ clientId: "", targetUrl: "", mode: "standard" });
     },
   });
+
+  const deleteAuditMutation = useMutation({
+    mutationFn: async (auditId: number) => {
+      const res = await fetch(`/api/admin/audits/${auditId}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to delete audit");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits"] });
+    },
+  });
   
   // If viewing findings, render the FindingsViewer instead (must be after all hooks)
   if (findingsAuditId !== null) {
@@ -3277,6 +3291,21 @@ function AuditsTable() {
                       data-testid={`button-view-audit-${audit.id}`}
                     >
                       <FileSearch className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (confirm("Delete this audit and all its findings? This cannot be undone.")) {
+                          deleteAuditMutation.mutate(audit.id);
+                        }
+                      }}
+                      disabled={deleteAuditMutation.isPending}
+                      className="text-red-400 hover:text-red-300"
+                      data-testid={`button-delete-audit-${audit.id}`}
+                      title="Delete audit"
+                    >
+                      <Trash2 className="w-4 h-4" />
                     </Button>
                   </td>
                 </tr>

@@ -568,6 +568,28 @@ export async function registerRoutes(
     }
   });
 
+  // Delete audit
+  app.delete("/api/admin/audits/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const audit = await storage.getAudit(id);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      const deleted = await storage.deleteAudit(id);
+      if (deleted) {
+        res.json({ success: true, message: "Audit deleted successfully" });
+      } else {
+        res.status(500).json({ success: false, error: "Failed to delete audit" });
+      }
+    } catch (error) {
+      console.error("Error deleting audit:", error);
+      res.status(500).json({ success: false, error: "Failed to delete audit" });
+    }
+  });
+
   // Get single audit
   app.get("/api/admin/audits/:id", requireAdmin, async (req, res) => {
     try {

@@ -33,6 +33,7 @@ export interface IStorage {
   getAuditsByClient(clientId: number): Promise<Audit[]>;
   getAllAudits(): Promise<Audit[]>;
   updateAudit(id: number, data: Partial<Omit<Audit, 'id' | 'createdAt'>>): Promise<Audit | undefined>;
+  deleteAudit(id: number): Promise<boolean>;
   
   // Audit Findings operations
   createAuditFinding(finding: InsertAuditFinding): Promise<AuditFinding>;
@@ -340,6 +341,14 @@ export class DatabaseStorage implements IStorage {
       .where(eq(audits.id, id))
       .returning();
     return audit || undefined;
+  }
+
+  async deleteAudit(id: number): Promise<boolean> {
+    // First delete all findings for this audit
+    await db.delete(auditFindings).where(eq(auditFindings.auditId, id));
+    // Then delete the audit itself
+    const result = await db.delete(audits).where(eq(audits.id, id)).returning();
+    return result.length > 0;
   }
 
   // Audit Findings operations
