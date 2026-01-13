@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, featureValidationReviews, sectorSignoffs, featureReviewHistory, detectionIssueEvents, testTargetSites, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorPermission, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type SectorSignoff, type InsertSectorSignoff, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -159,13 +159,15 @@ export interface IStorage {
   updateSectorAssignment(id: number, data: Partial<InsertSectorAssignment>): Promise<SectorAssignment | undefined>;
   deleteSectorAssignment(id: number): Promise<boolean>;
   
-  // Feature Validation Review operations
-  createFeatureValidationReview(review: InsertFeatureValidationReview): Promise<FeatureValidationReview>;
-  getFeatureValidationReviews(sectorId: number, validationRunId?: number): Promise<FeatureValidationReview[]>;
-  getFeatureValidationReview(id: number): Promise<FeatureValidationReview | undefined>;
-  getFeatureValidationReviewByFeature(featureId: string, sectorId: number): Promise<FeatureValidationReview | undefined>;
-  updateFeatureValidationReview(id: number, data: Partial<InsertFeatureValidationReview>): Promise<FeatureValidationReview | undefined>;
-  getSectorReviewProgress(sectorId: number): Promise<{
+  // Sector Sign-off operations
+  createSectorSignoff(signoff: InsertSectorSignoff): Promise<SectorSignoff>;
+  getSectorSignoff(sectorId: number, auditId?: number): Promise<SectorSignoff | undefined>;
+  getSectorSignoffsByAudit(auditId: number): Promise<SectorSignoff[]>;
+  getAllSectorSignoffs(): Promise<SectorSignoff[]>;
+  updateSectorSignoff(id: number, data: Partial<InsertSectorSignoff>): Promise<SectorSignoff | undefined>;
+  reopenSectorSignoff(id: number, userId: string, reason: string): Promise<SectorSignoff | undefined>;
+  canSignOffSector(sectorId: number, auditId?: number): Promise<{ canSignOff: boolean; blockers: string[] }>;
+  getSectorReviewProgress(sectorId: number, validationRunId?: number): Promise<{
     total: number;
     reviewed: number;
     accurate: number;
@@ -173,16 +175,20 @@ export interface IStorage {
     pending: number;
   }>;
   
-  // Sector Sign-off operations
-  createSectorSignoff(signoff: InsertSectorSignoff): Promise<SectorSignoff>;
-  getSectorSignoff(sectorId: number): Promise<SectorSignoff | undefined>;
-  getAllSectorSignoffs(): Promise<SectorSignoff[]>;
-  reopenSectorSignoff(id: number, userId: string, reason: string): Promise<SectorSignoff | undefined>;
-  canSignOffSector(sectorId: number): Promise<{ canSignOff: boolean; blockers: string[] }>;
+  // Feature Validation Review operations
+  createFeatureValidationReview(review: InsertFeatureValidationReview): Promise<FeatureValidationReview>;
+  getFeatureValidationReviews(sectorId: number, validationRunId?: number): Promise<FeatureValidationReview[]>;
+  getFeatureValidationReview(id: number): Promise<FeatureValidationReview | undefined>;
+  getFeatureValidationReviewByFeature(featureId: string, sectorId: number): Promise<FeatureValidationReview | undefined>;
+  updateFeatureValidationReview(id: number, data: Partial<InsertFeatureValidationReview>): Promise<FeatureValidationReview | undefined>;
   
   // Feature Review History operations
   createFeatureReviewHistory(history: InsertFeatureReviewHistory): Promise<FeatureReviewHistory>;
   getFeatureReviewHistory(featureValidationId: number): Promise<FeatureReviewHistory[]>;
+  
+  // Feature Platform Scores operations
+  getFeaturePlatformScores(featureId: string): Promise<FeaturePlatformScore[]>;
+  upsertFeaturePlatformScore(data: InsertFeaturePlatformScore): Promise<FeaturePlatformScore>;
   
   // Detection Issue Event operations
   createDetectionIssueEvent(event: InsertDetectionIssueEvent): Promise<DetectionIssueEvent>;
@@ -884,7 +890,7 @@ export class DatabaseStorage implements IStorage {
 
   async getSectorAssignmentsByUser(userId: string): Promise<SectorAssignment[]> {
     return await db.select().from(sectorAssignments)
-      .where(eq(sectorAssignments.userId, userId))
+      .where(eq(sectorAssignments.ownerId, userId))
       .orderBy(sectorAssignments.sectorId);
   }
 
@@ -908,6 +914,115 @@ export class DatabaseStorage implements IStorage {
   async deleteSectorAssignment(id: number): Promise<boolean> {
     const result = await db.delete(sectorAssignments).where(eq(sectorAssignments.id, id));
     return true;
+  }
+
+  // Sector Sign-off operations
+  async createSectorSignoff(signoff: InsertSectorSignoff): Promise<SectorSignoff> {
+    const [created] = await db.insert(sectorSignoffs).values(signoff as any).returning();
+    return created;
+  }
+
+  async getSectorSignoff(sectorId: number, auditId?: number): Promise<SectorSignoff | undefined> {
+    if (auditId) {
+      const [signoff] = await db.select().from(sectorSignoffs)
+        .where(sql`${sectorSignoffs.sectorId} = ${sectorId} AND ${sectorSignoffs.auditId} = ${auditId}`)
+        .limit(1);
+      return signoff || undefined;
+    }
+    // If no auditId, get the most recent signoff for this sector
+    const [signoff] = await db.select().from(sectorSignoffs)
+      .where(eq(sectorSignoffs.sectorId, sectorId))
+      .orderBy(desc(sectorSignoffs.signedOffAt))
+      .limit(1);
+    return signoff || undefined;
+  }
+
+  async getSectorSignoffsByAudit(auditId: number): Promise<SectorSignoff[]> {
+    return await db.select().from(sectorSignoffs)
+      .where(eq(sectorSignoffs.auditId, auditId))
+      .orderBy(sectorSignoffs.sectorId);
+  }
+
+  async getAllSectorSignoffs(): Promise<SectorSignoff[]> {
+    return await db.select().from(sectorSignoffs).orderBy(desc(sectorSignoffs.signedOffAt));
+  }
+
+  async updateSectorSignoff(id: number, data: Partial<InsertSectorSignoff>): Promise<SectorSignoff | undefined> {
+    const [updated] = await db.update(sectorSignoffs)
+      .set({ ...data, updatedAt: new Date() } as any)
+      .where(eq(sectorSignoffs.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async reopenSectorSignoff(id: number, userId: string, reason: string): Promise<SectorSignoff | undefined> {
+    const [updated] = await db.update(sectorSignoffs)
+      .set({
+        status: "returned" as const,
+        reviewNotes: reason,
+        returnedAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(sectorSignoffs.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async canSignOffSector(sectorId: number, auditId?: number): Promise<{ canSignOff: boolean; blockers: string[] }> {
+    const blockers: string[] = [];
+    
+    // Check for open critical issues
+    const openIssues = await this.getOpenIssuesBySector(sectorId);
+    const criticalIssues = openIssues.filter(i => i.priority === "critical");
+    if (criticalIssues.length > 0) {
+      blockers.push(`${criticalIssues.length} critical bugs must be resolved`);
+    }
+    
+    // Check feature count
+    const features = await this.getMasterFeaturesBySector(sectorId);
+    if (features.length === 0) {
+      blockers.push("No features defined for this sector");
+    }
+    
+    // Check if all features have been reviewed (not pending)
+    const progress = await this.getSectorReviewProgress(sectorId);
+    if (progress.pending > 0) {
+      blockers.push(`${progress.pending} features still need review`);
+    }
+    
+    return {
+      canSignOff: blockers.length === 0,
+      blockers
+    };
+  }
+
+  async getSectorReviewProgress(sectorId: number, validationRunId?: number): Promise<{
+    total: number;
+    reviewed: number;
+    accurate: number;
+    issues: number;
+    pending: number;
+  }> {
+    // Get reviews scoped to validationRunId if provided
+    const reviews = await this.getFeatureValidationReviews(sectorId, validationRunId);
+    const features = await this.getMasterFeaturesBySector(sectorId);
+    
+    // Count reviewed features (those with a non-pending review)
+    const reviewedCount = reviews.filter(r => r.status !== "pending").length;
+    const accurateCount = reviews.filter(r => r.status === "accurate").length;
+    const issueCount = reviews.filter(r => ["error", "no_data", "wrong_data", "inaccurate", "wrong_element", "needs_refinement"].includes(r.status)).length;
+    
+    // Features without any review OR with pending status are "pending"
+    const reviewedFeatureIds = new Set(reviews.filter(r => r.status !== "pending").map(r => r.featureId));
+    const pendingCount = features.filter(f => !reviewedFeatureIds.has(f.featureId)).length;
+    
+    return {
+      total: features.length,
+      reviewed: reviewedCount,
+      accurate: accurateCount,
+      issues: issueCount,
+      pending: pendingCount
+    };
   }
 
   // Feature Validation Review operations
@@ -945,78 +1060,7 @@ export class DatabaseStorage implements IStorage {
     return updated || undefined;
   }
 
-  async getSectorReviewProgress(sectorId: number): Promise<{
-    total: number;
-    reviewed: number;
-    accurate: number;
-    issues: number;
-    pending: number;
-  }> {
-    const reviews = await this.getFeatureValidationReviews(sectorId);
-    const features = await this.getMasterFeaturesBySector(sectorId);
-    return {
-      total: features.length,
-      reviewed: reviews.filter(r => r.status !== "pending").length,
-      accurate: reviews.filter(r => r.status === "accurate").length,
-      issues: reviews.filter(r => ["error", "no_data", "wrong_data", "inaccurate", "wrong_element", "needs_refinement"].includes(r.status)).length,
-      pending: features.length - reviews.filter(r => r.status !== "pending").length
-    };
-  }
-
-  // Sector Sign-off operations
-  async createSectorSignoff(signoff: InsertSectorSignoff): Promise<SectorSignoff> {
-    const [created] = await db.insert(sectorSignoffs).values(signoff as any).returning();
-    return created;
-  }
-
-  async getSectorSignoff(sectorId: number): Promise<SectorSignoff | undefined> {
-    const [signoff] = await db.select().from(sectorSignoffs)
-      .where(eq(sectorSignoffs.sectorId, sectorId))
-      .orderBy(desc(sectorSignoffs.signedOffAt))
-      .limit(1);
-    return signoff || undefined;
-  }
-
-  async getAllSectorSignoffs(): Promise<SectorSignoff[]> {
-    return await db.select().from(sectorSignoffs).orderBy(desc(sectorSignoffs.signedOffAt));
-  }
-
-  async reopenSectorSignoff(id: number, userId: string, reason: string): Promise<SectorSignoff | undefined> {
-    const [updated] = await db.update(sectorSignoffs)
-      .set({
-        isReopened: 1,
-        reopenedBy: userId,
-        reopenedReason: reason,
-        reopenedAt: new Date()
-      })
-      .where(eq(sectorSignoffs.id, id))
-      .returning();
-    return updated || undefined;
-  }
-
-  async canSignOffSector(sectorId: number): Promise<{ canSignOff: boolean; blockers: string[] }> {
-    const blockers: string[] = [];
-    
-    // Check if all features are reviewed
-    const progress = await this.getSectorReviewProgress(sectorId);
-    if (progress.pending > 0) {
-      blockers.push(`${progress.pending} features still need review`);
-    }
-    
-    // Check for open critical issues
-    const openIssues = await this.getOpenIssuesBySector(sectorId);
-    const criticalIssues = openIssues.filter(i => i.priority === "critical");
-    if (criticalIssues.length > 0) {
-      blockers.push(`${criticalIssues.length} critical bugs must be resolved`);
-    }
-    
-    return {
-      canSignOff: blockers.length === 0,
-      blockers
-    };
-  }
-
-  // Feature Review History operations
+  // Feature Review History operations  
   async createFeatureReviewHistory(history: InsertFeatureReviewHistory): Promise<FeatureReviewHistory> {
     const [created] = await db.insert(featureReviewHistory).values(history as any).returning();
     return created;
@@ -1026,6 +1070,29 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(featureReviewHistory)
       .where(eq(featureReviewHistory.featureValidationId, featureValidationId))
       .orderBy(desc(featureReviewHistory.createdAt));
+  }
+
+  // Feature Platform Scores operations
+  async getFeaturePlatformScores(featureId: string): Promise<FeaturePlatformScore[]> {
+    return await db.select().from(featurePlatformScores)
+      .where(eq(featurePlatformScores.featureId, featureId));
+  }
+
+  async upsertFeaturePlatformScore(data: InsertFeaturePlatformScore): Promise<FeaturePlatformScore> {
+    const existing = await db.select().from(featurePlatformScores)
+      .where(sql`${featurePlatformScores.featureId} = ${data.featureId} AND ${featurePlatformScores.platform} = ${data.platform}`)
+      .limit(1);
+    
+    if (existing.length > 0) {
+      const [updated] = await db.update(featurePlatformScores)
+        .set({ ...data, updatedAt: new Date() } as any)
+        .where(eq(featurePlatformScores.id, existing[0].id))
+        .returning();
+      return updated;
+    }
+    
+    const [created] = await db.insert(featurePlatformScores).values(data as any).returning();
+    return created;
   }
 
   // Detection Issue Event operations

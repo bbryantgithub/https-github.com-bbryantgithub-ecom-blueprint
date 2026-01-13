@@ -464,6 +464,165 @@ export const insertMasterFeatureSchema = createInsertSchema(masterFeatures).omit
 export type InsertMasterFeature = z.infer<typeof insertMasterFeatureSchema>;
 export type MasterFeature = typeof masterFeatures.$inferSelect;
 
+// =============================================================================
+// SECTOR OWNERSHIP & SIGN-OFF SYSTEM
+// =============================================================================
+
+// Sector Assignment - Maps sectors to owners
+export const sectorAssignments = pgTable("sector_assignments", {
+  id: serial("id").primaryKey(),
+  sectorId: integer("sector_id").notNull(),
+  ownerId: text("owner_id").notNull(), // References users.id
+  ownerName: text("owner_name").notNull(),
+  ownerEmail: text("owner_email"),
+  role: text("role").$type<"primary" | "deputy">().default("primary"),
+  isActive: integer("is_active").default(1),
+  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
+  assignedBy: text("assigned_by"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSectorAssignmentSchema = createInsertSchema(sectorAssignments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSectorAssignment = z.infer<typeof insertSectorAssignmentSchema>;
+export type SectorAssignment = typeof sectorAssignments.$inferSelect;
+
+// Sign-off workflow status
+export const signOffStatusEnum = z.enum([
+  "draft",          // Initial state, work in progress
+  "in_progress",    // Owner actively reviewing
+  "submitted",      // Owner submitted for QA review
+  "qa_review",      // QA team reviewing
+  "qa_failed",      // QA found issues, returned to owner
+  "signed_off",     // Approved and complete
+  "returned"        // Returned with issues
+]);
+export type SignOffStatus = z.infer<typeof signOffStatusEnum>;
+
+// Sector Sign-offs - Track sign-off status per sector per audit
+export const sectorSignoffs = pgTable("sector_signoffs", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  sectorId: integer("sector_id").notNull(),
+  ownerId: text("owner_id").notNull(),
+  status: text("status").$type<SignOffStatus>().default("draft").notNull(),
+  evidenceCoverage: integer("evidence_coverage").default(0), // Percentage 0-100
+  passRateShopify: integer("pass_rate_shopify"), // Platform-specific pass rates
+  passRateMagento: integer("pass_rate_magento"),
+  passRateWoocommerce: integer("pass_rate_woocommerce"),
+  passRateBigcommerce: integer("pass_rate_bigcommerce"),
+  passRateCustom: integer("pass_rate_custom"),
+  openIssueCount: integer("open_issue_count").default(0),
+  reviewNotes: text("review_notes"),
+  qaReviewerId: text("qa_reviewer_id"),
+  qaReviewNotes: text("qa_review_notes"),
+  submittedAt: timestamp("submitted_at"),
+  signedOffAt: timestamp("signed_off_at"),
+  returnedAt: timestamp("returned_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertSectorSignoffSchema = createInsertSchema(sectorSignoffs).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertSectorSignoff = z.infer<typeof insertSectorSignoffSchema>;
+export type SectorSignoff = typeof sectorSignoffs.$inferSelect;
+
+// Feature Platform Scores - Track pass/fail per feature per platform
+export const featurePlatformScores = pgTable("feature_platform_scores", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull(),
+  platform: text("platform").notNull(), // shopify, magento, woocommerce, bigcommerce, custom
+  testsRun: integer("tests_run").default(0),
+  testsPassed: integer("tests_passed").default(0),
+  passRate: integer("pass_rate").default(0), // Percentage 0-100
+  lastTestedAt: timestamp("last_tested_at"),
+  lastValidationRunId: integer("last_validation_run_id"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFeaturePlatformScoreSchema = createInsertSchema(featurePlatformScores).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertFeaturePlatformScore = z.infer<typeof insertFeaturePlatformScoreSchema>;
+export type FeaturePlatformScore = typeof featurePlatformScores.$inferSelect;
+
+// Feature Validation Review Status
+export const featureValidationStatusEnum = z.enum([
+  "pending",
+  "accurate",
+  "inaccurate",
+  "error",
+  "no_data",
+  "wrong_data",
+  "wrong_element",
+  "needs_refinement"
+]);
+export type FeatureValidationStatus = z.infer<typeof featureValidationStatusEnum>;
+
+// Feature Validation Reviews - Track review status per feature
+export const featureValidationReviews = pgTable("feature_validation_reviews", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull(),
+  sectorId: integer("sector_id").notNull(),
+  validationRunId: integer("validation_run_id"),
+  reviewerId: text("reviewer_id"),
+  status: text("status").$type<FeatureValidationStatus>().default("pending").notNull(),
+  notes: text("notes"),
+  evidenceFlags: jsonb("evidence_flags"),
+  linkedIssueId: integer("linked_issue_id"),
+  isLocked: integer("is_locked").default(0).notNull(),
+  lockedAt: timestamp("locked_at"),
+  lockedBy: text("locked_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertFeatureValidationReviewSchema = createInsertSchema(featureValidationReviews).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertFeatureValidationReview = z.infer<typeof insertFeatureValidationReviewSchema>;
+export type FeatureValidationReview = typeof featureValidationReviews.$inferSelect;
+
+// Feature Review History - Track changes to feature validation reviews
+export const featureReviewHistory = pgTable("feature_review_history", {
+  id: serial("id").primaryKey(),
+  featureValidationId: integer("feature_validation_id").notNull(),
+  actorId: text("actor_id"),
+  action: text("action").notNull(),
+  fromStatus: text("from_status"),
+  toStatus: text("to_status"),
+  payload: jsonb("payload"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFeatureReviewHistorySchema = createInsertSchema(featureReviewHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFeatureReviewHistory = z.infer<typeof insertFeatureReviewHistorySchema>;
+export type FeatureReviewHistory = typeof featureReviewHistory.$inferSelect;
+
 // Detection Issue Status enum for the issue queue pipeline
 export const detectionIssueStatusEnum = z.enum([
   "flagged",        // User flagged as not working
@@ -701,19 +860,6 @@ export type TestRefinement = typeof testRefinements.$inferSelect;
 export const sectorPermissionEnum = z.enum(["owner", "reviewer", "observer"]);
 export type SectorPermission = z.infer<typeof sectorPermissionEnum>;
 
-// Feature validation review status - granular failure reasons
-export const featureValidationStatusEnum = z.enum([
-  "pending",          // Not yet reviewed
-  "accurate",         // Detection is correct
-  "error",            // Technical error during detection
-  "no_data",          // No evidence captured
-  "wrong_data",       // Evidence captured but incorrect
-  "inaccurate",       // Detection logic is flawed
-  "wrong_element",    // Looking at wrong DOM element
-  "needs_refinement"  // Works but could be improved
-]);
-export type FeatureValidationStatus = z.infer<typeof featureValidationStatusEnum>;
-
 // Bug classification for detection issues
 export const issueClassificationEnum = z.enum([
   "selector_issue",   // Wrong CSS/XPath selector
@@ -742,105 +888,6 @@ export const issuePipelineStageEnum = z.enum([
 ]);
 export type IssuePipelineStage = z.infer<typeof issuePipelineStageEnum>;
 
-// Sector Assignments - Who can review which sectors
-export const sectorAssignments = pgTable("sector_assignments", {
-  id: serial("id").primaryKey(),
-  sectorId: integer("sector_id").notNull(),
-  userId: varchar("user_id").notNull().references(() => users.id),
-  permission: text("permission").$type<SectorPermission>().default("reviewer").notNull(),
-  assignedBy: varchar("assigned_by").references(() => users.id),
-  assignedAt: timestamp("assigned_at").defaultNow().notNull(),
-  isActive: integer("is_active").default(1).notNull(),
-});
-
-export const insertSectorAssignmentSchema = createInsertSchema(sectorAssignments).omit({
-  id: true,
-  assignedAt: true,
-});
-
-export type InsertSectorAssignment = z.infer<typeof insertSectorAssignmentSchema>;
-export type SectorAssignment = typeof sectorAssignments.$inferSelect;
-
-// Feature Validation Reviews - Per-feature review status in wizard
-export const featureValidationReviews = pgTable("feature_validation_reviews", {
-  id: serial("id").primaryKey(),
-  featureId: text("feature_id").notNull(),
-  sectorId: integer("sector_id").notNull(),
-  validationRunId: integer("validation_run_id"),
-  reviewerId: varchar("reviewer_id").references(() => users.id),
-  status: text("status").$type<FeatureValidationStatus>().default("pending").notNull(),
-  notes: text("notes"),
-  evidenceFlags: jsonb("evidence_flags").$type<{
-    hasScreenshot: boolean;
-    hasStructuredData: boolean;
-    screenshotValid: boolean;
-    dataAccurate: boolean;
-  }>(),
-  linkedIssueId: integer("linked_issue_id"),
-  isLocked: integer("is_locked").default(0).notNull(),
-  lockedAt: timestamp("locked_at"),
-  lockedBy: varchar("locked_by").references(() => users.id),
-  reviewedAt: timestamp("reviewed_at"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
-
-export const insertFeatureValidationReviewSchema = createInsertSchema(featureValidationReviews).omit({
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  lockedAt: true,
-  reviewedAt: true,
-});
-
-export type InsertFeatureValidationReview = z.infer<typeof insertFeatureValidationReviewSchema>;
-export type FeatureValidationReview = typeof featureValidationReviews.$inferSelect;
-
-// Sector Sign-offs - Formal sector completion records
-export const sectorSignoffs = pgTable("sector_signoffs", {
-  id: serial("id").primaryKey(),
-  sectorId: integer("sector_id").notNull(),
-  reviewerId: varchar("reviewer_id").notNull().references(() => users.id),
-  validationRunId: integer("validation_run_id"),
-  signedOffAt: timestamp("signed_off_at").defaultNow().notNull(),
-  signoffNotes: text("signoff_notes"),
-  totalFeatures: integer("total_features").default(0).notNull(),
-  accurateCount: integer("accurate_count").default(0).notNull(),
-  issueCount: integer("issue_count").default(0).notNull(),
-  isReopened: integer("is_reopened").default(0).notNull(),
-  reopenedBy: varchar("reopened_by").references(() => users.id),
-  reopenedReason: text("reopened_reason"),
-  reopenedAt: timestamp("reopened_at"),
-});
-
-export const insertSectorSignoffSchema = createInsertSchema(sectorSignoffs).omit({
-  id: true,
-  signedOffAt: true,
-  reopenedAt: true,
-});
-
-export type InsertSectorSignoff = z.infer<typeof insertSectorSignoffSchema>;
-export type SectorSignoff = typeof sectorSignoffs.$inferSelect;
-
-// Feature Review History - Audit trail of all review actions
-export const featureReviewHistory = pgTable("feature_review_history", {
-  id: serial("id").primaryKey(),
-  featureValidationId: integer("feature_validation_id").notNull(),
-  actorId: varchar("actor_id").references(() => users.id),
-  action: text("action").$type<"status_change" | "comment" | "reopen" | "lock" | "unlock" | "flag_issue">().notNull(),
-  fromStatus: text("from_status").$type<FeatureValidationStatus>(),
-  toStatus: text("to_status").$type<FeatureValidationStatus>(),
-  payload: jsonb("payload").$type<Record<string, any>>(),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const insertFeatureReviewHistorySchema = createInsertSchema(featureReviewHistory).omit({
-  id: true,
-  createdAt: true,
-});
-
-export type InsertFeatureReviewHistory = z.infer<typeof insertFeatureReviewHistorySchema>;
-export type FeatureReviewHistory = typeof featureReviewHistory.$inferSelect;
 
 // Detection Issue Events - Track issue lifecycle transitions
 export const detectionIssueEvents = pgTable("detection_issue_events", {
