@@ -1456,13 +1456,75 @@ export async function registerRoutes(
       const content = fs.readFileSync(guidelinesPath, "utf-8");
       const data = JSON.parse(content);
       
+      // Mapping from scoring_guidelines.json prefixes to database prefixes
+      const prefixMap: Record<string, string> = {
+        "CHECKOUT": "CHK",
+        "METRICS": "MET",
+        "RETENTION": "RET",
+        "SOCIAL": "SOC",
+        "PAIDMEDIA": "PAD",
+        "SEO": "SEO",
+        "COMPLIANCE": "CMP",
+        "INTEGRATIONS": "INT",
+        "CONVERSION": "CVR",
+        "PRODUCT": "PRD",
+        "UX": "UXD",
+        "NAVIGATION": "NAV",
+        "SEARCH": "SRC",
+        "MOBILE": "MOB",
+        "PERFORMANCE": "PRF",
+        "EMAIL": "EML",
+        "REVIEWS": "REV",
+        "LOYALTY": "LOY",
+        "SUPPORT": "SUP",
+        "SECURITY": "SEC",
+        "SHIPPING": "SHP",
+        "RETURNS": "RTN",
+        "PAYMENTS": "PAY",
+        "INVENTORY": "INV",
+        "PERSONALIZATION": "PER",
+        "CONTENT": "CNT",
+        "ANALYTICS": "ANL",
+        "BRANDING": "BRD",
+        "PRICING": "PRC",
+        "PROMOTIONS": "PRM",
+        "ACCESSIBILITY": "ACC"
+      };
+      
+      // Helper to convert feature ID from guidelines format to database format
+      const convertFeatureId = (guidelineId: string): string => {
+        const parts = guidelineId.split("-");
+        if (parts.length === 2) {
+          const prefix = parts[0];
+          const num = parts[1];
+          const mappedPrefix = prefixMap[prefix];
+          if (mappedPrefix) {
+            return `${mappedPrefix}-${num}`;
+          }
+        }
+        return guidelineId; // Return as-is if no mapping found
+      };
+      
       const featureGuidelines = data.featureGuidelines || {};
       let updated = 0;
+      let notFound = 0;
       let errors: string[] = [];
       
-      for (const [featureId, guidelines] of Object.entries(featureGuidelines)) {
+      // Get all features to create a lookup map
+      const allFeatures = await storage.getAllMasterFeatures();
+      const featureMap = new Map(allFeatures.map(f => [f.featureId, f]));
+      
+      for (const [guidelineFeatureId, guidelines] of Object.entries(featureGuidelines)) {
         try {
-          const feature = await storage.getMasterFeatureByFeatureId(featureId);
+          // Try to find feature with converted ID
+          const convertedId = convertFeatureId(guidelineFeatureId);
+          let feature = featureMap.get(convertedId);
+          
+          // If not found, try original ID
+          if (!feature) {
+            feature = featureMap.get(guidelineFeatureId);
+          }
+          
           if (feature) {
             const guidelinesData = guidelines as any;
             await storage.updateMasterFeature(feature.id, {
@@ -1479,18 +1541,19 @@ export async function registerRoutes(
             });
             updated++;
           } else {
-            errors.push(`Feature ${featureId} not found`);
+            notFound++;
           }
         } catch (e) {
-          errors.push(`Error updating ${featureId}: ${e}`);
+          errors.push(`Error updating ${guidelineFeatureId}: ${e}`);
         }
       }
       
       res.json({ 
         success: true, 
         updated,
+        notFound,
         total: Object.keys(featureGuidelines).length,
-        errors: errors.length > 0 ? errors : undefined
+        errors: errors.length > 0 ? errors.slice(0, 10) : undefined
       });
     } catch (error) {
       console.error("Error seeding scoring guidelines:", error);
