@@ -4,16 +4,48 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Activity, Eye, EyeOff, ArrowLeft } from "lucide-react";
-import { Link } from "wouter";
+import { Activity, Eye, EyeOff, ArrowLeft, Loader2 } from "lucide-react";
+import { Link, useLocation } from "wouter";
+import { useMutation } from "@tanstack/react-query";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+
+  const loginMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: email, password }),
+        credentials: "include"
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Login failed");
+      }
+      return data;
+    },
+    onSuccess: () => {
+      toast({ title: "Welcome back!", description: "Login successful" });
+      setLocation("/admin");
+    },
+    onError: (error: Error) => {
+      toast({ title: "Login failed", description: error.message, variant: "destructive" });
+    }
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!email || !password) {
+      toast({ title: "Missing fields", description: "Please enter email and password", variant: "destructive" });
+      return;
+    }
+    loginMutation.mutate();
   };
 
   return (
@@ -92,8 +124,16 @@ export default function Login() {
                 type="submit" 
                 className="w-full bg-primary text-background hover:bg-primary/90"
                 data-testid="button-login-submit"
+                disabled={loginMutation.isPending}
               >
-                Sign In
+                {loginMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Signing in...
+                  </>
+                ) : (
+                  "Sign In"
+                )}
               </Button>
 
               <div className="relative my-6">
