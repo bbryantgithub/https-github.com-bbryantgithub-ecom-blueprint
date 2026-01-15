@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { 
@@ -37,19 +37,27 @@ export function ScenarioSimulator({
 }: ScenarioSimulatorProps) {
   const [isPlaying, setIsPlaying] = useState(true);
   const scenarioOrder = ['current', 'conservative', 'moderate', 'aggressive'];
+  const scenarioRef = useRef(selectedScenario);
+  const onChangeRef = useRef(onScenarioChange);
   
-  // Auto-cycle through scenarios
+  // Keep refs updated
+  useEffect(() => {
+    scenarioRef.current = selectedScenario;
+    onChangeRef.current = onScenarioChange;
+  }, [selectedScenario, onScenarioChange]);
+  
+  // Auto-cycle through scenarios - stable interval that doesn't reset
   useEffect(() => {
     if (!isPlaying) return;
     
     const interval = setInterval(() => {
-      const currentIndex = scenarioOrder.indexOf(selectedScenario);
+      const currentIndex = scenarioOrder.indexOf(scenarioRef.current);
       const nextIndex = (currentIndex + 1) % scenarioOrder.length;
-      onScenarioChange(scenarioOrder[nextIndex]);
+      onChangeRef.current(scenarioOrder[nextIndex]);
     }, 3000); // 3 seconds per scenario
     
     return () => clearInterval(interval);
-  }, [isPlaying, selectedScenario, onScenarioChange]);
+  }, [isPlaying]);
 
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
