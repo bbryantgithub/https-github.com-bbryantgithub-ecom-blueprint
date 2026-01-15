@@ -45,7 +45,7 @@ export function UseCasesSection() {
               </li>
               <li className="flex items-start gap-2 text-sm text-white">
                 <Check className="w-4 h-4 text-primary mt-0.5 shrink-0" />
-                <span>Set clear KPIs across 21 pillars</span>
+                <span>Set clear KPIs across 31 pillars</span>
               </li>
             </ul>
           </CardContent>

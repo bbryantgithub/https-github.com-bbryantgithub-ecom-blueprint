@@ -80,7 +80,7 @@ export function FlywheelComparison() {
           The <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-cyan-200">Flywheel Effect</span>
         </h2>
         <p className="text-xl text-muted-foreground">
-          Drag the slider to see how optimizing the 21 pillars accelerates every metric in your business simultaneously.
+          Drag the slider to see how optimizing the 31 pillars accelerates every metric in your business simultaneously.
         </p>
       </div>
 

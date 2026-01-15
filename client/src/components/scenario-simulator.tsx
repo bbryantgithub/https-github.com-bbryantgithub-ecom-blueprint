@@ -2,19 +2,14 @@ import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
-import { Button } from "@/components/ui/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { 
   TrendingUp, 
   DollarSign, 
   Users, 
   Target, 
   BarChart3,
-  ChevronDown,
-  Sparkles,
   AlertTriangle,
-  MousePointer2
+  Sparkles
 } from "lucide-react";
 import { SCENARIOS, type Scenario, type Pillar, type KPIResult } from "@/lib/simulator-data";
 
@@ -39,13 +34,6 @@ export function ScenarioSimulator({
   pillars,
   onPillarChange
 }: ScenarioSimulatorProps) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [hasInteracted, setHasInteracted] = useState(false);
-
-  const handlePillarChangeWithTracking = (name: string, value: number) => {
-    setHasInteracted(true);
-    onPillarChange(name, value);
-  };
   
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -236,124 +224,59 @@ export function ScenarioSimulator({
         )}
       </AnimatePresence>
 
-      {/* Interactive Pillar Controls */}
+      {/* Key Performance Indicators */}
       <Card className="bg-card/30 border-white/10">
         <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <span className="text-sm font-medium">Fine-Tune Individual Pillars</span>
-            </div>
-            <AnimatePresence>
-              {!hasInteracted ? (
-                <motion.div
-                  initial={{ opacity: 0, x: 10 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, scale: 0.8 }}
-                  className="flex items-center gap-1.5 text-xs text-primary bg-primary/10 px-2 py-1 rounded-full"
-                >
-                  <motion.div
-                    animate={{ x: [0, 4, 0] }}
-                    transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                  >
-                    <MousePointer2 className="w-3 h-3" />
-                  </motion.div>
-                  <span>Try adjusting</span>
-                </motion.div>
-              ) : (
-                <motion.span 
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="text-xs text-muted-foreground"
-                >
-                  {pillars.filter(p => p.score < 60).length} need attention
-                </motion.span>
-              )}
-            </AnimatePresence>
+          <div className="flex items-center gap-2 mb-4">
+            <TrendingUp className="w-4 h-4 text-primary" />
+            <span className="text-sm font-medium">Key Performance Indicators</span>
           </div>
           
-          {/* Preview: Show 4 key pillars always visible */}
-          <div className="space-y-3 mb-3">
-            {pillars.slice(0, 4).map((pillar, idx) => (
-              <div key={pillar.name} className="space-y-1.5 relative">
-                <div className="flex justify-between items-center">
-                  <span className="font-medium flex items-center gap-1.5 text-xs">
-                    {pillar.score < 60 && (
-                      <AlertTriangle className="w-3 h-3 text-rose-400" />
-                    )}
-                    {pillar.name}
-                  </span>
-                  <span className={`font-mono text-xs font-bold ${pillar.score < 60 ? 'text-rose-400' : 'text-primary'}`}>
-                    {pillar.score.toFixed(0)}%
-                  </span>
-                </div>
-                <div className="relative">
-                  <Slider
-                    value={[pillar.score]}
-                    min={0}
-                    max={100}
-                    step={1}
-                    onValueChange={(val) => handlePillarChangeWithTracking(pillar.name, val[0])}
-                    className="h-2"
-                  />
-                  {/* Animated hint on first slider only */}
-                  {idx === 0 && !hasInteracted && (
-                    <motion.div
-                      className="absolute -right-1 top-1/2 -translate-y-1/2 pointer-events-none"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: [0.5, 1, 0.5], x: [-2, 2, -2] }}
-                      transition={{ duration: 2, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                      <div className="w-4 h-4 rounded-full bg-primary/30 animate-ping" />
-                    </motion.div>
-                  )}
-                </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="p-3 rounded-lg bg-background/30 border border-white/5">
+              <div className="text-xs text-muted-foreground mb-1">Conversion Rate</div>
+              <div className="text-lg font-mono font-bold text-primary">
+                {(2.1 + (optimizationLevel / 100) * 1.5).toFixed(2)}%
               </div>
-            ))}
+              <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1">
+                <TrendingUp className="w-3 h-3" />
+                +{((optimizationLevel / 100) * 1.5).toFixed(2)}%
+              </div>
+            </div>
+            
+            <div className="p-3 rounded-lg bg-background/30 border border-white/5">
+              <div className="text-xs text-muted-foreground mb-1">Avg Order Value</div>
+              <div className="text-lg font-mono font-bold text-primary">
+                ${(85 + (optimizationLevel / 100) * 35).toFixed(0)}
+              </div>
+              <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1">
+                <TrendingUp className="w-3 h-3" />
+                +${((optimizationLevel / 100) * 35).toFixed(0)}
+              </div>
+            </div>
+            
+            <div className="p-3 rounded-lg bg-background/30 border border-white/5">
+              <div className="text-xs text-muted-foreground mb-1">Cart Abandonment</div>
+              <div className="text-lg font-mono font-bold text-amber-400">
+                {(72 - (optimizationLevel / 100) * 15).toFixed(1)}%
+              </div>
+              <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1">
+                <TrendingUp className="w-3 h-3 rotate-180" />
+                -{((optimizationLevel / 100) * 15).toFixed(1)}%
+              </div>
+            </div>
+            
+            <div className="p-3 rounded-lg bg-background/30 border border-white/5">
+              <div className="text-xs text-muted-foreground mb-1">Customer LTV</div>
+              <div className="text-lg font-mono font-bold text-primary">
+                ${(320 + (optimizationLevel / 100) * 180).toFixed(0)}
+              </div>
+              <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-1">
+                <TrendingUp className="w-3 h-3" />
+                +${((optimizationLevel / 100) * 180).toFixed(0)}
+              </div>
+            </div>
           </div>
-
-          {/* Expandable: More pillars */}
-          <Collapsible open={showAdvanced} onOpenChange={setShowAdvanced}>
-            <CollapsibleTrigger asChild>
-              <Button 
-                variant="outline" 
-                size="sm"
-                className="w-full justify-center gap-2 border-white/10 hover:bg-white/5 text-xs"
-                data-testid="toggle-advanced"
-              >
-                <span>{showAdvanced ? 'Show Less' : `Show All ${pillars.length} Pillars`}</span>
-                <ChevronDown className={`w-3 h-3 transition-transform ${showAdvanced ? 'rotate-180' : ''}`} />
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <div className="space-y-3 mt-4 pt-4 border-t border-white/10">
-                {pillars.slice(4).map((pillar) => (
-                  <div key={pillar.name} className="space-y-1.5">
-                    <div className="flex justify-between items-center">
-                      <span className="font-medium flex items-center gap-1.5 text-xs">
-                        {pillar.score < 60 && (
-                          <AlertTriangle className="w-3 h-3 text-rose-400" />
-                        )}
-                        {pillar.name}
-                        <span className="text-[10px] text-muted-foreground">({pillar.category})</span>
-                      </span>
-                      <span className={`font-mono text-xs font-bold ${pillar.score < 60 ? 'text-rose-400' : 'text-primary'}`}>
-                        {pillar.score.toFixed(0)}%
-                      </span>
-                    </div>
-                    <Slider
-                      value={[pillar.score]}
-                      min={0}
-                      max={100}
-                      step={1}
-                      onValueChange={(val) => handlePillarChangeWithTracking(pillar.name, val[0])}
-                      className="h-2"
-                    />
-                  </div>
-                ))}
-              </div>
-            </CollapsibleContent>
-          </Collapsible>
         </CardContent>
       </Card>
     </div>

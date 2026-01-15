@@ -43,7 +43,7 @@ export const SCENARIOS: Scenario[] = [
     id: 'aggressive',
     name: 'Aggressive',
     label: '+20%',
-    description: 'Full optimization across all 21 pillars',
+    description: 'Full optimization across all 31 pillars',
     multiplier: 20,
     color: 'green'
   }

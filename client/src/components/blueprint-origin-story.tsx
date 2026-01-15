@@ -190,7 +190,7 @@ export function BlueprintOriginStory() {
                   Look anywhere in the natural world and you'll find circles: planets, cells, tree rings, ripples in water. They endure because <span className="text-foreground font-semibold">balance distributes force evenly</span>.
                 </p>
                 <p className="text-muted-foreground leading-relaxed">
-                  Your eCommerce business works the same way. Most agencies focus on 3-4 pillars—SEO, paid media, maybe email. We assess <span className="text-primary font-semibold">21 interconnected pillars</span>, because a wagon wheel with broken spokes doesn't roll.
+                  Your eCommerce business works the same way. Most agencies focus on 3-4 pillars—SEO, paid media, maybe email. We assess <span className="text-primary font-semibold">31 interconnected pillars</span>, because a wagon wheel with broken spokes doesn't roll.
                 </p>
               </div>
             </div>
@@ -210,7 +210,7 @@ export function BlueprintOriginStory() {
                 <span>The Power of Marginal Gains</span>
               </h3>
               <p className="text-muted-foreground max-w-2xl mx-auto">
-                We analyze <span className="text-primary font-semibold">380 variables</span> across 21 pillars. 
+                We analyze <span className="text-primary font-semibold">522 variables</span> across 31 pillars. 
                 Each variable optimized by just 1% compounds into transformational growth.
               </p>
             </div>
