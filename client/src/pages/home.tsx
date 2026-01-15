@@ -12,7 +12,6 @@ import { UseCasesSection } from "@/components/use-cases-section";
 import { FlywheelComparison } from "@/components/flywheel-comparison";
 import { InfiniteLogoScroll } from "@/components/infinite-logo-scroll";
 import { LeadCaptureDialog } from "@/components/lead-capture-dialog";
-import { PotentialCalculatorHeader } from "@/components/potential-calculator-header";
 import { PNLTransformation } from "@/components/pnl-transformation";
 import { MarginLevers } from "@/components/margin-levers";
 import { BlueprintOriginStory } from "@/components/blueprint-origin-story";
@@ -236,8 +235,6 @@ export default function Home() {
 
           {/* DESKTOP LAYOUT */}
           <div className="hidden lg:block">
-            <PotentialCalculatorHeader kpis={kpis} baseRevenue={baseRevenue} />
-
             <div className="grid grid-cols-2 gap-8 items-stretch">
               <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden flex items-center justify-center">
                 <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
