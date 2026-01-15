@@ -98,6 +98,8 @@ export const audits = pgTable("audits", {
   overallScore: integer("overall_score"),
   grade: text("grade"),
   platform: text("platform"),
+  platformTier: text("platform_tier"), // e.g., "shopify_plus", "magento_commerce"
+  platformVersion: text("platform_version"), // e.g., "2.4.6"
   region: text("region"),
   featuresChecked: integer("features_checked"),
   featuresPassed: integer("features_passed"),
@@ -196,9 +198,17 @@ export const auditFindings = pgTable("audit_findings", {
   requiresHuman: integer("requires_human").default(0),
   // Priority matrix fields
   timeToImplement: text("time_to_implement").$type<"days" | "weeks" | "months">().default("weeks"),
+  timeEstimateHours: integer("time_estimate_hours"), // Specific hours estimate for roadmap
   cost: text("cost").$type<"low" | "medium" | "high">().default("medium"),
+  costEstimateZar: integer("cost_estimate_zar"), // Specific cost in ZAR for client quote
   priorityScore: integer("priority_score").default(5),
   priorityCategory: text("priority_category").$type<"quick_win" | "should_do" | "strategic" | "backlog">().default("should_do"),
+  // AI confidence for automated detection (0-100)
+  aiConfidenceScore: integer("ai_confidence_score"), // How confident the AI is in this detection
+  aiConfidenceReason: text("ai_confidence_reason"), // Why confidence is high/low
+  // Fix instructions for client roadmap
+  howToFix: text("how_to_fix"), // Detailed instructions on how to fix this issue
+  fixCategory: text("fix_category").$type<"dev_only" | "cms_config" | "design_ux" | "content" | "external_tool" | "strategy">(),
   reviewerNotes: text("reviewer_notes"),
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),
@@ -472,22 +482,15 @@ export type MasterFeature = typeof masterFeatures.$inferSelect;
 export const sectorAssignments = pgTable("sector_assignments", {
   id: serial("id").primaryKey(),
   sectorId: integer("sector_id").notNull(),
-  ownerId: text("owner_id").notNull(), // References users.id
-  ownerName: text("owner_name").notNull(),
-  ownerEmail: text("owner_email"),
-  role: text("role").$type<"primary" | "deputy">().default("primary"),
+  userId: varchar("user_id").references(() => users.id), // References users.id
+  permission: text("permission").$type<SectorPermission>().default("owner"),
   isActive: integer("is_active").default(1),
   assignedAt: timestamp("assigned_at").defaultNow().notNull(),
-  assignedBy: text("assigned_by"),
-  notes: text("notes"),
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  assignedBy: varchar("assigned_by").references(() => users.id),
 });
 
 export const insertSectorAssignmentSchema = createInsertSchema(sectorAssignments).omit({
   id: true,
-  createdAt: true,
-  updatedAt: true,
 });
 
 export type InsertSectorAssignment = z.infer<typeof insertSectorAssignmentSchema>;
@@ -734,12 +737,29 @@ export const platformTypeEnum = z.enum([
 ]);
 export type PlatformType = z.infer<typeof platformTypeEnum>;
 
+// Platform tier/version - specific versions within each platform
+export const platformTierEnum = z.enum([
+  // Shopify tiers
+  "shopify_basic", "shopify_shopify", "shopify_advanced", "shopify_plus",
+  // Magento tiers  
+  "magento_open_source", "magento_commerce", "magento_commerce_cloud",
+  // WooCommerce (versions)
+  "woocommerce_standard", "woocommerce_enterprise",
+  // BigCommerce tiers
+  "bigcommerce_standard", "bigcommerce_plus", "bigcommerce_pro", "bigcommerce_enterprise",
+  // Generic
+  "unknown"
+]);
+export type PlatformTier = z.infer<typeof platformTierEnum>;
+
 // Test Target Sites - Multiple sites to validate detection across platforms
 export const testTargetSites = pgTable("test_target_sites", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
   url: text("url").notNull(),
   platform: text("platform").$type<PlatformType>().default("unknown").notNull(),
+  platformTier: text("platform_tier").$type<PlatformTier>().default("unknown"),
+  platformVersion: text("platform_version"), // e.g., "2.4.6" for Magento
   region: text("region").default("ZA"),
   requiresAuth: integer("requires_auth").default(0),
   authNotes: text("auth_notes"),
@@ -909,3 +929,107 @@ export const insertDetectionIssueEventSchema = createInsertSchema(detectionIssue
 
 export type InsertDetectionIssueEvent = z.infer<typeof insertDetectionIssueEventSchema>;
 export type DetectionIssueEvent = typeof detectionIssueEvents.$inferSelect;
+
+// =============================================================================
+// SECTOR VALIDATION SESSIONS - Bradley's manual review workflow
+// =============================================================================
+
+// Validation session status
+export const validationSessionStatusEnum = z.enum([
+  "not_started",   // Session not yet begun
+  "in_progress",   // Currently reviewing
+  "paused",        // Paused for later
+  "completed",     // All features reviewed
+  "signed_off"     // Final sign-off complete
+]);
+export type ValidationSessionStatus = z.infer<typeof validationSessionStatusEnum>;
+
+// Sector Validation Sessions - Track Bradley's review per sector per client
+export const sectorValidationSessions = pgTable("sector_validation_sessions", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(), // Which audit this validates
+  sectorId: integer("sector_id").notNull(), // Which sector
+  sectorName: text("sector_name").notNull(),
+  validatorId: varchar("validator_id").references(() => users.id), // Who is validating (Bradley)
+  status: text("status").$type<ValidationSessionStatus>().default("not_started").notNull(),
+  // Test site info for cross-platform validation
+  testSiteId: integer("test_site_id"),
+  platform: text("platform").$type<PlatformType>(),
+  platformTier: text("platform_tier").$type<PlatformTier>(),
+  // Progress tracking
+  totalFeatures: integer("total_features").default(0),
+  featuresReviewed: integer("features_reviewed").default(0),
+  featuresValidated: integer("features_validated").default(0), // Confirmed working
+  featuresFlagged: integer("features_flagged").default(0), // Needs test fix
+  featuresNeedsManual: integer("features_needs_manual").default(0), // Requires human review in production
+  // Scoring validation
+  weightingValidated: integer("weighting_validated").default(0), // 0 or 1
+  scoringValidated: integer("scoring_validated").default(0), // 0 or 1
+  // Overall sector metrics
+  averageAiConfidence: integer("average_ai_confidence"), // Average confidence across sector
+  automatedCoverage: integer("automated_coverage"), // % of features that can be automated
+  manualRequired: integer("manual_required"), // % that needs human review
+  // Review notes
+  validationNotes: text("validation_notes"),
+  issuesFound: text("issues_found"),
+  improvementSuggestions: text("improvement_suggestions"),
+  // Sign-off
+  signedOffAt: timestamp("signed_off_at"),
+  signedOffBy: varchar("signed_off_by"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSectorValidationSessionSchema = createInsertSchema(sectorValidationSessions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSectorValidationSession = z.infer<typeof insertSectorValidationSessionSchema>;
+export type SectorValidationSession = typeof sectorValidationSessions.$inferSelect;
+
+// =============================================================================
+// CLIENT AUDIT REPORT - Roadmap items for client-facing output
+// =============================================================================
+
+// Roadmap item for client presentation
+export const auditRoadmapItems = pgTable("audit_roadmap_items", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  findingId: integer("finding_id"), // Link to specific finding
+  sectorId: integer("sector_id").notNull(),
+  sectorName: text("sector_name").notNull(),
+  // What needs fixing
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  currentState: text("current_state"), // What we found
+  desiredState: text("desired_state"), // What good looks like
+  // How to fix
+  howToFix: text("how_to_fix").notNull(), // Step-by-step instructions
+  fixCategory: text("fix_category").$type<"dev_only" | "cms_config" | "design_ux" | "content" | "external_tool" | "strategy">().notNull(),
+  toolsNeeded: jsonb("tools_needed").$type<string[]>(), // Recommended tools
+  // How long
+  timeEstimateHours: integer("time_estimate_hours").notNull(),
+  timeCategory: text("time_category").$type<"quick_win" | "short_term" | "medium_term" | "long_term">().notNull(),
+  // How much (in ZAR)
+  costEstimateZar: integer("cost_estimate_zar").notNull(),
+  costCategory: text("cost_category").$type<"minimal" | "low" | "medium" | "high" | "enterprise">().notNull(),
+  // Priority
+  impactScore: integer("impact_score").default(5), // 1-10
+  effortScore: integer("effort_score").default(5), // 1-10
+  priorityRank: integer("priority_rank"), // Order in roadmap
+  // Phase
+  implementationPhase: integer("implementation_phase").default(1), // Week 1-6
+  // Status
+  clientApproved: integer("client_approved").default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAuditRoadmapItemSchema = createInsertSchema(auditRoadmapItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAuditRoadmapItem = z.infer<typeof insertAuditRoadmapItemSchema>;
+export type AuditRoadmapItem = typeof auditRoadmapItems.$inferSelect;
