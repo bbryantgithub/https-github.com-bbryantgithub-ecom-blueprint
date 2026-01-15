@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
-import { Slider } from "@/components/ui/slider";
 import { 
   TrendingUp, 
   DollarSign, 
@@ -9,7 +8,9 @@ import {
   Target, 
   BarChart3,
   AlertTriangle,
-  Sparkles
+  Sparkles,
+  Play,
+  Pause
 } from "lucide-react";
 import { SCENARIOS, type Scenario, type Pillar, type KPIResult } from "@/lib/simulator-data";
 
@@ -34,7 +35,22 @@ export function ScenarioSimulator({
   pillars,
   onPillarChange
 }: ScenarioSimulatorProps) {
+  const [isPlaying, setIsPlaying] = useState(true);
+  const scenarioOrder = ['current', 'conservative', 'moderate', 'aggressive'];
   
+  // Auto-cycle through scenarios
+  useEffect(() => {
+    if (!isPlaying) return;
+    
+    const interval = setInterval(() => {
+      const currentIndex = scenarioOrder.indexOf(selectedScenario);
+      const nextIndex = (currentIndex + 1) % scenarioOrder.length;
+      onScenarioChange(scenarioOrder[nextIndex]);
+    }, 3000); // 3 seconds per scenario
+    
+    return () => clearInterval(interval);
+  }, [isPlaying, selectedScenario, onScenarioChange]);
+
   const formatCurrency = (val: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -102,32 +118,49 @@ export function ScenarioSimulator({
         ))}
       </div>
 
-      {/* Master Optimization Slider */}
+      {/* Optimization Level Display with Play/Pause */}
       <Card className="bg-card/50 border-primary/20">
         <CardContent className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-sm font-medium flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-primary" />
-              Optimization Level
-            </span>
-            <span className="text-lg font-mono font-bold text-primary">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setIsPlaying(!isPlaying)}
+                className="w-8 h-8 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center hover:bg-primary/30 transition-colors"
+                data-testid="button-play-pause"
+              >
+                {isPlaying ? (
+                  <Pause className="w-4 h-4 text-primary" />
+                ) : (
+                  <Play className="w-4 h-4 text-primary ml-0.5" />
+                )}
+              </button>
+              <div>
+                <span className="text-sm font-medium flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-primary" />
+                  Optimization Level
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {isPlaying ? 'Auto-cycling scenarios' : 'Paused - click to resume'}
+                </span>
+              </div>
+            </div>
+            <span className="text-2xl font-mono font-bold text-primary">
               +{optimizationLevel}%
             </span>
           </div>
-          <Slider
-            value={[optimizationLevel]}
-            min={0}
-            max={25}
-            step={1}
-            onValueChange={(val) => onOptimizationChange(val[0])}
-            className="[&_.range]:bg-gradient-to-r [&_.range]:from-yellow-500 [&_.range]:via-primary [&_.range]:to-green-500"
-            data-testid="slider-optimization-level"
-          />
-          <div className="flex justify-between text-[10px] text-muted-foreground mt-2">
-            <span>Current</span>
-            <span>Conservative</span>
-            <span>Moderate</span>
-            <span>Aggressive</span>
+          
+          {/* Progress dots */}
+          <div className="flex justify-center gap-2 mt-4">
+            {scenarioOrder.map((id, index) => (
+              <div 
+                key={id}
+                className={`h-2 rounded-full transition-all duration-500 ${
+                  selectedScenario === id 
+                    ? 'w-8 bg-primary' 
+                    : 'w-2 bg-white/20'
+                }`}
+              />
+            ))}
           </div>
         </CardContent>
       </Card>
