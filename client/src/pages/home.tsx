@@ -210,11 +210,33 @@ export default function Home() {
           {/* DESKTOP LAYOUT */}
           <div className="hidden lg:block">
             <div className="grid grid-cols-2 gap-8 items-stretch">
-              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden flex items-center justify-center">
+              <div className="bg-card/20 backdrop-blur-md border border-white/10 rounded-2xl p-6 relative overflow-hidden flex flex-col">
                 <div className="absolute top-0 left-0 w-20 h-20 border-t-2 border-l-2 border-primary/20 rounded-tl-2xl"></div>
                 <div className="absolute bottom-0 right-0 w-20 h-20 border-b-2 border-r-2 border-primary/20 rounded-br-2xl"></div>
                 
-                <div className="w-full max-w-md mx-auto">
+                {/* Key Metrics Header */}
+                <div className="grid grid-cols-3 gap-4 mb-4 relative z-10">
+                  <div className="text-center p-3 rounded-lg bg-white/5 border border-white/10">
+                    <div className="text-[10px] uppercase text-muted-foreground tracking-wider mb-1">Current</div>
+                    <div className="text-xl font-mono font-bold text-white/80">
+                      ${(baseRevenue / 1000000).toFixed(0)}M
+                    </div>
+                  </div>
+                  <div className="text-center p-3 rounded-lg bg-primary/10 border border-primary/30">
+                    <div className="text-[10px] uppercase text-primary tracking-wider mb-1">Potential</div>
+                    <div className="text-xl font-mono font-bold text-primary">
+                      ${(kpis.revenue / 1000000).toFixed(1)}M
+                    </div>
+                  </div>
+                  <div className="text-center p-3 rounded-lg bg-rose-500/10 border border-rose-500/30">
+                    <div className="text-[10px] uppercase text-rose-400 tracking-wider mb-1">Left on Table</div>
+                    <div className="text-xl font-mono font-bold text-rose-400">
+                      ${((kpis.revenue - baseRevenue) / 1000000).toFixed(2)}M
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="w-full max-w-md mx-auto flex-1 flex items-center justify-center">
                   <BlueprintRadar 
                     data={simulatedPillars} 
                     growthPercent={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
