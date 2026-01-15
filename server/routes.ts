@@ -2998,5 +2998,378 @@ export async function registerRoutes(
     }
   });
 
+  // =============================================================================
+  // BRADLEY'S VALIDATION FRAMEWORK API ENDPOINTS
+  // =============================================================================
+  
+  // Start a new validation session for an audit
+  app.post("/api/admin/validation/sessions", requireAdmin, async (req, res) => {
+    try {
+      const { auditId, testSiteId, validatorId } = req.body;
+      
+      // Fetch audit details
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      // Fetch test site for platform info
+      let platform = audit.platform;
+      let platformTier = audit.platformTier;
+      
+      if (testSiteId) {
+        const testSite = await storage.getTestTargetSite(testSiteId);
+        if (testSite) {
+          platform = testSite.platform;
+          platformTier = testSite.platformTier;
+        }
+      }
+      
+      // Create validation sessions for all 31 sectors
+      const sectors = await storage.getAllMasterSectors();
+      const sessions = [];
+      
+      for (const sector of sectors) {
+        const features = await storage.getMasterFeaturesBySector(sector.sectorId);
+        
+        const session = await storage.createSectorValidationSession({
+          auditId,
+          sectorId: sector.sectorId,
+          sectorName: sector.name,
+          validatorId: validatorId || req.session.userId,
+          status: "not_started",
+          testSiteId,
+          platform: platform as any,
+          platformTier: platformTier as any,
+          totalFeatures: features.length,
+          featuresReviewed: 0,
+          featuresValidated: 0,
+          featuresFlagged: 0,
+          featuresNeedsManual: 0
+        });
+        sessions.push(session);
+      }
+      
+      res.json({ success: true, sessions });
+    } catch (error) {
+      console.error("Error creating validation sessions:", error);
+      res.status(500).json({ success: false, error: "Failed to create validation sessions" });
+    }
+  });
+  
+  // Get validation sessions for an audit
+  app.get("/api/admin/validation/audits/:auditId/sessions", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const sessions = await storage.getSectorValidationSessionsByAudit(auditId);
+      
+      // Enrich with sector progress
+      const enrichedSessions = await Promise.all(sessions.map(async (session) => {
+        const features = await storage.getMasterFeaturesBySector(session.sectorId);
+        const findings = await storage.getAuditFindings(session.auditId);
+        const sectorFindings = findings.filter(f => f.sectorId === session.sectorId);
+        
+        return {
+          ...session,
+          totalFeatures: features.length,
+          findingsCount: sectorFindings.length,
+          avgAiConfidence: sectorFindings.length > 0 
+            ? Math.round(sectorFindings.reduce((sum, f) => sum + (f.aiConfidenceScore || 50), 0) / sectorFindings.length)
+            : null
+        };
+      }));
+      
+      res.json({ success: true, sessions: enrichedSessions });
+    } catch (error) {
+      console.error("Error fetching validation sessions:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sessions" });
+    }
+  });
+  
+  // Get single validation session with detailed findings
+  app.get("/api/admin/validation/sessions/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const session = await storage.getSectorValidationSession(id);
+      
+      if (!session) {
+        return res.status(404).json({ success: false, error: "Session not found" });
+      }
+      
+      // Get findings for this sector in this audit
+      const allFindings = await storage.getAuditFindings(session.auditId);
+      const sectorFindings = allFindings.filter(f => f.sectorId === session.sectorId);
+      
+      // Get features for this sector
+      const features = await storage.getMasterFeaturesBySector(session.sectorId);
+      
+      // Map findings to features
+      const featureMap = new Map(features.map(f => [f.featureId, f]));
+      const findingsWithFeatures = sectorFindings.map(finding => ({
+        ...finding,
+        feature: featureMap.get(finding.featureId) || null
+      }));
+      
+      res.json({ 
+        success: true, 
+        session,
+        findings: findingsWithFeatures,
+        features
+      });
+    } catch (error) {
+      console.error("Error fetching validation session:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch session" });
+    }
+  });
+  
+  // Update validation session progress
+  app.patch("/api/admin/validation/sessions/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      
+      // If starting, set startedAt
+      if (updates.status === "in_progress") {
+        updates.startedAt = new Date();
+      }
+      
+      const session = await storage.updateSectorValidationSession(id, updates);
+      res.json({ success: true, session });
+    } catch (error) {
+      console.error("Error updating validation session:", error);
+      res.status(500).json({ success: false, error: "Failed to update session" });
+    }
+  });
+  
+  // Sign off a sector validation
+  app.post("/api/admin/validation/sessions/:id/signoff", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { notes } = req.body;
+      
+      const session = await storage.signOffSectorValidation(id, req.session.userId!, notes);
+      res.json({ success: true, session });
+    } catch (error) {
+      console.error("Error signing off validation:", error);
+      res.status(500).json({ success: false, error: "Failed to sign off" });
+    }
+  });
+  
+  // Get my validation sessions (for auditors)
+  app.get("/api/auditor/validation/sessions", requireAuditor, async (req: AuditorRequest, res) => {
+    try {
+      const sessions = await storage.getSectorValidationSessionsByValidator(req.auditorId!);
+      res.json({ success: true, sessions });
+    } catch (error) {
+      console.error("Error fetching validator sessions:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sessions" });
+    }
+  });
+
+  // =============================================================================
+  // CLIENT AUDIT REPORT & ROADMAP API ENDPOINTS
+  // =============================================================================
+  
+  // Get client's audit report with sector scores (radar chart data)
+  app.get("/api/client/audits/:auditId/report", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit || audit.clientId !== req.clientId) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      // Get all findings for this audit
+      const findings = await storage.getAuditFindings(auditId);
+      
+      // Get sectors for grouping
+      const sectors = await storage.getAllMasterSectors();
+      
+      // Calculate sector scores for radar chart
+      const sectorScores = sectors.map(sector => {
+        const sectorFindings = findings.filter(f => f.sectorId === sector.sectorId);
+        const totalScore = sectorFindings.reduce((sum, f) => sum + (f.score || 0), 0);
+        const maxScore = sectorFindings.reduce((sum, f) => sum + (f.maxScore || 10), 0);
+        const passRate = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
+        
+        return {
+          sectorId: sector.sectorId,
+          sectorName: sector.name,
+          score: passRate,
+          findingsCount: sectorFindings.length,
+          passedCount: sectorFindings.filter(f => f.passed === 1).length,
+          failedCount: sectorFindings.filter(f => f.passed === 0).length
+        };
+      }).filter(s => s.findingsCount > 0);
+      
+      // Calculate overall score
+      const overallScore = sectorScores.length > 0
+        ? Math.round(sectorScores.reduce((sum, s) => sum + s.score, 0) / sectorScores.length)
+        : 0;
+      
+      res.json({
+        success: true,
+        report: {
+          audit: {
+            id: audit.id,
+            targetUrl: audit.targetUrl,
+            overallScore,
+            grade: audit.grade,
+            platform: audit.platform,
+            platformTier: audit.platformTier,
+            completedAt: audit.completedAt
+          },
+          sectorScores,
+          radarChartData: sectorScores.map(s => ({
+            subject: s.sectorName,
+            score: s.score,
+            fullMark: 100
+          }))
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching audit report:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch report" });
+    }
+  });
+  
+  // Get client's roadmap items
+  app.get("/api/client/audits/:auditId/roadmap", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit || audit.clientId !== req.clientId) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      const roadmapItems = await storage.getAuditRoadmapItems(auditId);
+      
+      // Group by implementation phase
+      const phases = [1, 2, 3, 4, 5, 6].map(phase => ({
+        phase,
+        label: `Week ${phase}`,
+        items: roadmapItems.filter(item => item.implementationPhase === phase)
+          .sort((a, b) => (a.priorityRank || 999) - (b.priorityRank || 999))
+      })).filter(p => p.items.length > 0);
+      
+      // Calculate totals
+      const totalTimeHours = roadmapItems.reduce((sum, i) => sum + i.timeEstimateHours, 0);
+      const totalCostZar = roadmapItems.reduce((sum, i) => sum + i.costEstimateZar, 0);
+      const quickWins = roadmapItems.filter(i => i.timeCategory === "quick_win");
+      
+      res.json({
+        success: true,
+        roadmap: {
+          phases,
+          summary: {
+            totalItems: roadmapItems.length,
+            totalTimeHours,
+            totalTimeDays: Math.ceil(totalTimeHours / 8),
+            totalCostZar,
+            quickWinsCount: quickWins.length,
+            approvedCount: roadmapItems.filter(i => i.clientApproved === 1).length
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching roadmap:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch roadmap" });
+    }
+  });
+  
+  // Admin: Generate roadmap from audit findings
+  app.post("/api/admin/audits/:auditId/generate-roadmap", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      // Get failed findings
+      const findings = await storage.getAuditFindings(auditId);
+      const failedFindings = findings.filter(f => f.passed === 0 || (f.score || 0) < (f.maxScore || 10) * 0.7);
+      
+      // Get sectors for names
+      const sectors = await storage.getAllMasterSectors();
+      const sectorMap = new Map(sectors.map(s => [s.sectorId, s.name]));
+      
+      // Generate roadmap items from failed findings
+      const roadmapItems = failedFindings.map((finding, index) => ({
+        auditId,
+        findingId: finding.id,
+        sectorId: finding.sectorId,
+        sectorName: sectorMap.get(finding.sectorId) || finding.sector,
+        title: finding.featureName,
+        description: finding.details || `Improve ${finding.featureName} score`,
+        currentState: finding.evidence || null,
+        desiredState: null,
+        howToFix: finding.howToFix || "Contact our team for detailed implementation guidance.",
+        fixCategory: (finding.fixCategory as any) || "dev_only",
+        toolsNeeded: null,
+        timeEstimateHours: finding.timeEstimateHours || 4,
+        timeCategory: getTimeCategory(finding.timeEstimateHours || 4),
+        costEstimateZar: finding.costEstimateZar || 2000,
+        costCategory: getCostCategory(finding.costEstimateZar || 2000),
+        impactScore: finding.impact === "high" ? 9 : finding.impact === "medium" ? 6 : 3,
+        effortScore: Math.ceil((finding.timeEstimateHours || 4) / 4),
+        priorityRank: index + 1,
+        implementationPhase: Math.min(Math.ceil((index + 1) / 10), 6),
+        clientApproved: 0
+      }));
+      
+      // Insert roadmap items
+      const createdItems = await storage.createAuditRoadmapItems(roadmapItems);
+      
+      res.json({ success: true, itemsCreated: createdItems.length });
+    } catch (error) {
+      console.error("Error generating roadmap:", error);
+      res.status(500).json({ success: false, error: "Failed to generate roadmap" });
+    }
+  });
+  
+  // Admin: Get all roadmap items for an audit
+  app.get("/api/admin/audits/:auditId/roadmap", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const items = await storage.getAuditRoadmapItems(auditId);
+      res.json({ success: true, items });
+    } catch (error) {
+      console.error("Error fetching roadmap items:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch items" });
+    }
+  });
+  
+  // Admin: Update roadmap item
+  app.patch("/api/admin/roadmap/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const item = await storage.updateAuditRoadmapItem(id, req.body);
+      res.json({ success: true, item });
+    } catch (error) {
+      console.error("Error updating roadmap item:", error);
+      res.status(500).json({ success: false, error: "Failed to update item" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper functions for categorization
+function getTimeCategory(hours: number): "quick_win" | "short_term" | "medium_term" | "long_term" {
+  if (hours <= 2) return "quick_win";
+  if (hours <= 8) return "short_term";
+  if (hours <= 24) return "medium_term";
+  return "long_term";
+}
+
+function getCostCategory(zar: number): "minimal" | "low" | "medium" | "high" | "enterprise" {
+  if (zar <= 500) return "minimal";
+  if (zar <= 2000) return "low";
+  if (zar <= 10000) return "medium";
+  if (zar <= 50000) return "high";
+  return "enterprise";
 }
