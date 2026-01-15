@@ -25,26 +25,26 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'conservative',
-    name: 'Conservative',
-    label: '+5%',
-    description: 'Quick wins and low-hanging fruit optimizations',
-    multiplier: 5,
+    name: 'Quick Wins',
+    label: '+15%',
+    description: 'Low-hanging fruit across 522 optimization variables',
+    multiplier: 15,
     color: 'yellow'
   },
   {
     id: 'moderate',
-    name: 'Moderate',
-    label: '+12%',
-    description: 'Balanced improvements across key pillars',
-    multiplier: 12,
+    name: 'Optimized',
+    label: '+40%',
+    description: 'Strategic improvements across all 31 pillars',
+    multiplier: 40,
     color: 'primary'
   },
   {
     id: 'aggressive',
-    name: 'Aggressive',
-    label: '+20%',
-    description: 'Full optimization across all 31 pillars',
-    multiplier: 20,
+    name: 'Full Potential',
+    label: '+60%',
+    description: 'Maximum optimization of all 522 variables',
+    multiplier: 60,
     color: 'green'
   }
 ];
@@ -100,7 +100,7 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
   const maxImprovement = maxScore - baselineAverageScore;
   const pillarFactor = scoreImprovement / maxImprovement;
   
-  const maxGrowth = 0.30;
+  const maxGrowth = 0.60;
   const revenueMultiplier = 1 + (pillarFactor * maxGrowth);
   const annualRevenue = baseRevenue * revenueMultiplier;
   
@@ -155,11 +155,11 @@ export function calculateKPIs(pillars: Pillar[], baseRevenue: number, optimizati
 }
 
 export function applyScenario(basePillars: Pillar[], multiplier: number): Pillar[] {
-  const maxMultiplier = 20;
-  const progress = multiplier / maxMultiplier;
+  const maxMultiplier = 60;
+  const progress = Math.min(1, multiplier / maxMultiplier);
   
   return basePillars.map(p => {
-    const targetScore = 80 + (p.score / 100) * 15;
+    const targetScore = 85 + (p.score / 100) * 10;
     const newScore = p.score + (targetScore - p.score) * progress;
     return {
       ...p,

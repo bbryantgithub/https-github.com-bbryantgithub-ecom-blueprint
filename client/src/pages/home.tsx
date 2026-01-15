@@ -199,9 +199,9 @@ export default function Home() {
               <div className="mt-3 text-center">
                 <span className="text-xs text-muted-foreground">
                   {selectedScenario === 'current' && 'As-Is · Today'}
-                  {selectedScenario === 'conservative' && '+5% · Quick wins'}
-                  {selectedScenario === 'moderate' && '+12% · Balanced'}
-                  {selectedScenario === 'aggressive' && '+20% · Full optimization'}
+                  {selectedScenario === 'conservative' && '+15% · Quick Wins'}
+                  {selectedScenario === 'moderate' && '+40% · Optimized'}
+                  {selectedScenario === 'aggressive' && '+60% · Full Potential'}
                 </span>
               </div>
             </div>
