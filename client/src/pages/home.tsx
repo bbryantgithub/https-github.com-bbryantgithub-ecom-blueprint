@@ -1,7 +1,6 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo } from "react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
 import { ScenarioSimulator } from "@/components/scenario-simulator";
-import { StickyMetricsBar } from "@/components/sticky-metrics-bar";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ServicesTimeline } from "@/components/services-timeline";
@@ -28,24 +27,6 @@ export default function Home() {
   const [selectedScenario, setSelectedScenario] = useState('current');
   const [optimizationLevel, setOptimizationLevel] = useState(0);
   const [baseRevenue] = useState(10000000);
-  const [showStickyMetrics, setShowStickyMetrics] = useState(false);
-  const simulatorSectionRef = useRef<HTMLElement>(null);
-  const headerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleScroll = () => {
-      if (headerRef.current && simulatorSectionRef.current) {
-        const headerRect = headerRef.current.getBoundingClientRect();
-        const simulatorRect = simulatorSectionRef.current.getBoundingClientRect();
-        const isHeaderHidden = headerRect.bottom < 80;
-        const isStillInSimulator = simulatorRect.bottom > 150;
-        setShowStickyMetrics(isHeaderHidden && isStillInSimulator);
-      }
-    };
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   const handleScenarioChange = (scenarioId: string) => {
     setSelectedScenario(scenarioId);
@@ -97,13 +78,6 @@ export default function Home() {
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 overflow-x-hidden">
       <SiteHeader />
       
-      <StickyMetricsBar
-        baseRevenue={baseRevenue}
-        optimizedRevenue={kpis.revenue}
-        moneyLeftOnTable={kpis.revenue - baseRevenue}
-        marginalGain={((kpis.revenue - baseRevenue) / baseRevenue) * 100}
-        isVisible={showStickyMetrics}
-      />
       
       <div 
         className="fixed inset-0 z-0 opacity-10 pointer-events-none mix-blend-screen"
@@ -148,10 +122,10 @@ export default function Home() {
       <BlueprintOriginStory />
 
       {/* THE INTERACTIVE SIMULATOR */}
-      <section id="simulator" ref={simulatorSectionRef} className="relative z-10 py-16 bg-black/40 border-y border-white/5">
+      <section id="simulator" className="relative z-10 py-16 bg-black/40 border-y border-white/5">
         <div className="container mx-auto px-4">
           {/* Section Header */}
-          <div ref={headerRef} className="text-center mb-6">
+          <div className="text-center mb-6">
             <div className="inline-flex items-center gap-2 mb-4">
               <div className="w-10 h-10 rounded-lg bg-primary/10 border border-primary/30 flex items-center justify-center">
                 <Zap className="w-5 h-5 text-primary" />
