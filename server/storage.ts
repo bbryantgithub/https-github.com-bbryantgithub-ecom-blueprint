@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -195,6 +195,26 @@ export interface IStorage {
   getDetectionIssueEvents(issueId: number): Promise<DetectionIssueEvent[]>;
   updateDetectionIssuePipelineStage(issueId: number, stage: IssuePipelineStage, actorId: string, notes?: string): Promise<DetectionIssue | undefined>;
   getOpenIssuesBySector(sectorId: number): Promise<DetectionIssue[]>;
+  
+  // =============================================================================
+  // BRADLEY'S VALIDATION FRAMEWORK
+  // =============================================================================
+  
+  // Sector Validation Session operations
+  createSectorValidationSession(session: InsertSectorValidationSession): Promise<SectorValidationSession>;
+  getSectorValidationSession(id: number): Promise<SectorValidationSession | undefined>;
+  getSectorValidationSessionsByAudit(auditId: number): Promise<SectorValidationSession[]>;
+  getSectorValidationSessionsByValidator(validatorId: string): Promise<SectorValidationSession[]>;
+  updateSectorValidationSession(id: number, data: Partial<InsertSectorValidationSession>): Promise<SectorValidationSession | undefined>;
+  signOffSectorValidation(id: number, validatorId: string, notes?: string): Promise<SectorValidationSession | undefined>;
+  
+  // Audit Roadmap Item operations
+  createAuditRoadmapItem(item: InsertAuditRoadmapItem): Promise<AuditRoadmapItem>;
+  createAuditRoadmapItems(items: InsertAuditRoadmapItem[]): Promise<AuditRoadmapItem[]>;
+  getAuditRoadmapItems(auditId: number): Promise<AuditRoadmapItem[]>;
+  getAuditRoadmapItemsBySector(auditId: number, sectorId: number): Promise<AuditRoadmapItem[]>;
+  updateAuditRoadmapItem(id: number, data: Partial<InsertAuditRoadmapItem>): Promise<AuditRoadmapItem | undefined>;
+  deleteAuditRoadmapItem(id: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -890,7 +910,7 @@ export class DatabaseStorage implements IStorage {
 
   async getSectorAssignmentsByUser(userId: string): Promise<SectorAssignment[]> {
     return await db.select().from(sectorAssignments)
-      .where(eq(sectorAssignments.ownerId, userId))
+      .where(eq(sectorAssignments.userId, userId))
       .orderBy(sectorAssignments.sectorId);
   }
 
@@ -1146,6 +1166,93 @@ export class DatabaseStorage implements IStorage {
       featureIds.includes(issue.featureId) && 
       !["closed", "verified", "wont_fix", "by_design", "duplicate"].includes(issue.pipelineStage || "flagged")
     );
+  }
+
+  // =============================================================================
+  // BRADLEY'S VALIDATION FRAMEWORK IMPLEMENTATIONS
+  // =============================================================================
+
+  // Sector Validation Session operations
+  async createSectorValidationSession(session: InsertSectorValidationSession): Promise<SectorValidationSession> {
+    const [created] = await db.insert(sectorValidationSessions).values(session as any).returning();
+    return created;
+  }
+
+  async getSectorValidationSession(id: number): Promise<SectorValidationSession | undefined> {
+    const [session] = await db.select().from(sectorValidationSessions)
+      .where(eq(sectorValidationSessions.id, id));
+    return session || undefined;
+  }
+
+  async getSectorValidationSessionsByAudit(auditId: number): Promise<SectorValidationSession[]> {
+    return await db.select().from(sectorValidationSessions)
+      .where(eq(sectorValidationSessions.auditId, auditId))
+      .orderBy(sectorValidationSessions.sectorId);
+  }
+
+  async getSectorValidationSessionsByValidator(validatorId: string): Promise<SectorValidationSession[]> {
+    return await db.select().from(sectorValidationSessions)
+      .where(eq(sectorValidationSessions.validatorId, validatorId))
+      .orderBy(desc(sectorValidationSessions.createdAt));
+  }
+
+  async updateSectorValidationSession(id: number, data: Partial<InsertSectorValidationSession>): Promise<SectorValidationSession | undefined> {
+    const [updated] = await db.update(sectorValidationSessions)
+      .set(data as any)
+      .where(eq(sectorValidationSessions.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async signOffSectorValidation(id: number, validatorId: string, notes?: string): Promise<SectorValidationSession | undefined> {
+    const [updated] = await db.update(sectorValidationSessions)
+      .set({
+        status: "signed_off",
+        signedOffAt: new Date(),
+        signedOffBy: validatorId,
+        validationNotes: notes,
+        completedAt: new Date()
+      } as any)
+      .where(eq(sectorValidationSessions.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  // Audit Roadmap Item operations
+  async createAuditRoadmapItem(item: InsertAuditRoadmapItem): Promise<AuditRoadmapItem> {
+    const [created] = await db.insert(auditRoadmapItems).values(item as any).returning();
+    return created;
+  }
+
+  async createAuditRoadmapItems(items: InsertAuditRoadmapItem[]): Promise<AuditRoadmapItem[]> {
+    if (items.length === 0) return [];
+    const created = await db.insert(auditRoadmapItems).values(items as any).returning();
+    return created;
+  }
+
+  async getAuditRoadmapItems(auditId: number): Promise<AuditRoadmapItem[]> {
+    return await db.select().from(auditRoadmapItems)
+      .where(eq(auditRoadmapItems.auditId, auditId))
+      .orderBy(auditRoadmapItems.priorityRank);
+  }
+
+  async getAuditRoadmapItemsBySector(auditId: number, sectorId: number): Promise<AuditRoadmapItem[]> {
+    return await db.select().from(auditRoadmapItems)
+      .where(sql`${auditRoadmapItems.auditId} = ${auditId} AND ${auditRoadmapItems.sectorId} = ${sectorId}`)
+      .orderBy(auditRoadmapItems.priorityRank);
+  }
+
+  async updateAuditRoadmapItem(id: number, data: Partial<InsertAuditRoadmapItem>): Promise<AuditRoadmapItem | undefined> {
+    const [updated] = await db.update(auditRoadmapItems)
+      .set(data as any)
+      .where(eq(auditRoadmapItems.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteAuditRoadmapItem(id: number): Promise<boolean> {
+    await db.delete(auditRoadmapItems).where(eq(auditRoadmapItems.id, id));
+    return true;
   }
 }
 
