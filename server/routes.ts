@@ -3002,15 +3002,55 @@ export async function registerRoutes(
   // BRADLEY'S VALIDATION FRAMEWORK API ENDPOINTS
   // =============================================================================
   
+  // Validation schemas
+  const createValidationSessionSchema = z.object({
+    auditId: z.number().int().positive(),
+    testSiteId: z.number().int().positive().optional(),
+    validatorId: z.string().optional()
+  });
+  
+  const updateValidationSessionSchema = z.object({
+    status: z.enum(["not_started", "in_progress", "completed", "signed_off"]).optional(),
+    featuresReviewed: z.number().int().min(0).optional(),
+    featuresValidated: z.number().int().min(0).optional(),
+    featuresFlagged: z.number().int().min(0).optional(),
+    featuresNeedsManual: z.number().int().min(0).optional(),
+    validationNotes: z.string().optional(),
+    issuesFound: z.string().optional(),
+    improvementSuggestions: z.string().optional()
+  });
+  
+  const updateRoadmapItemSchema = z.object({
+    title: z.string().optional(),
+    description: z.string().optional(),
+    howToFix: z.string().optional(),
+    timeEstimateHours: z.number().int().min(1).optional(),
+    costEstimateZar: z.number().int().min(0).optional(),
+    priorityRank: z.number().int().min(1).optional(),
+    implementationPhase: z.number().int().min(1).max(6).optional(),
+    clientApproved: z.number().int().min(0).max(1).optional()
+  });
+  
   // Start a new validation session for an audit
   app.post("/api/admin/validation/sessions", requireAdmin, async (req, res) => {
     try {
-      const { auditId, testSiteId, validatorId } = req.body;
+      const parseResult = createValidationSessionSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ success: false, error: "Invalid request", details: parseResult.error.issues });
+      }
+      
+      const { auditId, testSiteId, validatorId } = parseResult.data;
       
       // Fetch audit details
       const audit = await storage.getAudit(auditId);
       if (!audit) {
         return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+      
+      // Check if sessions already exist for this audit
+      const existingSessions = await storage.getSectorValidationSessionsByAudit(auditId);
+      if (existingSessions.length > 0) {
+        return res.status(400).json({ success: false, error: "Validation sessions already exist for this audit" });
       }
       
       // Fetch test site for platform info
@@ -3126,7 +3166,12 @@ export async function registerRoutes(
   app.patch("/api/admin/validation/sessions/:id", requireAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const updates = req.body;
+      const parseResult = updateValidationSessionSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ success: false, error: "Invalid request", details: parseResult.error.issues });
+      }
+      
+      const updates = parseResult.data as any;
       
       // If starting, set startedAt
       if (updates.status === "in_progress") {
@@ -3187,10 +3232,16 @@ export async function registerRoutes(
       const sectors = await storage.getAllMasterSectors();
       
       // Calculate sector scores for radar chart
+      // Note: maxScore defaults to 10 per finding (consistent with schema default)
+      const DEFAULT_MAX_SCORE = 10;
       const sectorScores = sectors.map(sector => {
+        // Filter findings by sectorId, handling legacy data without sectorId
         const sectorFindings = findings.filter(f => f.sectorId === sector.sectorId);
+        if (sectorFindings.length === 0) {
+          return null;
+        }
         const totalScore = sectorFindings.reduce((sum, f) => sum + (f.score || 0), 0);
-        const maxScore = sectorFindings.reduce((sum, f) => sum + (f.maxScore || 10), 0);
+        const maxScore = sectorFindings.reduce((sum, f) => sum + (f.maxScore || DEFAULT_MAX_SCORE), 0);
         const passRate = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
         
         return {
@@ -3201,7 +3252,7 @@ export async function registerRoutes(
           passedCount: sectorFindings.filter(f => f.passed === 1).length,
           failedCount: sectorFindings.filter(f => f.passed === 0).length
         };
-      }).filter(s => s.findingsCount > 0);
+      }).filter((s): s is NonNullable<typeof s> => s !== null && s.findingsCount > 0);
       
       // Calculate overall score
       const overallScore = sectorScores.length > 0
@@ -3289,22 +3340,35 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Audit not found" });
       }
       
-      // Get failed findings
+      // Check for existing roadmap items to prevent duplicates
+      const existingItems = await storage.getAuditRoadmapItems(auditId);
+      if (existingItems.length > 0) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Roadmap already exists for this audit", 
+          existingCount: existingItems.length 
+        });
+      }
+      
+      // Get failed findings (score below 70% of max)
       const findings = await storage.getAuditFindings(auditId);
-      const failedFindings = findings.filter(f => f.passed === 0 || (f.score || 0) < (f.maxScore || 10) * 0.7);
+      const failedFindings = findings.filter(f => {
+        const maxScore = f.maxScore || 10; // Default to 10 if not set
+        return f.passed === 0 || (f.score || 0) < maxScore * 0.7;
+      });
       
       // Get sectors for names
       const sectors = await storage.getAllMasterSectors();
       const sectorMap = new Map(sectors.map(s => [s.sectorId, s.name]));
       
-      // Generate roadmap items from failed findings
+      // Generate roadmap items from failed findings with safe defaults
       const roadmapItems = failedFindings.map((finding, index) => ({
         auditId,
         findingId: finding.id,
         sectorId: finding.sectorId,
-        sectorName: sectorMap.get(finding.sectorId) || finding.sector,
-        title: finding.featureName,
-        description: finding.details || `Improve ${finding.featureName} score`,
+        sectorName: sectorMap.get(finding.sectorId) || finding.sector || "Unknown Sector",
+        title: finding.featureName || `Feature ${finding.featureId}`,
+        description: finding.details || `Improve ${finding.featureName || finding.featureId} score`,
         currentState: finding.evidence || null,
         desiredState: null,
         howToFix: finding.howToFix || "Contact our team for detailed implementation guidance.",
@@ -3315,7 +3379,7 @@ export async function registerRoutes(
         costEstimateZar: finding.costEstimateZar || 2000,
         costCategory: getCostCategory(finding.costEstimateZar || 2000),
         impactScore: finding.impact === "high" ? 9 : finding.impact === "medium" ? 6 : 3,
-        effortScore: Math.ceil((finding.timeEstimateHours || 4) / 4),
+        effortScore: Math.min(10, Math.ceil((finding.timeEstimateHours || 4) / 4)),
         priorityRank: index + 1,
         implementationPhase: Math.min(Math.ceil((index + 1) / 10), 6),
         clientApproved: 0
@@ -3347,7 +3411,12 @@ export async function registerRoutes(
   app.patch("/api/admin/roadmap/:id", requireAdmin, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
-      const item = await storage.updateAuditRoadmapItem(id, req.body);
+      const parseResult = updateRoadmapItemSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        return res.status(400).json({ success: false, error: "Invalid request", details: parseResult.error.issues });
+      }
+      
+      const item = await storage.updateAuditRoadmapItem(id, parseResult.data as any);
       res.json({ success: true, item });
     } catch (error) {
       console.error("Error updating roadmap item:", error);
