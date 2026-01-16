@@ -140,14 +140,15 @@ async function executeValidationRun(
         );
 
         if (finding) {
-          // Determine statuses based on finding
-          const executionStatus = finding.error ? "error" : "success";
-          const resultStatus = finding.passed !== null && finding.passed !== undefined 
-            ? "found" 
-            : finding.blocked ? "blocked" : "not_found";
-          const evidenceStatus = finding.screenshot_path || finding.evidence 
+          // Determine statuses based on finding (handle both legacy and current formats)
+          const autoStatus = finding.auto_status as string;
+          const hasError = autoStatus === 'error' || autoStatus === 'blocked';
+          const executionStatus = hasError ? "error" : "success";
+          const isPassed = finding.passed || autoStatus === 'detected' || autoStatus === 'passed';
+          const resultStatus = isPassed ? "found" : (autoStatus === 'blocked' ? "blocked" : "not_found");
+          const evidenceStatus = finding.screenshot || finding.evidence 
             ? "captured" 
-            : finding.evidence || finding.details 
+            : finding.details 
               ? "partial" 
               : "missing";
 
@@ -155,12 +156,12 @@ async function executeValidationRun(
             executionStatus,
             resultStatus,
             evidenceStatus,
-            testPassed: finding.passed ? 1 : 0,
+            testPassed: isPassed ? 1 : 0,
             score: finding.score || 0,
-            screenshotPath: finding.screenshot_path || null,
-            evidenceData: finding.evidence ? { raw: finding.evidence } : null,
-            errorMessage: finding.error || null,
-            executionTimeMs: finding.execution_time_ms || null,
+            screenshotPath: finding.screenshot || null,
+            evidenceData: finding.evidence ? (finding.evidence as Record<string, any>) : null,
+            errorMessage: hasError ? `Status: ${autoStatus}` : null,
+            executionTimeMs: null,
             lastTestedAt: new Date(),
           });
 
@@ -705,8 +706,8 @@ export async function registerRoutes(
       const sectors = Array.from(new Set(findings.map(f => f.sector)));
       const sectorReports = sectors.map(sector => {
         const sectorFindings = findings.filter(f => f.sector === sector);
-        const passed = sectorFindings.filter(f => f.autoStatus === 'passed').length;
-        const failed = sectorFindings.filter(f => f.autoStatus === 'failed').length;
+        const passed = sectorFindings.filter(f => f.autoStatus === 'detected' || (f as any).autoStatus === 'passed').length;
+        const failed = sectorFindings.filter(f => f.autoStatus === 'not_detected' || (f as any).autoStatus === 'failed').length;
         const approved = sectorFindings.filter(f => f.manualStatus === 'approved').length;
         const rejected = sectorFindings.filter(f => f.manualStatus === 'rejected').length;
         const sectorScore = sectorFindings.length > 0 ? sectorFindings.reduce((sum, f) => sum + (f.score || 0), 0) / sectorFindings.length : 0;
@@ -739,16 +740,16 @@ export async function registerRoutes(
         };
       });
       
-      // Calculate overall statistics
-      const totalPassed = findings.filter(f => f.autoStatus === 'passed').length;
-      const totalFailed = findings.filter(f => f.autoStatus === 'failed').length;
+      // Calculate overall statistics (handle both current and legacy status values)
+      const totalPassed = findings.filter(f => f.autoStatus === 'detected' || (f.autoStatus as string) === 'passed').length;
+      const totalFailed = findings.filter(f => f.autoStatus === 'not_detected' || (f.autoStatus as string) === 'failed').length;
       const totalApproved = findings.filter(f => f.manualStatus === 'approved').length;
       const totalRejected = findings.filter(f => f.manualStatus === 'rejected').length;
       const averageScore = findings.reduce((sum, f) => sum + (f.score || 0), 0) / findings.length;
       
       // Generate recommendations
       const topIssues = findings
-        .filter(f => f.autoStatus === 'failed' && f.impact === 'critical')
+        .filter(f => (f.autoStatus === 'not_detected' || (f.autoStatus as string) === 'failed') && f.impact === 'critical')
         .slice(0, 10)
         .map(f => ({
           feature: f.featureName,
@@ -2426,7 +2427,7 @@ export async function registerRoutes(
       // Verify the screenshot belongs to a finding in an audit owned by this client
       // Get all audits for this client
       const clientAudits = await storage.getAuditsByClient(req.clientId!);
-      const clientAuditIds = new Set(clientAudits.map(a => a.id));
+      const clientAuditIds = Array.from(new Set(clientAudits.map(a => a.id)));
       
       // Check if any finding with this screenshot path belongs to client's audits
       let authorized = false;
@@ -2469,7 +2470,7 @@ export async function registerRoutes(
       
       const sectorData = await Promise.all(sectors.map(async (sector) => {
         const progress = await storage.getSectorReviewProgress(sector.sectorId);
-        const signoff = signoffs.find(s => s.sectorId === sector.sectorId && s.isReopened === 0);
+        const signoff = signoffs.find(s => s.sectorId === sector.sectorId && s.status === 'signed_off');
         const sectorAssignments = assignments.filter(a => a.sectorId === sector.sectorId && a.isActive === 1);
         
         return {
@@ -2583,8 +2584,8 @@ export async function registerRoutes(
         return {
           ...sector,
           progress,
-          isSignedOff: !!signoff && signoff.isReopened === 0,
-          signoff: signoff?.isReopened === 0 ? signoff : null
+          isSignedOff: !!signoff && signoff.status === 'signed_off',
+          signoff: signoff?.status === 'signed_off' ? signoff : null
         };
       }));
       
@@ -2829,11 +2830,10 @@ export async function registerRoutes(
       // Create sign-off record
       const signoff = await storage.createSectorSignoff({
         sectorId,
-        reviewerId: req.auditorId!,
-        signoffNotes: notes,
-        totalFeatures: progress.total,
-        accurateCount: progress.accurate,
-        issueCount: progress.issues
+        auditId: 0,
+        ownerId: req.auditorId!,
+        status: 'signed_off',
+        reviewNotes: notes,
       });
       
       res.json({ success: true, signoff });
@@ -2854,7 +2854,7 @@ export async function registerRoutes(
       }
       
       const signoff = await storage.getSectorSignoff(sectorId);
-      if (!signoff || signoff.isReopened === 1) {
+      if (!signoff || signoff.status !== 'signed_off') {
         return res.status(400).json({ success: false, error: "No active sign-off found" });
       }
       
@@ -2971,7 +2971,7 @@ export async function registerRoutes(
       }
       
       const signedOffCount = new Set(
-        signoffs.filter(s => s.isReopened === 0).map(s => s.sectorId)
+        signoffs.filter(s => s.status === 'signed_off').map(s => s.sectorId)
       ).size;
       
       const openIssues = issues.filter(i => 
@@ -3269,7 +3269,7 @@ export async function registerRoutes(
             grade: audit.grade,
             platform: audit.platform,
             platformTier: audit.platformTier,
-            completedAt: audit.completedAt
+            completedAt: audit.finishedAt
           },
           sectorScores,
           radarChartData: sectorScores.map(s => ({
