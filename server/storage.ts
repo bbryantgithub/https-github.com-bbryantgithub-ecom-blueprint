@@ -50,6 +50,8 @@ export interface IStorage {
     manualStatus?: FindingStatus;
     reviewedBy?: string;
     reviewedAt?: Date;
+    reviewerId?: number;
+    reviewerName?: string;
   }): Promise<AuditFinding | undefined>;
   updateFindingFromRetest(id: number, data: {
     score?: number;
@@ -426,6 +428,8 @@ export class DatabaseStorage implements IStorage {
     manualStatus?: FindingStatus;
     reviewedBy?: string;
     reviewedAt?: Date;
+    reviewerId?: number;
+    reviewerName?: string;
   }): Promise<AuditFinding | undefined> {
     const updateData: any = {};
     
@@ -437,6 +441,8 @@ export class DatabaseStorage implements IStorage {
     if (data.manualStatus !== undefined) updateData.manualStatus = data.manualStatus;
     if (data.reviewedBy !== undefined) updateData.reviewedBy = data.reviewedBy;
     if (data.reviewedAt !== undefined) updateData.reviewedAt = data.reviewedAt;
+    if (data.reviewerId !== undefined) updateData.reviewerId = data.reviewerId;
+    if (data.reviewerName !== undefined) updateData.reviewerName = data.reviewerName;
 
     const [finding] = await db
       .update(auditFindings)

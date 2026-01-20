@@ -517,6 +517,192 @@ export async function registerRoutes(
   });
 
   // ========================
+  // REVIEWER MANAGEMENT ENDPOINTS
+  // ========================
+
+  // Get all reviewers
+  app.get("/api/admin/reviewers", requireAdmin, async (req, res) => {
+    try {
+      const reviewers = await storage.getAllReviewers();
+      res.json({ success: true, reviewers });
+    } catch (error) {
+      console.error("Error fetching reviewers:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch reviewers" });
+    }
+  });
+
+  // Get active reviewers only
+  app.get("/api/admin/reviewers/active", requireAdmin, async (req, res) => {
+    try {
+      const reviewers = await storage.getActiveReviewers();
+      res.json({ success: true, reviewers });
+    } catch (error) {
+      console.error("Error fetching active reviewers:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch active reviewers" });
+    }
+  });
+
+  // Get single reviewer with stats
+  app.get("/api/admin/reviewers/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const reviewer = await storage.getReviewer(id);
+      if (!reviewer) {
+        return res.status(404).json({ success: false, error: "Reviewer not found" });
+      }
+      const stats = await storage.getReviewerProductivityStats(id);
+      res.json({ success: true, reviewer, stats });
+    } catch (error) {
+      console.error("Error fetching reviewer:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch reviewer" });
+    }
+  });
+
+  // Create new reviewer
+  app.post("/api/admin/reviewers", requireAdmin, async (req, res) => {
+    try {
+      const { userId, displayName, email, location, ratePerItem } = req.body;
+      
+      if (!userId || !displayName) {
+        return res.status(400).json({ success: false, error: "userId and displayName are required" });
+      }
+      
+      const reviewer = await storage.createReviewer({
+        userId,
+        displayName,
+        email,
+        location,
+        ratePerItem: ratePerItem || 0,
+        isActive: 1
+      });
+      
+      res.json({ success: true, reviewer });
+    } catch (error) {
+      console.error("Error creating reviewer:", error);
+      res.status(500).json({ success: false, error: "Failed to create reviewer" });
+    }
+  });
+
+  // Update reviewer
+  app.patch("/api/admin/reviewers/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { displayName, email, location, ratePerItem, isActive } = req.body;
+      
+      const reviewer = await storage.updateReviewer(id, {
+        displayName,
+        email,
+        location,
+        ratePerItem,
+        isActive
+      });
+      
+      if (!reviewer) {
+        return res.status(404).json({ success: false, error: "Reviewer not found" });
+      }
+      
+      res.json({ success: true, reviewer });
+    } catch (error) {
+      console.error("Error updating reviewer:", error);
+      res.status(500).json({ success: false, error: "Failed to update reviewer" });
+    }
+  });
+
+  // Deactivate reviewer
+  app.delete("/api/admin/reviewers/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const reviewer = await storage.deactivateReviewer(id);
+      
+      if (!reviewer) {
+        return res.status(404).json({ success: false, error: "Reviewer not found" });
+      }
+      
+      res.json({ success: true, reviewer });
+    } catch (error) {
+      console.error("Error deactivating reviewer:", error);
+      res.status(500).json({ success: false, error: "Failed to deactivate reviewer" });
+    }
+  });
+
+  // Get reviewer work logs
+  app.get("/api/admin/reviewers/:id/work-logs", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const logs = await storage.getReviewerWorkLogs(id);
+      res.json({ success: true, logs });
+    } catch (error) {
+      console.error("Error fetching work logs:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch work logs" });
+    }
+  });
+
+  // Get pending payments
+  app.get("/api/admin/reviewers/payments/pending", requireAdmin, async (req, res) => {
+    try {
+      const logs = await storage.getPendingPayments();
+      
+      // Group by reviewer
+      const byReviewer: Record<number, { reviewerId: number; logs: typeof logs; totalAmount: number }> = {};
+      for (const log of logs) {
+        if (!byReviewer[log.reviewerId]) {
+          byReviewer[log.reviewerId] = { reviewerId: log.reviewerId, logs: [], totalAmount: 0 };
+        }
+        byReviewer[log.reviewerId].logs.push(log);
+        byReviewer[log.reviewerId].totalAmount += log.rateApplied || 0;
+      }
+      
+      res.json({ success: true, pendingByReviewer: Object.values(byReviewer) });
+    } catch (error) {
+      console.error("Error fetching pending payments:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch pending payments" });
+    }
+  });
+
+  // Mark work logs as paid
+  app.post("/api/admin/reviewers/payments/mark-paid", requireAdmin, async (req, res) => {
+    try {
+      const { logIds, batchId } = req.body;
+      
+      if (!logIds || !Array.isArray(logIds) || logIds.length === 0) {
+        return res.status(400).json({ success: false, error: "logIds array is required" });
+      }
+      
+      const paymentBatchId = batchId || `PAY-${Date.now()}`;
+      await storage.markWorkLogsPaid(logIds, paymentBatchId);
+      
+      res.json({ success: true, batchId: paymentBatchId, count: logIds.length });
+    } catch (error) {
+      console.error("Error marking payments:", error);
+      res.status(500).json({ success: false, error: "Failed to mark payments" });
+    }
+  });
+
+  // Get work logs by client (for payment reporting)
+  app.get("/api/admin/clients/:id/reviewer-work", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.id);
+      const logs = await storage.getReviewerWorkLogsByClient(clientId);
+      
+      // Group by reviewer
+      const byReviewer: Record<number, { reviewerId: number; logs: typeof logs; totalItems: number; totalAmount: number }> = {};
+      for (const log of logs) {
+        if (!byReviewer[log.reviewerId]) {
+          byReviewer[log.reviewerId] = { reviewerId: log.reviewerId, logs: [], totalItems: 0, totalAmount: 0 };
+        }
+        byReviewer[log.reviewerId].logs.push(log);
+        byReviewer[log.reviewerId].totalItems++;
+        byReviewer[log.reviewerId].totalAmount += log.rateApplied || 0;
+      }
+      
+      res.json({ success: true, workByReviewer: Object.values(byReviewer) });
+    } catch (error) {
+      console.error("Error fetching client reviewer work:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch client reviewer work" });
+    }
+  });
+
+  // ========================
   // AUDIT ENDPOINTS
   // ========================
 
@@ -825,9 +1011,23 @@ export async function registerRoutes(
   app.patch("/api/admin/findings/:id/annotate", requireAdmin, async (req, res) => {
     try {
       const findingId = parseInt(req.params.id);
-      const { annotations, manualScore, manualOverride, overrideReason, reviewerNotes, status } = req.body;
+      const { annotations, manualScore, manualOverride, overrideReason, reviewerNotes, status, reviewerId } = req.body;
       
       const userId = (req.session as any)?.userId;
+      
+      // If reviewerId is provided, get reviewer details to persist on finding
+      let reviewerData: { reviewerId?: number; reviewerName?: string } = {};
+      let reviewer: any = null;
+      if (reviewerId) {
+        reviewer = await storage.getReviewer(reviewerId);
+        if (reviewer) {
+          reviewerData = {
+            reviewerId: reviewer.id,
+            reviewerName: reviewer.displayName
+          };
+        }
+      }
+      
       const finding = await storage.updateFindingAnnotations(findingId, {
         annotations,
         manualScore,
@@ -837,10 +1037,38 @@ export async function registerRoutes(
         manualStatus: status,
         reviewedBy: userId,
         reviewedAt: new Date(),
+        ...reviewerData
       });
       
       if (!finding) {
         return res.status(404).json({ success: false, error: "Finding not found" });
+      }
+
+      // Log reviewer work if reviewerId is provided
+      if (reviewer) {
+        // Get audit info for client details
+        const audit = finding.auditId ? await storage.getAudit(finding.auditId) : null;
+        const client = audit?.clientId ? await storage.getClient(audit.clientId) : null;
+        
+        // Determine action type based on what was updated
+        let actionType: "review" | "annotate" | "score" | "approve" | "reject" = "review";
+        if (annotations && annotations.length > 0) actionType = "annotate";
+        else if (manualScore !== undefined) actionType = "score";
+        else if (status === "approved") actionType = "approve";
+        else if (status === "rejected") actionType = "reject";
+        
+        await storage.createReviewerWorkLog({
+          reviewerId,
+          auditId: finding.auditId,
+          findingId: finding.id,
+          clientId: client?.id,
+          clientName: client?.name,
+          featureId: finding.featureId,
+          featureName: finding.featureName,
+          sectorName: finding.sector,
+          actionType,
+          rateApplied: reviewer.ratePerItem
+        });
       }
 
       res.json({ success: true, finding });

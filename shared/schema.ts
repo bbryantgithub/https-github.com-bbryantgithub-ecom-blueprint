@@ -271,6 +271,8 @@ export const auditFindings = pgTable("audit_findings", {
   reviewerNotes: text("reviewer_notes"),
   reviewedBy: varchar("reviewed_by"),
   reviewedAt: timestamp("reviewed_at"),
+  reviewerId: integer("reviewer_id"), // References reviewers.id for payment tracking
+  reviewerName: text("reviewer_name"), // Denormalized for easy display
   manualScore: integer("manual_score"),
   manualOverride: integer("manual_override").default(0),
   overrideReason: text("override_reason"),

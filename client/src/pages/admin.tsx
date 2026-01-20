@@ -83,7 +83,9 @@ import {
   Download,
   AlertCircle,
   Flag,
-  Bug
+  Bug,
+  UserCheck,
+  Wallet
 } from "lucide-react";
 
 type Lead = {
@@ -176,6 +178,8 @@ type AuditFinding = {
   reviewerNotes: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
+  reviewerId: number | null;
+  reviewerName: string | null;
   manualScore: number | null;
   manualOverride: number | null;
   overrideReason: string | null;
@@ -846,7 +850,7 @@ function AnnotationModal({
   finding: AuditFinding; 
   isOpen: boolean; 
   onClose: () => void;
-  onSave: (data: { annotations: AnnotationData[]; manualScore: number; overrideReason: string; status: string }) => void;
+  onSave: (data: { annotations: AnnotationData[]; manualScore: number; overrideReason: string; status: string; reviewerId?: number }) => void;
 }) {
   const [annotations, setAnnotations] = useState<AnnotationData[]>(finding.annotations || []);
   const [manualScore, setManualScore] = useState<number>(finding.manualScore ?? finding.score);
@@ -856,6 +860,18 @@ function AnnotationModal({
   const [isDrawing, setIsDrawing] = useState(false);
   const [startPos, setStartPos] = useState<{ x: number; y: number } | null>(null);
   const [imageSize, setImageSize] = useState<{ width: number; height: number }>({ width: 0, height: 0 });
+  const [selectedReviewerId, setSelectedReviewerId] = useState<number | undefined>(finding.reviewerId ?? undefined);
+  
+  const { data: reviewersData } = useQuery({
+    queryKey: ["/api/admin/reviewers/active"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/reviewers/active", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch reviewers");
+      return res.json();
+    }
+  });
+  
+  const activeReviewers = reviewersData?.reviewers || [];
   
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -1081,6 +1097,30 @@ function AnnotationModal({
               />
             </div>
             
+            <div>
+              <Label htmlFor="reviewer-select" className="text-sm">Reviewer (for payment tracking)</Label>
+              <Select
+                value={selectedReviewerId?.toString() || ""}
+                onValueChange={(val) => setSelectedReviewerId(val ? parseInt(val) : undefined)}
+              >
+                <SelectTrigger className="mt-1" data-testid="select-reviewer">
+                  <SelectValue placeholder="Select reviewer..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {activeReviewers.map((r: any) => (
+                    <SelectItem key={r.id} value={r.id.toString()}>
+                      {r.displayName} ({r.location || 'Unknown location'})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {finding.reviewerName && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Previously reviewed by: {finding.reviewerName}
+                </p>
+              )}
+            </div>
+            
             <div className="flex gap-2 pt-4">
               <Button
                 className="flex-1"
@@ -1088,8 +1128,10 @@ function AnnotationModal({
                   annotations, 
                   manualScore, 
                   overrideReason,
-                  status
+                  status,
+                  reviewerId: selectedReviewerId
                 })}
+                data-testid="btn-save-review"
               >
                 <Save className="w-4 h-4 mr-1" /> Save Review
               </Button>
@@ -1160,13 +1202,15 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
       annotations, 
       manualScore, 
       overrideReason,
-      status 
+      status,
+      reviewerId
     }: { 
       findingId: number; 
       annotations: AnnotationData[]; 
       manualScore: number; 
       overrideReason: string;
       status: string;
+      reviewerId?: number;
     }) => {
       const res = await fetch(`/api/admin/findings/${findingId}/annotate`, {
         method: "PATCH",
@@ -1176,7 +1220,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
           manualScore, 
           manualOverride: 1,
           overrideReason,
-          status
+          status,
+          reviewerId
         }),
       });
       return res.json();
@@ -5891,6 +5936,404 @@ type WizardFeature = {
   } | null;
 };
 
+// Reviewer type
+type Reviewer = {
+  id: number;
+  userId: string;
+  displayName: string;
+  email: string | null;
+  location: string | null;
+  ratePerItem: number;
+  isActive: number;
+  totalItemsReviewed: number;
+  totalEarnings: number;
+  lastActiveAt: string | null;
+  createdAt: string;
+};
+
+type ReviewerStats = {
+  totalItems: number;
+  totalEarnings: number;
+  byClient: { clientId: number; clientName: string; count: number; earnings: number }[];
+  byDay: { date: string; count: number }[];
+};
+
+function ReviewersPanel() {
+  const queryClient = useQueryClient();
+  const [showAddDialog, setShowAddDialog] = useState(false);
+  const [selectedReviewer, setSelectedReviewer] = useState<Reviewer | null>(null);
+  const [formData, setFormData] = useState({
+    userId: "",
+    displayName: "",
+    email: "",
+    location: "",
+    ratePerItem: 50
+  });
+
+  const { data: reviewersData, isLoading } = useQuery({
+    queryKey: ["/api/admin/reviewers"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/reviewers", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch reviewers");
+      return res.json();
+    }
+  });
+
+  const { data: pendingPayments } = useQuery({
+    queryKey: ["/api/admin/reviewers/payments/pending"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/reviewers/payments/pending", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch pending payments");
+      return res.json();
+    }
+  });
+
+  const createReviewer = useMutation({
+    mutationFn: async (data: typeof formData) => {
+      const res = await fetch("/api/admin/reviewers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to create reviewer");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reviewers"] });
+      setShowAddDialog(false);
+      setFormData({ userId: "", displayName: "", email: "", location: "", ratePerItem: 50 });
+    }
+  });
+
+  const updateReviewer = useMutation({
+    mutationFn: async ({ id, data }: { id: number; data: Partial<typeof formData> }) => {
+      const res = await fetch(`/api/admin/reviewers/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to update reviewer");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reviewers"] });
+      setSelectedReviewer(null);
+    }
+  });
+
+  const deactivateReviewer = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/admin/reviewers/${id}`, {
+        method: "DELETE",
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to deactivate reviewer");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reviewers"] });
+    }
+  });
+
+  const markPaid = useMutation({
+    mutationFn: async (logIds: number[]) => {
+      const res = await fetch("/api/admin/reviewers/payments/mark-paid", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ logIds }),
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to mark payments");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reviewers/payments/pending"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/reviewers"] });
+    }
+  });
+
+  const reviewers: Reviewer[] = reviewersData?.reviewers || [];
+  const pending = pendingPayments?.pendingByReviewer || [];
+
+  const formatCurrency = (cents: number) => {
+    return `R${(cents / 100).toFixed(2)}`;
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-between items-center">
+        <div>
+          <h2 className="text-2xl font-bold">Reviewer Management</h2>
+          <p className="text-muted-foreground">Manage your Philippines-based audit review team</p>
+        </div>
+        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+          <DialogTrigger asChild>
+            <Button data-testid="btn-add-reviewer">
+              <Plus className="w-4 h-4 mr-2" />
+              Add Reviewer
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add New Reviewer</DialogTitle>
+              <DialogDescription>Create a new reviewer profile for the audit team</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>User ID</Label>
+                <Input
+                  value={formData.userId}
+                  onChange={(e) => setFormData({ ...formData, userId: e.target.value })}
+                  placeholder="user_abc123"
+                  data-testid="input-reviewer-userid"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Display Name</Label>
+                <Input
+                  value={formData.displayName}
+                  onChange={(e) => setFormData({ ...formData, displayName: e.target.value })}
+                  placeholder="John Doe"
+                  data-testid="input-reviewer-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  placeholder="john@example.com"
+                  data-testid="input-reviewer-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Location</Label>
+                <Input
+                  value={formData.location}
+                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                  placeholder="Manila, Philippines"
+                  data-testid="input-reviewer-location"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Rate per Item (cents)</Label>
+                <Input
+                  type="number"
+                  value={formData.ratePerItem}
+                  onChange={(e) => setFormData({ ...formData, ratePerItem: parseInt(e.target.value) || 0 })}
+                  placeholder="50"
+                  data-testid="input-reviewer-rate"
+                />
+                <p className="text-xs text-muted-foreground">
+                  e.g., 50 = R0.50 per item
+                </p>
+              </div>
+              <Button
+                onClick={() => createReviewer.mutate(formData)}
+                disabled={!formData.userId || !formData.displayName || createReviewer.isPending}
+                className="w-full"
+                data-testid="btn-submit-reviewer"
+              >
+                {createReviewer.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                ) : null}
+                Create Reviewer
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      {pending.length > 0 && (
+        <Card className="border-yellow-500/30 bg-yellow-500/5">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-yellow-500">
+              <Wallet className="w-5 h-5" />
+              Pending Payments
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {pending.map((p: { reviewerId: number; logs: any[]; totalAmount: number }) => {
+                const reviewer = reviewers.find(r => r.id === p.reviewerId);
+                return (
+                  <div key={p.reviewerId} className="flex justify-between items-center p-3 bg-background/50 rounded-lg">
+                    <div>
+                      <p className="font-medium">{reviewer?.displayName || `Reviewer #${p.reviewerId}`}</p>
+                      <p className="text-sm text-muted-foreground">{p.logs.length} items pending</p>
+                    </div>
+                    <div className="flex items-center gap-4">
+                      <p className="font-bold text-lg">{formatCurrency(p.totalAmount)}</p>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => markPaid.mutate(p.logs.map(l => l.id))}
+                        disabled={markPaid.isPending}
+                        data-testid={`btn-pay-reviewer-${p.reviewerId}`}
+                      >
+                        {markPaid.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Mark Paid"}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {reviewers.map((reviewer) => (
+          <Card key={reviewer.id} className={reviewer.isActive ? "" : "opacity-60"} data-testid={`card-reviewer-${reviewer.id}`}>
+            <CardHeader className="pb-2">
+              <div className="flex justify-between items-start">
+                <div>
+                  <CardTitle className="text-lg">{reviewer.displayName}</CardTitle>
+                  <p className="text-sm text-muted-foreground">{reviewer.location || "Location not set"}</p>
+                </div>
+                <Badge variant={reviewer.isActive ? "default" : "secondary"}>
+                  {reviewer.isActive ? "Active" : "Inactive"}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Rate:</span>
+                  <span className="font-medium">{formatCurrency(reviewer.ratePerItem)} / item</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Items Reviewed:</span>
+                  <span className="font-medium">{reviewer.totalItemsReviewed}</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Total Earnings:</span>
+                  <span className="font-medium text-green-400">{formatCurrency(reviewer.totalEarnings)}</span>
+                </div>
+                {reviewer.lastActiveAt && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">Last Active:</span>
+                    <span className="font-medium">{new Date(reviewer.lastActiveAt).toLocaleDateString()}</span>
+                  </div>
+                )}
+                <div className="flex gap-2 pt-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSelectedReviewer(reviewer)}
+                    className="flex-1"
+                    data-testid={`btn-edit-reviewer-${reviewer.id}`}
+                  >
+                    <Edit className="w-3 h-3 mr-1" />
+                    Edit
+                  </Button>
+                  {reviewer.isActive ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => deactivateReviewer.mutate(reviewer.id)}
+                      disabled={deactivateReviewer.isPending}
+                      data-testid={`btn-deactivate-reviewer-${reviewer.id}`}
+                    >
+                      Deactivate
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      {reviewers.length === 0 && (
+        <div className="text-center py-12">
+          <UserCheck className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+          <h3 className="text-lg font-medium mb-2">No Reviewers Yet</h3>
+          <p className="text-muted-foreground mb-4">Add your first reviewer to start tracking audit work</p>
+          <Button onClick={() => setShowAddDialog(true)} data-testid="btn-add-reviewer-empty">
+            <Plus className="w-4 h-4 mr-2" />
+            Add Reviewer
+          </Button>
+        </div>
+      )}
+
+      <Dialog open={!!selectedReviewer} onOpenChange={() => setSelectedReviewer(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Reviewer</DialogTitle>
+          </DialogHeader>
+          {selectedReviewer && (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>Display Name</Label>
+                <Input
+                  defaultValue={selectedReviewer.displayName}
+                  onChange={(e) => setSelectedReviewer({ ...selectedReviewer, displayName: e.target.value })}
+                  data-testid="input-edit-name"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  defaultValue={selectedReviewer.email || ""}
+                  onChange={(e) => setSelectedReviewer({ ...selectedReviewer, email: e.target.value })}
+                  data-testid="input-edit-email"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Location</Label>
+                <Input
+                  defaultValue={selectedReviewer.location || ""}
+                  onChange={(e) => setSelectedReviewer({ ...selectedReviewer, location: e.target.value })}
+                  data-testid="input-edit-location"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Rate per Item (cents)</Label>
+                <Input
+                  type="number"
+                  defaultValue={selectedReviewer.ratePerItem}
+                  onChange={(e) => setSelectedReviewer({ ...selectedReviewer, ratePerItem: parseInt(e.target.value) || 0 })}
+                  data-testid="input-edit-rate"
+                />
+              </div>
+              <Button
+                onClick={() => updateReviewer.mutate({
+                  id: selectedReviewer.id,
+                  data: {
+                    displayName: selectedReviewer.displayName,
+                    email: selectedReviewer.email || "",
+                    location: selectedReviewer.location || "",
+                    ratePerItem: selectedReviewer.ratePerItem
+                  }
+                })}
+                disabled={updateReviewer.isPending}
+                className="w-full"
+                data-testid="btn-save-reviewer"
+              >
+                {updateReviewer.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+                Save Changes
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
 function SectorWizardPanel() {
   const queryClient = useQueryClient();
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
@@ -6722,6 +7165,10 @@ export default function AdminPage() {
               <ClipboardCheck className="w-4 h-4" />
               Sector Wizard
             </TabsTrigger>
+            <TabsTrigger value="reviewers" className="flex items-center gap-2" data-testid="tab-reviewers">
+              <UserCheck className="w-4 h-4" />
+              Reviewers
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -6776,6 +7223,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <SectorWizardPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="reviewers">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <ReviewersPanel />
               </CardContent>
             </Card>
           </TabsContent>

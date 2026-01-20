@@ -34,6 +34,12 @@ The system implements session-based authentication using `express-session` and `
 -   **Scoring Guidelines System:** Defines detailed rubrics for manual audit review scoring, including a 0-4 point scale with bands, criteria, and evidence requirements.
 -   **Detection Issue Queue:** Tracks and manages issues related to audit feature detection (e.g., false positives, false negatives) through a defined status pipeline.
 -   **Test Validation System:** Ensures the correctness and reliability of all 522 audit features through validation runs against target URLs, tracking execution status, evidence capture, and accuracy flags.
+-   **Reviewer Management System:** Manages Philippines-based reviewers who complete manual audits. Features include:
+    - Reviewer profiles with rate per item (in cents, e.g., 50 = R0.50)
+    - Work log tracking for each reviewed finding with timestamps
+    - Payment tracking with pending/paid status and batch payment processing
+    - Per-client reporting showing items completed by each reviewer for payment calculations
+    - Productivity stats including items reviewed and earnings by client/day
 
 ## External Dependencies
 
