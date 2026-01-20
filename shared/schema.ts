@@ -26,6 +26,65 @@ export const insertUserSchema = createInsertSchema(users).pick({
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 
+// Reviewer profiles - extended info for auditors who do manual reviews
+export const reviewers = pgTable("reviewers", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  displayName: text("display_name").notNull(),
+  email: text("email"),
+  location: text("location"),
+  ratePerItem: integer("rate_per_item").default(0), // Rate in cents (e.g., 50 = R0.50 per item)
+  isActive: integer("is_active").default(1).notNull(),
+  totalItemsReviewed: integer("total_items_reviewed").default(0),
+  totalEarnings: integer("total_earnings").default(0), // In cents
+  lastActiveAt: timestamp("last_active_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertReviewerSchema = createInsertSchema(reviewers).omit({
+  id: true,
+  totalItemsReviewed: true,
+  totalEarnings: true,
+  lastActiveAt: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertReviewer = z.infer<typeof insertReviewerSchema>;
+export type Reviewer = typeof reviewers.$inferSelect;
+
+// Reviewer work logs - track each completed review for payment
+// Note: auditId and findingId are integers but not FK constrained to avoid circular deps
+export const reviewerWorkLogs = pgTable("reviewer_work_logs", {
+  id: serial("id").primaryKey(),
+  reviewerId: integer("reviewer_id").references(() => reviewers.id).notNull(),
+  auditId: integer("audit_id"),
+  findingId: integer("finding_id"),
+  clientId: integer("client_id"),
+  clientName: text("client_name"),
+  featureId: text("feature_id"),
+  featureName: text("feature_name"),
+  sectorName: text("sector_name"),
+  actionType: text("action_type").$type<"review" | "annotate" | "score" | "approve" | "reject">().notNull(),
+  rateApplied: integer("rate_applied").default(0), // Rate at time of work in cents
+  completedAt: timestamp("completed_at").defaultNow().notNull(),
+  paymentStatus: text("payment_status").$type<"pending" | "paid" | "cancelled">().default("pending"),
+  paymentDate: timestamp("payment_date"),
+  paymentBatchId: text("payment_batch_id"),
+});
+
+export const insertReviewerWorkLogSchema = createInsertSchema(reviewerWorkLogs).omit({
+  id: true,
+  completedAt: true,
+  paymentStatus: true,
+  paymentDate: true,
+  paymentBatchId: true,
+});
+
+export type InsertReviewerWorkLog = z.infer<typeof insertReviewerWorkLogSchema>;
+export type ReviewerWorkLog = typeof reviewerWorkLogs.$inferSelect;
+
 // Lead status
 export const leadStatusEnum = z.enum(["new", "contacted", "qualified", "converted"]);
 export type LeadStatus = z.infer<typeof leadStatusEnum>;

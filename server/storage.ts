@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -1253,6 +1253,131 @@ export class DatabaseStorage implements IStorage {
   async deleteAuditRoadmapItem(id: number): Promise<boolean> {
     await db.delete(auditRoadmapItems).where(eq(auditRoadmapItems.id, id));
     return true;
+  }
+
+  // Reviewer operations
+  async createReviewer(reviewer: InsertReviewer): Promise<Reviewer> {
+    const [created] = await db.insert(reviewers).values(reviewer).returning();
+    return created;
+  }
+
+  async getAllReviewers(): Promise<Reviewer[]> {
+    return await db.select().from(reviewers).orderBy(desc(reviewers.createdAt));
+  }
+
+  async getActiveReviewers(): Promise<Reviewer[]> {
+    return await db.select().from(reviewers)
+      .where(eq(reviewers.isActive, 1))
+      .orderBy(reviewers.displayName);
+  }
+
+  async getReviewer(id: number): Promise<Reviewer | undefined> {
+    const [reviewer] = await db.select().from(reviewers).where(eq(reviewers.id, id));
+    return reviewer || undefined;
+  }
+
+  async getReviewerByUserId(userId: string): Promise<Reviewer | undefined> {
+    const [reviewer] = await db.select().from(reviewers).where(eq(reviewers.userId, userId));
+    return reviewer || undefined;
+  }
+
+  async updateReviewer(id: number, data: Partial<InsertReviewer>): Promise<Reviewer | undefined> {
+    const [updated] = await db.update(reviewers)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(reviewers.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deactivateReviewer(id: number): Promise<Reviewer | undefined> {
+    return await this.updateReviewer(id, { isActive: 0 });
+  }
+
+  async incrementReviewerStats(id: number, itemsReviewed: number, earnings: number): Promise<void> {
+    await db.update(reviewers)
+      .set({
+        totalItemsReviewed: sql`${reviewers.totalItemsReviewed} + ${itemsReviewed}`,
+        totalEarnings: sql`${reviewers.totalEarnings} + ${earnings}`,
+        lastActiveAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(reviewers.id, id));
+  }
+
+  // Reviewer work log operations
+  async createReviewerWorkLog(log: InsertReviewerWorkLog): Promise<ReviewerWorkLog> {
+    const [created] = await db.insert(reviewerWorkLogs).values(log).returning();
+    // Also update reviewer stats
+    const reviewer = await this.getReviewer(log.reviewerId);
+    if (reviewer) {
+      await this.incrementReviewerStats(log.reviewerId, 1, log.rateApplied || 0);
+    }
+    return created;
+  }
+
+  async getReviewerWorkLogs(reviewerId: number): Promise<ReviewerWorkLog[]> {
+    return await db.select().from(reviewerWorkLogs)
+      .where(eq(reviewerWorkLogs.reviewerId, reviewerId))
+      .orderBy(desc(reviewerWorkLogs.completedAt));
+  }
+
+  async getReviewerWorkLogsByClient(clientId: number): Promise<ReviewerWorkLog[]> {
+    return await db.select().from(reviewerWorkLogs)
+      .where(eq(reviewerWorkLogs.clientId, clientId))
+      .orderBy(desc(reviewerWorkLogs.completedAt));
+  }
+
+  async getReviewerProductivityStats(reviewerId: number): Promise<{
+    totalItems: number;
+    totalEarnings: number;
+    byClient: { clientId: number; clientName: string; count: number; earnings: number }[];
+    byDay: { date: string; count: number }[];
+  }> {
+    const logs = await this.getReviewerWorkLogs(reviewerId);
+    
+    const byClient: Record<number, { clientId: number; clientName: string; count: number; earnings: number }> = {};
+    const byDay: Record<string, number> = {};
+    let totalEarnings = 0;
+    
+    for (const log of logs) {
+      totalEarnings += log.rateApplied || 0;
+      
+      if (log.clientId) {
+        if (!byClient[log.clientId]) {
+          byClient[log.clientId] = { clientId: log.clientId, clientName: log.clientName || 'Unknown', count: 0, earnings: 0 };
+        }
+        byClient[log.clientId].count++;
+        byClient[log.clientId].earnings += log.rateApplied || 0;
+      }
+      
+      const date = log.completedAt.toISOString().split('T')[0];
+      byDay[date] = (byDay[date] || 0) + 1;
+    }
+    
+    return {
+      totalItems: logs.length,
+      totalEarnings,
+      byClient: Object.values(byClient),
+      byDay: Object.entries(byDay).map(([date, count]) => ({ date, count })).sort((a, b) => b.date.localeCompare(a.date))
+    };
+  }
+
+  async getPendingPayments(): Promise<ReviewerWorkLog[]> {
+    return await db.select().from(reviewerWorkLogs)
+      .where(eq(reviewerWorkLogs.paymentStatus, 'pending'))
+      .orderBy(reviewerWorkLogs.reviewerId, reviewerWorkLogs.completedAt);
+  }
+
+  async markWorkLogsPaid(logIds: number[], batchId: string): Promise<void> {
+    for (const id of logIds) {
+      await db.update(reviewerWorkLogs)
+        .set({
+          paymentStatus: 'paid',
+          paymentDate: new Date(),
+          paymentBatchId: batchId
+        })
+        .where(eq(reviewerWorkLogs.id, id));
+    }
   }
 }
 
