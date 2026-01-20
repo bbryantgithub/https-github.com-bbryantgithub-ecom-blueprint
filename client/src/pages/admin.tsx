@@ -2019,8 +2019,28 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       
                       {finding.screenshotPath && (
                         <div>
-                          <div className="text-sm text-muted-foreground mb-2 flex items-center gap-1">
-                            <Image className="w-4 h-4" /> Annotated Screenshot (circled element):
+                          <div className="text-sm text-muted-foreground mb-2 flex items-center gap-2">
+                            <Image className="w-4 h-4" /> Screenshot:
+                            {finding.annotations && finding.annotations.length > 0 && (
+                              <Badge variant="outline" className="text-green-400 border-green-500/30 text-xs">
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                {finding.annotations.length} Annotation{finding.annotations.length > 1 ? 's' : ''}
+                              </Badge>
+                            )}
+                            {finding.manualStatus && finding.manualStatus !== 'pending' && (
+                              <Badge 
+                                variant="outline" 
+                                className={`text-xs ${
+                                  finding.manualStatus === 'approved' ? 'text-green-400 border-green-500/30' :
+                                  finding.manualStatus === 'rejected' ? 'text-red-400 border-red-500/30' :
+                                  'text-yellow-400 border-yellow-500/30'
+                                }`}
+                              >
+                                {finding.manualStatus === 'approved' ? 'Reviewed ✓' :
+                                 finding.manualStatus === 'rejected' ? 'Rejected ✗' :
+                                 'Under Review'}
+                              </Badge>
+                            )}
                           </div>
                           <div className="relative bg-black/30 rounded-lg overflow-hidden">
                             <img 
@@ -2032,6 +2052,40 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                                 e.currentTarget.nextElementSibling?.classList.remove('hidden');
                               }}
                             />
+                            {/* Render saved annotations as SVG overlay */}
+                            {finding.annotations && finding.annotations.length > 0 && (
+                              <svg 
+                                className="absolute inset-0 w-full h-full pointer-events-none"
+                                viewBox="0 0 100 100"
+                                preserveAspectRatio="none"
+                              >
+                                {finding.annotations.map((ann: any) => (
+                                  ann.type === 'circle' ? (
+                                    <ellipse
+                                      key={ann.id}
+                                      cx={ann.x + (ann.width || ann.radius * 2) / 2}
+                                      cy={ann.y + (ann.height || ann.radius * 2) / 2}
+                                      rx={(ann.width || ann.radius * 2) / 2}
+                                      ry={(ann.height || ann.radius * 2) / 2}
+                                      fill="none"
+                                      stroke={ann.color || "#22c55e"}
+                                      strokeWidth="0.5"
+                                    />
+                                  ) : (
+                                    <rect
+                                      key={ann.id}
+                                      x={ann.x}
+                                      y={ann.y}
+                                      width={ann.width}
+                                      height={ann.height}
+                                      fill="none"
+                                      stroke={ann.color || "#22c55e"}
+                                      strokeWidth="0.5"
+                                    />
+                                  )
+                                ))}
+                              </svg>
+                            )}
                             <div className="hidden p-4 text-center text-muted-foreground">
                               <a 
                                 href={finding.screenshotPath} 
