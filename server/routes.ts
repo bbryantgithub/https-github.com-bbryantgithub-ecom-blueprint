@@ -245,6 +245,11 @@ export async function registerRoutes(
     secret: sessionSecret || "dev-only-secret-" + Date.now(),
   }));
 
+  // Health check endpoint for deployment
+  app.get("/api/health", (_req, res) => {
+    res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
   // ========================
   // PUBLIC ENDPOINTS
   // ========================
