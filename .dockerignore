@@ -1,0 +1,82 @@
+# Dependencies
+node_modules
+
+# Git
+.git
+.gitignore
+
+# Documentation
+*.md
+
+# Replit config
+.replit
+replit.nix
+.config
+.cache
+.npm
+.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test files
+*.test.ts
+*.test.js
+*.spec.ts
+*.spec.js
+__tests__
+test
+tests
+coverage
+.nyc_output
+
+# Environment files
+.env.local
+.env.development
+.env.test
+
+# Source maps
+*.map
+
+# IDE
+.vscode
+.idea
+*.swp
+*.swo
+*~
+
+# Source code (already bundled in dist)
+client
+shared
+server
+script
+
+# Large assets not needed in production
+attached_assets
+generated-icon.png
+
+# Config files
+tsconfig.json
+vite.config.ts
+drizzle.config.ts
+tailwind.config.ts
+postcss.config.js
+components.json
+eslint.config.js
+theme.json
+vite-plugin-meta-images.ts
+
+# Python cache
+__pycache__
+*.pyc
+*.pyo
+
+# Temporary files
+tmp
+temp
+*.tmp
