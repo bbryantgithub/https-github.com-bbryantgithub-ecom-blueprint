@@ -141,7 +141,7 @@ class EcomAuditor:
                 screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
                 os.makedirs(screenshot_dir, exist_ok=True)
                 timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                screenshot_filename = f'{self.domain.replace(".", "_")}_{timestamp}.png'
+                screenshot_filename = f'{self.domain.replace(".", "_")}_{timestamp}.jpg'
                 abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
                 if await self.browser.take_screenshot(abs_screenshot_path):
                     self.main_screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'
@@ -422,7 +422,7 @@ class EcomAuditor:
                         os.makedirs(screenshot_dir, exist_ok=True)
                         
                         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                        filename = f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.png'
+                        filename = f'{self.domain.replace(".", "_")}_{feature_id}_{timestamp}.jpg'
                         abs_screenshot_path = os.path.join(screenshot_dir, filename)
                         # Store relative path in result for portability
                         rel_screenshot_path = f'server/audit-tool/reports/screenshots/{filename}'
@@ -735,7 +735,7 @@ class EcomAuditor:
                     base_dir = os.path.dirname(os.path.dirname(__file__))
                     screenshot_dir = os.path.join(base_dir, 'reports', 'screenshots')
                     os.makedirs(screenshot_dir, exist_ok=True)
-                    screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'file')}_{int(time.time())}.png"
+                    screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'file')}_{int(time.time())}.jpg"
                     abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
                     if await self.browser.take_screenshot(abs_screenshot_path, full_page=True):
                         result.screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'
@@ -970,7 +970,7 @@ class EcomAuditor:
             await self.browser.page.set_viewport_size({'width': 375, 'height': 812})
             await asyncio.sleep(0.3)
             
-            screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'viewport')}_mobile_{int(time.time())}.png"
+            screenshot_filename = f"{self.domain.replace('.', '_')}_{feature.get('feature_id', 'viewport')}_mobile_{int(time.time())}.jpg"
             abs_screenshot_path = os.path.join(screenshot_dir, screenshot_filename)
             if await self.browser.take_screenshot(abs_screenshot_path, full_page=False):
                 result.screenshot = f'server/audit-tool/reports/screenshots/{screenshot_filename}'

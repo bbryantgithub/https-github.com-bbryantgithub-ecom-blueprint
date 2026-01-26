@@ -437,10 +437,15 @@ class BrowserManager:
         return self.response_headers
     
     async def take_screenshot(self, path: str, full_page: bool = True) -> bool:
-        """Take a screenshot of current page."""
+        """Take a screenshot of current page as compressed JPEG."""
         if self._use_playwright and self.page:
             try:
-                await self.page.screenshot(path=path, full_page=full_page)
+                # Convert path to .jpg if it ends with .png
+                if path.lower().endswith('.png'):
+                    path = path[:-4] + '.jpg'
+                
+                # Take screenshot as JPEG with 85% quality for good compression
+                await self.page.screenshot(path=path, full_page=full_page, type='jpeg', quality=85)
                 return True
             except:
                 pass
@@ -545,8 +550,15 @@ class BrowserManager:
                     except:
                         pass
             
-            # Save annotated image
-            img.save(path, 'PNG')
+            # Save annotated image as JPEG with compression
+            if path.lower().endswith('.png'):
+                path = path[:-4] + '.jpg'
+            
+            # Convert to RGB mode for JPEG (removes alpha channel)
+            if img.mode in ('RGBA', 'P'):
+                img = img.convert('RGB')
+            
+            img.save(path, 'JPEG', quality=85, optimize=True)
             return True
             
         except Exception as e:
