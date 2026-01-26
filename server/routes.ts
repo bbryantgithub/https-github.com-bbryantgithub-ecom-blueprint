@@ -8,6 +8,7 @@ import session from "express-session";
 import MemoryStore from "memorystore";
 import { sendLeadNotification } from "./email";
 import { runAudit, runValidationScan } from "./audit-runner";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -249,6 +250,9 @@ export async function registerRoutes(
   app.get("/api/health", (_req, res) => {
     res.status(200).json({ status: "ok", timestamp: new Date().toISOString() });
   });
+
+  // Register object storage routes for file uploads
+  registerObjectStorageRoutes(app);
 
   // ========================
   // PUBLIC ENDPOINTS
