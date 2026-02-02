@@ -1094,3 +1094,50 @@ export const insertAuditRoadmapItemSchema = createInsertSchema(auditRoadmapItems
 
 export type InsertAuditRoadmapItem = z.infer<typeof insertAuditRoadmapItemSchema>;
 export type AuditRoadmapItem = typeof auditRoadmapItems.$inferSelect;
+
+// =============================================================================
+// CODE SCANNER - Platform detection and tech stack analysis
+// =============================================================================
+
+export const codeScanStatusEnum = z.enum(["pending", "running", "completed", "failed"]);
+export type CodeScanStatus = z.infer<typeof codeScanStatusEnum>;
+
+export const codeScans = pgTable("code_scans", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id"),
+  url: text("url").notNull(),
+  status: text("status").$type<CodeScanStatus>().default("pending").notNull(),
+  // Platform detection
+  platform: text("platform"), // shopify, woocommerce, magento, bigcommerce, custom
+  platformConfidence: integer("platform_confidence"), // 0-100
+  platformVersion: text("platform_version"),
+  platformTier: text("platform_tier"), // basic, plus, enterprise, etc.
+  // Theme info
+  themeName: text("theme_name"),
+  themeIsCustom: integer("theme_is_custom").default(0),
+  themeFramework: text("theme_framework"), // liquid, php, react, etc.
+  // Full results as JSON
+  techStack: jsonb("tech_stack").$type<Array<{name: string; category: string; version?: string}>>(),
+  appsDetected: jsonb("apps_detected").$type<Array<{name: string; type: string; isCustom: boolean}>>(),
+  codeIssues: jsonb("code_issues").$type<Array<{severity: string; category: string; title: string; description: string; recommendation: string}>>(),
+  rawData: jsonb("raw_data").$type<Record<string, any>>(),
+  // Summary metrics
+  healthScore: integer("health_score"), // 0-100
+  totalIssues: integer("total_issues").default(0),
+  criticalIssues: integer("critical_issues").default(0),
+  highIssues: integer("high_issues").default(0),
+  // Timestamps
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCodeScanSchema = createInsertSchema(codeScans).omit({
+  id: true,
+  startedAt: true,
+  completedAt: true,
+  createdAt: true,
+});
+
+export type InsertCodeScan = z.infer<typeof insertCodeScanSchema>;
+export type CodeScan = typeof codeScans.$inferSelect;

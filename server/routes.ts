@@ -1,17 +1,394 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum } from "@shared/schema";
+import { storage, db } from "./storage";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans } from "@shared/schema";
 import { z } from "zod";
+import { eq } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
 import { sendLeadNotification } from "./email";
 import { runAudit, runValidationScan } from "./audit-runner";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import https from "https";
+import http from "http";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
+
+// ========================
+// CODE SCANNER HELPERS
+// ========================
+
+// Platform detection signatures
+const PLATFORM_SIGNATURES: Record<string, { patterns: RegExp[], weight: number }> = {
+  shopify: { patterns: [/cdn\.shopify\.com/i, /Shopify\.theme/i, /shopify-section/i, /myshopify\.com/i, /data-shopify/i], weight: 15 },
+  woocommerce: { patterns: [/woocommerce/i, /wc-block/i, /wp-content\/plugins\/woocommerce/i, /wc-ajax/i], weight: 15 },
+  magento: { patterns: [/Magento/i, /mage-init/i, /data-mage-init/i, /Magento_/i], weight: 15 },
+  bigcommerce: { patterns: [/bigcommerce/i, /cdn\.bigcommerce\.com/i, /stencil/i, /BigCommerce/i], weight: 15 },
+  prestashop: { patterns: [/prestashop/i, /modules\/ps_/i, /PrestaShop/i], weight: 15 },
+  squarespace: { patterns: [/squarespace/i, /static\.squarespace\.com/i, /sqs-block/i], weight: 15 },
+  wix: { patterns: [/wix\.com/i, /static\.wixstatic\.com/i, /wix-dropdown/i], weight: 15 },
+};
+
+// Tech stack detection
+const TECH_SIGNATURES: Record<string, { patterns: RegExp[], category: string }> = {
+  react: { patterns: [/react/i, /_reactRootContainer/i, /__NEXT_DATA__/i], category: "framework" },
+  vue: { patterns: [/vue\.js/i, /__vue__/i, /v-cloak/i], category: "framework" },
+  jquery: { patterns: [/jquery/i], category: "library" },
+  tailwind: { patterns: [/tailwindcss/i], category: "css_framework" },
+  bootstrap: { patterns: [/bootstrap/i], category: "css_framework" },
+  google_analytics: { patterns: [/google-analytics\.com/i, /gtag/i, /googletagmanager/i], category: "analytics" },
+  facebook_pixel: { patterns: [/connect\.facebook\.net/i, /fbq\(/i], category: "analytics" },
+  hotjar: { patterns: [/hotjar/i, /static\.hotjar\.com/i], category: "analytics" },
+  stripe: { patterns: [/stripe\.com/i, /js\.stripe\.com/i], category: "payment" },
+  paypal: { patterns: [/paypal\.com/i, /paypalobjects/i], category: "payment" },
+  klaviyo: { patterns: [/klaviyo/i, /static\.klaviyo\.com/i], category: "email_marketing" },
+  yotpo: { patterns: [/yotpo/i, /staticw2\.yotpo\.com/i], category: "reviews" },
+  intercom: { patterns: [/intercom/i, /widget\.intercom\.io/i], category: "support" },
+  zendesk: { patterns: [/zendesk/i, /zdassets\.com/i], category: "support" },
+  cloudflare: { patterns: [/cloudflare/i, /cf-ray/i], category: "cdn" },
+};
+
+// Shopify apps detection
+const SHOPIFY_APPS: Record<string, { patterns: RegExp[], type: string }> = {
+  klaviyo: { patterns: [/klaviyo/i], type: "email_marketing" },
+  judge_me: { patterns: [/judge\.me/i, /judgeme/i], type: "reviews" },
+  loox: { patterns: [/loox\.io/i, /looxapp/i], type: "reviews" },
+  yotpo: { patterns: [/yotpo/i], type: "reviews" },
+  privy: { patterns: [/privy\.com/i], type: "popups" },
+  smile_io: { patterns: [/smile\.io/i], type: "loyalty" },
+  recharge: { patterns: [/recharge/i, /rechargepayments/i], type: "subscriptions" },
+  aftership: { patterns: [/aftership/i], type: "shipping" },
+  gorgias: { patterns: [/gorgias/i], type: "support" },
+  tidio: { patterns: [/tidio/i], type: "chat" },
+  pagefly: { patterns: [/pagefly/i], type: "page_builder" },
+  shogun: { patterns: [/shogun/i, /getshogun/i], type: "page_builder" },
+  stamped: { patterns: [/stamped\.io/i], type: "reviews" },
+  okendo: { patterns: [/okendo/i], type: "reviews" },
+  omnisend: { patterns: [/omnisend/i], type: "email_marketing" },
+};
+
+// Fetch HTML from URL
+async function fetchHtml(url: string): Promise<{ html: string; headers: Record<string, string> }> {
+  return new Promise((resolve, reject) => {
+    const protocol = url.startsWith("https") ? https : http;
+    const options = {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml",
+      },
+      timeout: 30000,
+    };
+    
+    const req = protocol.get(url, options, (res) => {
+      // Follow redirects
+      if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        const redirectUrl = res.headers.location.startsWith("http") 
+          ? res.headers.location 
+          : new URL(res.headers.location, url).toString();
+        return fetchHtml(redirectUrl).then(resolve).catch(reject);
+      }
+      
+      let data = "";
+      res.on("data", (chunk) => data += chunk);
+      res.on("end", () => {
+        const headers: Record<string, string> = {};
+        Object.entries(res.headers).forEach(([key, value]) => {
+          if (typeof value === "string") headers[key] = value;
+        });
+        resolve({ html: data, headers });
+      });
+    });
+    
+    req.on("error", reject);
+    req.on("timeout", () => {
+      req.destroy();
+      reject(new Error("Request timeout"));
+    });
+  });
+}
+
+// Detect platform from HTML
+function detectPlatform(html: string): { platform: string; confidence: number; tier?: string } {
+  const scores: Record<string, number> = {};
+  
+  for (const [platform, config] of Object.entries(PLATFORM_SIGNATURES)) {
+    let score = 0;
+    for (const pattern of config.patterns) {
+      if (pattern.test(html)) {
+        score += config.weight;
+      }
+    }
+    if (score > 0) scores[platform] = score;
+  }
+  
+  if (Object.keys(scores).length === 0) {
+    return { platform: "custom", confidence: 50 };
+  }
+  
+  const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0];
+  const confidence = Math.min(100, (best[1] / 75) * 100);
+  
+  // Detect Shopify tier
+  let tier: string | undefined;
+  if (best[0] === "shopify") {
+    if (/checkout\.shopifycs\.com|Shopify\.Checkout/i.test(html)) {
+      tier = "plus";
+    } else if (/shopify-accelerated/i.test(html)) {
+      tier = "advanced";
+    }
+  }
+  
+  return { platform: best[0], confidence: Math.round(confidence), tier };
+}
+
+// Detect tech stack
+function detectTechStack(html: string): Array<{ name: string; category: string }> {
+  const stack: Array<{ name: string; category: string }> = [];
+  
+  for (const [name, config] of Object.entries(TECH_SIGNATURES)) {
+    for (const pattern of config.patterns) {
+      if (pattern.test(html)) {
+        stack.push({ name: name.replace(/_/g, " "), category: config.category });
+        break;
+      }
+    }
+  }
+  
+  return stack;
+}
+
+// Detect apps
+function detectApps(html: string, platform: string): Array<{ name: string; type: string; isCustom: boolean }> {
+  const apps: Array<{ name: string; type: string; isCustom: boolean }> = [];
+  
+  if (platform === "shopify") {
+    for (const [name, config] of Object.entries(SHOPIFY_APPS)) {
+      for (const pattern of config.patterns) {
+        if (pattern.test(html)) {
+          apps.push({ name: name.replace(/_/g, " "), type: config.type, isCustom: false });
+          break;
+        }
+      }
+    }
+    
+    // Detect custom apps
+    const customApps = html.match(/\/apps\/([a-z0-9-]+)/gi);
+    if (customApps) {
+      const seen = new Set(apps.map(a => a.name.toLowerCase().replace(/ /g, "-")));
+      for (const match of customApps) {
+        const appName = match.replace("/apps/", "");
+        if (!seen.has(appName)) {
+          seen.add(appName);
+          apps.push({ name: appName.replace(/-/g, " "), type: "custom", isCustom: true });
+        }
+      }
+    }
+  }
+  
+  return apps;
+}
+
+// Detect theme
+function detectTheme(html: string, platform: string): { name?: string; isCustom: boolean; framework?: string } {
+  let name: string | undefined;
+  let isCustom = false;
+  let framework: string | undefined;
+  
+  if (platform === "shopify") {
+    framework = "liquid";
+    const match = html.match(/Shopify\.theme\s*=\s*\{[^}]*"name":\s*"([^"]+)"/);
+    if (match) {
+      name = match[1];
+      const knownThemes = ["Dawn", "Debut", "Supply", "Brooklyn", "Narrative", "Minimal", "Boundless", "Sense", "Taste"];
+      isCustom = !knownThemes.some(t => name?.toLowerCase().includes(t.toLowerCase()));
+    }
+  } else if (platform === "woocommerce") {
+    framework = "php";
+    const match = html.match(/wp-content\/themes\/([^\/]+)/);
+    if (match) {
+      name = match[1];
+      const knownThemes = ["storefront", "flavflavor", "flavor", "flavor", "flavor"];
+      isCustom = !knownThemes.includes(name.toLowerCase());
+    }
+  } else if (platform === "magento") {
+    framework = "phtml";
+    const match = html.match(/\/static\/frontend\/([^\/]+)\/([^\/]+)/);
+    if (match) name = `${match[1]}/${match[2]}`;
+  }
+  
+  return { name, isCustom, framework };
+}
+
+// Analyze code quality
+function analyzeCodeQuality(html: string): Array<{ severity: string; category: string; title: string; description: string; recommendation: string }> {
+  const issues: Array<{ severity: string; category: string; title: string; description: string; recommendation: string }> = [];
+  
+  // Missing alt attributes
+  const imagesWithoutAlt = (html.match(/<img(?![^>]*\balt\s*=)[^>]*>/gi) || []).length;
+  if (imagesWithoutAlt > 0) {
+    issues.push({
+      severity: "high",
+      category: "accessibility",
+      title: "Images Missing Alt Text",
+      description: `Found ${imagesWithoutAlt} images without alt attributes.`,
+      recommendation: "Add descriptive alt text to all images for accessibility and SEO."
+    });
+  }
+  
+  // Missing viewport
+  if (!/name\s*=\s*['"]viewport['"]/i.test(html)) {
+    issues.push({
+      severity: "high",
+      category: "seo",
+      title: "Missing Viewport Meta Tag",
+      description: "Page is missing the viewport meta tag for mobile responsiveness.",
+      recommendation: "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+    });
+  }
+  
+  // Missing lang attribute
+  if (!/<html[^>]*lang\s*=/i.test(html)) {
+    issues.push({
+      severity: "medium",
+      category: "accessibility",
+      title: "Missing Language Attribute",
+      description: "The <html> tag is missing the lang attribute.",
+      recommendation: "Add lang attribute, e.g., <html lang=\"en\">"
+    });
+  }
+  
+  // Inline styles
+  const inlineStyles = (html.match(/style\s*=\s*["'][^"']+["']/gi) || []).length;
+  if (inlineStyles > 30) {
+    issues.push({
+      severity: "medium",
+      category: "best_practice",
+      title: "Excessive Inline Styles",
+      description: `Found ${inlineStyles} inline style attributes.`,
+      recommendation: "Move styles to external CSS files for better maintainability."
+    });
+  }
+  
+  // Mixed content
+  if (/^https:/i.test("https://example.com")) {
+    const mixedContent = (html.match(/(src|href)\s*=\s*["']http:\/\//gi) || []).length;
+    if (mixedContent > 0) {
+      issues.push({
+        severity: "critical",
+        category: "security",
+        title: "Mixed Content Warning",
+        description: `Found ${mixedContent} HTTP resources on HTTPS page.`,
+        recommendation: "Update all resources to use HTTPS."
+      });
+    }
+  }
+  
+  // Large page size
+  if (html.length > 500000) {
+    issues.push({
+      severity: "high",
+      category: "performance",
+      title: "Large HTML Size",
+      description: `Page HTML is ${Math.round(html.length / 1024)}KB which may slow page load.`,
+      recommendation: "Optimize HTML by removing unused code and deferring non-critical content."
+    });
+  }
+  
+  return issues;
+}
+
+// Calculate health score
+function calculateHealthScore(issues: Array<{ severity: string }>): number {
+  let score = 100;
+  for (const issue of issues) {
+    if (issue.severity === "critical") score -= 15;
+    else if (issue.severity === "high") score -= 10;
+    else if (issue.severity === "medium") score -= 5;
+    else score -= 2;
+  }
+  return Math.max(0, Math.min(100, score));
+}
+
+// Perform quick scan (inline, no database)
+async function performQuickScan(url: string): Promise<{
+  platform: { name: string; confidence: number; tier?: string };
+  theme: { name?: string; isCustom: boolean; framework?: string };
+  techStack: Array<{ name: string; category: string }>;
+  apps: Array<{ name: string; type: string; isCustom: boolean }>;
+  issues: Array<{ severity: string; category: string; title: string; description: string; recommendation: string }>;
+  healthScore: number;
+  htmlSize: number;
+}> {
+  const { html } = await fetchHtml(url);
+  
+  const platformResult = detectPlatform(html);
+  const theme = detectTheme(html, platformResult.platform);
+  const techStack = detectTechStack(html);
+  const apps = detectApps(html, platformResult.platform);
+  const issues = analyzeCodeQuality(html);
+  const healthScore = calculateHealthScore(issues);
+  
+  return {
+    platform: { name: platformResult.platform, confidence: platformResult.confidence, tier: platformResult.tier },
+    theme,
+    techStack,
+    apps,
+    issues,
+    healthScore,
+    htmlSize: html.length,
+  };
+}
+
+// Run code scan (async, stores to database)
+async function runCodeScan(scanId: number, url: string): Promise<void> {
+  try {
+    // Update status to running
+    await db.update(codeScans)
+      .set({ status: "running", startedAt: new Date() })
+      .where(eq(codeScans.id, scanId));
+    
+    // Perform scan
+    const result = await performQuickScan(url);
+    
+    // Count issues by severity
+    const criticalIssues = result.issues.filter(i => i.severity === "critical").length;
+    const highIssues = result.issues.filter(i => i.severity === "high").length;
+    
+    // Update with results
+    await db.update(codeScans)
+      .set({
+        status: "completed",
+        platform: result.platform.name,
+        platformConfidence: result.platform.confidence,
+        platformTier: result.platform.tier || null,
+        themeName: result.theme.name || null,
+        themeIsCustom: result.theme.isCustom ? 1 : 0,
+        themeFramework: result.theme.framework || null,
+        techStack: result.techStack,
+        appsDetected: result.apps,
+        codeIssues: result.issues,
+        healthScore: result.healthScore,
+        totalIssues: result.issues.length,
+        criticalIssues,
+        highIssues,
+        rawData: { htmlSize: result.htmlSize },
+        completedAt: new Date(),
+      })
+      .where(eq(codeScans.id, scanId));
+      
+  } catch (error) {
+    console.error(`Code scan ${scanId} failed:`, error);
+    await db.update(codeScans)
+      .set({ 
+        status: "failed", 
+        rawData: { error: error instanceof Error ? error.message : "Unknown error" },
+        completedAt: new Date(),
+      })
+      .where(eq(codeScans.id, scanId));
+  }
+}
 
 // Extend express-session types
 declare module "express-session" {
@@ -1222,6 +1599,110 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error serving screenshot:", error);
       res.status(500).json({ success: false, error: "Failed to serve screenshot" });
+    }
+  });
+
+  // ========================
+  // CODE SCANNER API ENDPOINTS
+  // ========================
+
+  // Get all code scans
+  app.get("/api/admin/code-scans", requireAdmin, async (req, res) => {
+    try {
+      const scans = await db.query.codeScans.findMany({
+        orderBy: (codeScans, { desc }) => [desc(codeScans.createdAt)],
+        limit: 100,
+      });
+      res.json({ success: true, scans });
+    } catch (error) {
+      console.error("Error fetching code scans:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch code scans" });
+    }
+  });
+
+  // Get single code scan
+  app.get("/api/admin/code-scans/:id", requireAdmin, async (req, res) => {
+    try {
+      const scanId = parseInt(req.params.id);
+      const scan = await db.query.codeScans.findFirst({
+        where: (codeScans, { eq }) => eq(codeScans.id, scanId),
+      });
+      
+      if (!scan) {
+        return res.status(404).json({ success: false, error: "Scan not found" });
+      }
+      
+      res.json({ success: true, scan });
+    } catch (error) {
+      console.error("Error fetching code scan:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch code scan" });
+    }
+  });
+
+  // Start a new code scan
+  app.post("/api/admin/code-scans", requireAdmin, async (req, res) => {
+    try {
+      const { url, clientId } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL is required" });
+      }
+
+      // Normalize URL
+      let normalizedUrl = url.trim();
+      if (!normalizedUrl.startsWith("http")) {
+        normalizedUrl = `https://${normalizedUrl}`;
+      }
+
+      // Create scan record
+      const [scan] = await db.insert(codeScans).values({
+        url: normalizedUrl,
+        clientId: clientId || null,
+        status: "pending",
+      }).returning();
+
+      // Start async scan (fire and forget)
+      runCodeScan(scan.id, normalizedUrl).catch(console.error);
+
+      res.json({ success: true, scan, message: "Scan started" });
+    } catch (error) {
+      console.error("Error starting code scan:", error);
+      res.status(500).json({ success: false, error: "Failed to start code scan" });
+    }
+  });
+
+  // Delete a code scan
+  app.delete("/api/admin/code-scans/:id", requireAdmin, async (req, res) => {
+    try {
+      const scanId = parseInt(req.params.id);
+      await db.delete(codeScans).where(eq(codeScans.id, scanId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting code scan:", error);
+      res.status(500).json({ success: false, error: "Failed to delete code scan" });
+    }
+  });
+
+  // Quick scan endpoint (no database storage, immediate results)
+  app.post("/api/admin/code-scans/quick", requireAdmin, async (req, res) => {
+    try {
+      const { url } = req.body;
+      
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL is required" });
+      }
+
+      let normalizedUrl = url.trim();
+      if (!normalizedUrl.startsWith("http")) {
+        normalizedUrl = `https://${normalizedUrl}`;
+      }
+
+      // Run quick scan inline
+      const result = await performQuickScan(normalizedUrl);
+      res.json({ success: true, result });
+    } catch (error) {
+      console.error("Error performing quick scan:", error);
+      res.status(500).json({ success: false, error: "Failed to perform quick scan" });
     }
   });
 

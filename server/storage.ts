@@ -2,6 +2,9 @@ import { users, leads, clients, audits, auditFindings, validationProfiles, findi
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
+// Re-export db for direct access in routes
+export { db };
+
 export interface IStorage {
   // User operations
   getUser(id: string): Promise<User | undefined>;
