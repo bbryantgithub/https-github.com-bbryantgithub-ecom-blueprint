@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 
 const SHOPIFY_API_KEY = process.env.SHOPIFY_API_KEY || '';
-const SHOPIFY_API_SECRET = process.env.SHOPIFY_API_SECRET || '';
+const SHOPIFY_API_SECRET = process.env.SHOPIFY_APP_SHARED_SECRET || process.env.SHOPIFY_API_SECRET || '';
 const SHOPIFY_SCOPES = 'read_products,read_orders,read_customers,read_checkouts,read_inventory,read_locations,read_shipping,read_themes,read_content';
 const API_VERSION = '2024-10';
 
