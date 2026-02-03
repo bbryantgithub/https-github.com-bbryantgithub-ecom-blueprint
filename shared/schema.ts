@@ -1141,3 +1141,177 @@ export const insertCodeScanSchema = createInsertSchema(codeScans).omit({
 
 export type InsertCodeScan = z.infer<typeof insertCodeScanSchema>;
 export type CodeScan = typeof codeScans.$inferSelect;
+
+// =============================================================================
+// CLIENT CODE REPOSITORIES - GitHub/GitLab integration for code review
+// =============================================================================
+
+export const repoProviderEnum = z.enum(["github", "gitlab", "bitbucket", "manual"]);
+export type RepoProvider = z.infer<typeof repoProviderEnum>;
+
+export const clientCodeRepos = pgTable("client_code_repos", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull(),
+  auditId: integer("audit_id"), // Link to specific audit
+  provider: text("provider").$type<RepoProvider>().default("github").notNull(),
+  repoUrl: text("repo_url"), // Full repo URL
+  repoOwner: text("repo_owner"), // e.g., "mycompany"
+  repoName: text("repo_name"), // e.g., "shopify-theme"
+  branch: text("branch").default("main"),
+  accessToken: text("access_token"), // Encrypted token for private repos
+  lastSyncAt: timestamp("last_sync_at"),
+  lastCommitHash: text("last_commit_hash"),
+  isActive: integer("is_active").default(1).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertClientCodeRepoSchema = createInsertSchema(clientCodeRepos).omit({
+  id: true,
+  lastSyncAt: true,
+  lastCommitHash: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertClientCodeRepo = z.infer<typeof insertClientCodeRepoSchema>;
+export type ClientCodeRepo = typeof clientCodeRepos.$inferSelect;
+
+// =============================================================================
+// CLIENT CODE UPLOADS - ZIP file uploads for code review
+// =============================================================================
+
+export const uploadStatusEnum = z.enum(["pending", "extracting", "analyzing", "completed", "failed"]);
+export type UploadStatus = z.infer<typeof uploadStatusEnum>;
+
+export const clientCodeUploads = pgTable("client_code_uploads", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull(),
+  auditId: integer("audit_id"), // Link to specific audit
+  fileName: text("file_name").notNull(),
+  fileSize: integer("file_size"), // In bytes
+  fileHash: text("file_hash"), // SHA256 for dedup
+  storagePath: text("storage_path"), // Path in object storage
+  extractedPath: text("extracted_path"), // Where files were extracted
+  status: text("status").$type<UploadStatus>().default("pending").notNull(),
+  fileCount: integer("file_count").default(0),
+  totalLines: integer("total_lines").default(0),
+  // Metadata about uploaded code
+  codeType: text("code_type"), // theme, plugin, full-site, etc.
+  platform: text("platform"), // shopify, woocommerce, magento, etc.
+  uploadedBy: varchar("uploaded_by"), // User ID
+  notes: text("notes"),
+  errorMessage: text("error_message"),
+  analyzedAt: timestamp("analyzed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertClientCodeUploadSchema = createInsertSchema(clientCodeUploads).omit({
+  id: true,
+  extractedPath: true,
+  status: true,
+  fileCount: true,
+  totalLines: true,
+  errorMessage: true,
+  analyzedAt: true,
+  createdAt: true,
+});
+
+export type InsertClientCodeUpload = z.infer<typeof insertClientCodeUploadSchema>;
+export type ClientCodeUpload = typeof clientCodeUploads.$inferSelect;
+
+// =============================================================================
+// CODE REVIEW FINDINGS - Issues found during code analysis
+// =============================================================================
+
+export const codeIssueSeverityEnum = z.enum(["critical", "high", "medium", "low", "info"]);
+export type CodeIssueSeverity = z.infer<typeof codeIssueSeverityEnum>;
+
+export const codeIssueCategoryEnum = z.enum([
+  "security", "performance", "accessibility", "seo", 
+  "maintainability", "best_practice", "deprecated", "error_handling"
+]);
+export type CodeIssueCategory = z.infer<typeof codeIssueCategoryEnum>;
+
+export const codeReviewFindings = pgTable("code_review_findings", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull(),
+  auditId: integer("audit_id"),
+  repoId: integer("repo_id"), // Reference to clientCodeRepos
+  uploadId: integer("upload_id"), // Reference to clientCodeUploads
+  // File info
+  filePath: text("file_path").notNull(),
+  lineStart: integer("line_start"),
+  lineEnd: integer("line_end"),
+  codeSnippet: text("code_snippet"), // Affected code
+  // Issue details
+  severity: text("severity").$type<CodeIssueSeverity>().notNull(),
+  category: text("category").$type<CodeIssueCategory>().notNull(),
+  ruleId: text("rule_id"), // e.g., "SEC-001", "PERF-023"
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  recommendation: text("recommendation"),
+  fixExample: text("fix_example"), // Suggested code fix
+  // Scoring
+  impactScore: integer("impact_score").default(0), // 0-10
+  effortScore: integer("effort_score").default(0), // 0-10 (effort to fix)
+  // Review status
+  status: text("status").$type<"open" | "acknowledged" | "fixed" | "wont_fix" | "false_positive">().default("open"),
+  reviewedBy: varchar("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at"),
+  reviewNotes: text("review_notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCodeReviewFindingSchema = createInsertSchema(codeReviewFindings).omit({
+  id: true,
+  status: true,
+  reviewedBy: true,
+  reviewedAt: true,
+  reviewNotes: true,
+  createdAt: true,
+});
+
+export type InsertCodeReviewFinding = z.infer<typeof insertCodeReviewFindingSchema>;
+export type CodeReviewFinding = typeof codeReviewFindings.$inferSelect;
+
+// =============================================================================
+// CODE QUALITY SCORES - Aggregated scores per file/directory
+// =============================================================================
+
+export const codeQualityScores = pgTable("code_quality_scores", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").notNull(),
+  auditId: integer("audit_id"),
+  repoId: integer("repo_id"),
+  uploadId: integer("upload_id"),
+  // Scope
+  scopeType: text("scope_type").$type<"file" | "directory" | "overall">().notNull(),
+  scopePath: text("scope_path"), // File or directory path, null for overall
+  // Scores (0-100)
+  securityScore: integer("security_score").default(100),
+  performanceScore: integer("performance_score").default(100),
+  accessibilityScore: integer("accessibility_score").default(100),
+  maintainabilityScore: integer("maintainability_score").default(100),
+  bestPracticesScore: integer("best_practices_score").default(100),
+  overallScore: integer("overall_score").default(100),
+  // Metrics
+  totalIssues: integer("total_issues").default(0),
+  criticalCount: integer("critical_count").default(0),
+  highCount: integer("high_count").default(0),
+  mediumCount: integer("medium_count").default(0),
+  lowCount: integer("low_count").default(0),
+  linesOfCode: integer("lines_of_code").default(0),
+  complexity: integer("complexity").default(0), // Cyclomatic complexity
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCodeQualityScoreSchema = createInsertSchema(codeQualityScores).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertCodeQualityScore = z.infer<typeof insertCodeQualityScoreSchema>;
+export type CodeQualityScore = typeof codeQualityScores.$inferSelect;

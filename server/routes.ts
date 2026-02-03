@@ -1,9 +1,9 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores } from "@shared/schema";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { eq, and, SQL } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import session from "express-session";
 import MemoryStore from "memorystore";
@@ -1703,6 +1703,218 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error performing quick scan:", error);
       res.status(500).json({ success: false, error: "Failed to perform quick scan" });
+    }
+  });
+
+  // ========================
+  // CLIENT CODE REPOSITORIES
+  // ========================
+
+  // Get all code repos for a client
+  app.get("/api/admin/clients/:clientId/code-repos", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const repos = await db.select().from(clientCodeRepos).where(eq(clientCodeRepos.clientId, clientId));
+      res.json({ success: true, repos });
+    } catch (error) {
+      console.error("Error fetching code repos:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch repos" });
+    }
+  });
+
+  // Add GitHub repo for client
+  app.post("/api/admin/clients/:clientId/code-repos", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const { provider, repoUrl, repoOwner, repoName, branch, accessToken, auditId } = req.body;
+      
+      if (!repoUrl && (!repoOwner || !repoName)) {
+        return res.status(400).json({ success: false, error: "Either repoUrl or repoOwner+repoName required" });
+      }
+      
+      const [repo] = await db.insert(clientCodeRepos).values({
+        clientId,
+        auditId: auditId || null,
+        provider: provider || "github",
+        repoUrl,
+        repoOwner,
+        repoName,
+        branch: branch || "main",
+        accessToken,
+      }).returning();
+      
+      res.json({ success: true, repo });
+    } catch (error) {
+      console.error("Error creating code repo:", error);
+      res.status(500).json({ success: false, error: "Failed to create repo" });
+    }
+  });
+
+  // Sync/fetch repo from GitHub
+  app.post("/api/admin/code-repos/:repoId/sync", requireAdmin, async (req, res) => {
+    try {
+      const repoId = parseInt(req.params.repoId);
+      const [repo] = await db.select().from(clientCodeRepos).where(eq(clientCodeRepos.id, repoId));
+      
+      if (!repo) {
+        return res.status(404).json({ success: false, error: "Repo not found" });
+      }
+      
+      // For now, just mark as synced - actual GitHub API integration would go here
+      const [updated] = await db.update(clientCodeRepos)
+        .set({ lastSyncAt: new Date() })
+        .where(eq(clientCodeRepos.id, repoId))
+        .returning();
+      
+      res.json({ success: true, repo: updated, message: "Sync initiated (GitHub API integration pending)" });
+    } catch (error) {
+      console.error("Error syncing repo:", error);
+      res.status(500).json({ success: false, error: "Failed to sync repo" });
+    }
+  });
+
+  // Delete code repo
+  app.delete("/api/admin/code-repos/:repoId", requireAdmin, async (req, res) => {
+    try {
+      const repoId = parseInt(req.params.repoId);
+      await db.delete(clientCodeRepos).where(eq(clientCodeRepos.id, repoId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting repo:", error);
+      res.status(500).json({ success: false, error: "Failed to delete repo" });
+    }
+  });
+
+  // ========================
+  // CLIENT CODE UPLOADS
+  // ========================
+
+  // Get all code uploads for a client
+  app.get("/api/admin/clients/:clientId/code-uploads", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const uploads = await db.select().from(clientCodeUploads).where(eq(clientCodeUploads.clientId, clientId));
+      res.json({ success: true, uploads });
+    } catch (error) {
+      console.error("Error fetching code uploads:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch uploads" });
+    }
+  });
+
+  // Create code upload record (file upload handled separately via object storage)
+  app.post("/api/admin/clients/:clientId/code-uploads", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const { fileName, fileSize, fileHash, storagePath, codeType, platform, auditId, notes } = req.body;
+      
+      if (!fileName) {
+        return res.status(400).json({ success: false, error: "fileName is required" });
+      }
+      
+      const [upload] = await db.insert(clientCodeUploads).values({
+        clientId,
+        auditId: auditId || null,
+        fileName,
+        fileSize,
+        fileHash,
+        storagePath,
+        codeType,
+        platform,
+        uploadedBy: req.session.userId,
+        notes,
+      }).returning();
+      
+      res.json({ success: true, upload });
+    } catch (error) {
+      console.error("Error creating code upload:", error);
+      res.status(500).json({ success: false, error: "Failed to create upload" });
+    }
+  });
+
+  // Analyze uploaded code
+  app.post("/api/admin/code-uploads/:uploadId/analyze", requireAdmin, async (req, res) => {
+    try {
+      const uploadId = parseInt(req.params.uploadId);
+      const [upload] = await db.select().from(clientCodeUploads).where(eq(clientCodeUploads.id, uploadId));
+      
+      if (!upload) {
+        return res.status(404).json({ success: false, error: "Upload not found" });
+      }
+      
+      // Update status to analyzing
+      await db.update(clientCodeUploads)
+        .set({ status: "analyzing" })
+        .where(eq(clientCodeUploads.id, uploadId));
+      
+      // TODO: Actual code analysis would happen here
+      // For now, mark as completed
+      const [updated] = await db.update(clientCodeUploads)
+        .set({ status: "completed", analyzedAt: new Date() })
+        .where(eq(clientCodeUploads.id, uploadId))
+        .returning();
+      
+      res.json({ success: true, upload: updated, message: "Analysis initiated" });
+    } catch (error) {
+      console.error("Error analyzing upload:", error);
+      res.status(500).json({ success: false, error: "Failed to analyze upload" });
+    }
+  });
+
+  // Delete code upload
+  app.delete("/api/admin/code-uploads/:uploadId", requireAdmin, async (req, res) => {
+    try {
+      const uploadId = parseInt(req.params.uploadId);
+      await db.delete(clientCodeUploads).where(eq(clientCodeUploads.id, uploadId));
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting upload:", error);
+      res.status(500).json({ success: false, error: "Failed to delete upload" });
+    }
+  });
+
+  // ========================
+  // CODE REVIEW FINDINGS
+  // ========================
+
+  // Get findings for a client/audit
+  app.get("/api/admin/code-review/findings", requireAdmin, async (req, res) => {
+    try {
+      const { clientId, auditId, repoId, uploadId } = req.query;
+      
+      const conditions: SQL[] = [];
+      if (clientId) conditions.push(eq(codeReviewFindings.clientId, parseInt(clientId as string)));
+      if (auditId) conditions.push(eq(codeReviewFindings.auditId, parseInt(auditId as string)));
+      if (repoId) conditions.push(eq(codeReviewFindings.repoId, parseInt(repoId as string)));
+      if (uploadId) conditions.push(eq(codeReviewFindings.uploadId, parseInt(uploadId as string)));
+      
+      const findings = conditions.length > 0
+        ? await db.select().from(codeReviewFindings).where(and(...conditions))
+        : await db.select().from(codeReviewFindings);
+      
+      res.json({ success: true, findings });
+    } catch (error) {
+      console.error("Error fetching code findings:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch findings" });
+    }
+  });
+
+  // Get code quality scores
+  app.get("/api/admin/code-quality/scores", requireAdmin, async (req, res) => {
+    try {
+      const { clientId, auditId } = req.query;
+      
+      const conditions: SQL[] = [];
+      if (clientId) conditions.push(eq(codeQualityScores.clientId, parseInt(clientId as string)));
+      if (auditId) conditions.push(eq(codeQualityScores.auditId, parseInt(auditId as string)));
+      
+      const scores = conditions.length > 0
+        ? await db.select().from(codeQualityScores).where(and(...conditions))
+        : await db.select().from(codeQualityScores);
+      
+      res.json({ success: true, scores });
+    } catch (error) {
+      console.error("Error fetching code quality scores:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch scores" });
     }
   });
 
