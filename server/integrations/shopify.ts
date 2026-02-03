@@ -330,7 +330,8 @@ export interface ShopifyInventoryItem {
 export interface ShopifyAuditData {
   shop: ShopifyShopInfo;
   products: ShopifyProduct[];
-  orders: ShopifyOrder[];
+  allOrders: ShopifyOrder[];
+  recentOrders: ShopifyOrder[];
   customers: ShopifyCustomer[];
   locations: ShopifyLocation[];
   themes: ShopifyTheme[];
@@ -344,15 +345,21 @@ export interface ShopifyAuditData {
     draftProducts: number;
     archivedProducts: number;
     totalVariants: number;
-    totalOrders: number;
-    totalRevenue: number;
+    lifetimeOrders: number;
+    lifetimeRevenue: number;
+    ordersLast30Days: number;
+    revenueLast30Days: number;
     averageOrderValue: number;
     totalCustomers: number;
     returningCustomers: number;
-    ordersLast30Days: number;
-    revenueLast30Days: number;
+    totalInventoryItems: number;
   };
   fetchedAt: string;
+}
+
+interface PaginatedResponse<T> {
+  data: T[];
+  nextPageInfo: string | null;
 }
 
 // ==========================================
@@ -438,30 +445,8 @@ export class ShopifyClient {
     this.baseUrl = `https://${this.shopDomain}/admin/api/${API_VERSION}`;
   }
 
-  private async request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-    const response = await this.retryWithBackoff(async () => {
-      const res = await fetch(`${this.baseUrl}${endpoint}`, {
-        ...options,
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-          ...options.headers,
-        },
-      });
-      
-      if (res.status === 429) {
-        const retryAfter = res.headers.get('retry-after');
-        throw { status: 429, retryAfter: retryAfter ? parseInt(retryAfter) : 2 };
-      }
-      
-      if (!res.ok) {
-        throw new Error(`Shopify API error: ${res.status} ${res.statusText}`);
-      }
-      
-      return res.json();
-    });
-    
-    return response as T;
+  private delay(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   private async retryWithBackoff<T>(
@@ -477,35 +462,102 @@ export class ShopifyClient {
       } catch (error: any) {
         lastError = error;
         
-        if (error?.status === 429) {
-          const delay = (error.retryAfter || 2) * 1000;
-          console.log(`Shopify rate limit hit. Waiting ${delay}ms...`);
+        if (error?.status === 429 || error?.message?.includes('429')) {
+          const retryAfter = error.retryAfter || 2;
+          const delay = retryAfter * 1000;
+          console.log(`Shopify rate limit hit. Waiting ${delay}ms before retry ${attempt + 1}/${maxRetries}...`);
           await this.delay(delay);
           continue;
         }
         
         if (attempt < maxRetries) {
           const delay = baseDelay * Math.pow(2, attempt);
+          console.log(`Shopify API error, retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})...`);
           await this.delay(delay);
           continue;
         }
       }
     }
     
-    throw lastError;
+    throw lastError || new Error('Max retries exceeded');
   }
 
-  private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+  private async requestWithHeaders(endpoint: string): Promise<{ data: any; linkHeader: string | null }> {
+    return this.retryWithBackoff(async () => {
+      const response = await fetch(`${this.baseUrl}${endpoint}`, {
+        headers: {
+          'X-Shopify-Access-Token': this.accessToken,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('retry-after');
+        const error: any = new Error('Rate limited');
+        error.status = 429;
+        error.retryAfter = retryAfter ? parseInt(retryAfter) : 2;
+        throw error;
+      }
+      
+      if (!response.ok) {
+        throw new Error(`Shopify API error: ${response.status} ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      const linkHeader = response.headers.get('link');
+      
+      return { data, linkHeader };
+    });
   }
 
-  private extractNextPageInfo(linkHeader: string | undefined): string | null {
+  private async request<T>(endpoint: string): Promise<T> {
+    const { data } = await this.requestWithHeaders(endpoint);
+    return data as T;
+  }
+
+  private extractNextPageInfo(linkHeader: string | null): string | null {
     if (!linkHeader || !linkHeader.includes('rel="next"')) {
       return null;
     }
     
     const nextMatch = linkHeader.match(/<[^>]+page_info=([^>&]+)[^>]*>; rel="next"/);
     return nextMatch ? nextMatch[1] : null;
+  }
+
+  private async paginatedRequest<T>(
+    endpoint: string,
+    dataKey: string,
+    initialParams?: Record<string, string>
+  ): Promise<T[]> {
+    const allData: T[] = [];
+    let pageInfo: string | null = null;
+    let isFirstRequest = true;
+    
+    while (true) {
+      let url = endpoint;
+      
+      if (pageInfo) {
+        url = `${endpoint.split('?')[0]}?limit=250&page_info=${pageInfo}`;
+      } else if (isFirstRequest && initialParams) {
+        const params = new URLSearchParams({ limit: '250', ...initialParams });
+        url = `${endpoint.split('?')[0]}?${params.toString()}`;
+      } else if (isFirstRequest) {
+        url = `${endpoint.split('?')[0]}?limit=250`;
+      }
+      
+      isFirstRequest = false;
+      
+      const { data, linkHeader } = await this.requestWithHeaders(url);
+      const items = data[dataKey] || [];
+      allData.push(...items);
+      
+      pageInfo = this.extractNextPageInfo(linkHeader);
+      if (!pageInfo) break;
+      
+      await this.delay(100);
+    }
+    
+    return allData;
   }
 
   async testConnection(): Promise<boolean> {
@@ -524,34 +576,10 @@ export class ShopifyClient {
   }
 
   async getAllProducts(): Promise<ShopifyProduct[]> {
-    const allProducts: ShopifyProduct[] = [];
-    let pageInfo: string | null = null;
-    
-    while (true) {
-      const params = new URLSearchParams({ limit: '250' });
-      if (pageInfo) {
-        params.set('page_info', pageInfo);
-      }
-      
-      const response = await fetch(`${this.baseUrl}/products.json?${params}`, {
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!response.ok) break;
-      
-      const data = await response.json();
-      allProducts.push(...(data.products || []));
-      
-      pageInfo = this.extractNextPageInfo(response.headers.get('link') || undefined);
-      if (!pageInfo) break;
-      
-      await this.delay(100);
-    }
-    
-    return allProducts;
+    console.log('Fetching all products...');
+    const products = await this.paginatedRequest<ShopifyProduct>('/products.json', 'products');
+    console.log(`Fetched ${products.length} products`);
+    return products;
   }
 
   async getProductCount(): Promise<number> {
@@ -570,46 +598,20 @@ export class ShopifyClient {
     financial_status?: string;
     fulfillment_status?: string;
   }): Promise<ShopifyOrder[]> {
-    const allOrders: ShopifyOrder[] = [];
-    let pageInfo: string | null = null;
+    console.log('Fetching orders...');
     
-    const queryParams = new URLSearchParams({ 
-      limit: '250',
-      status: params?.status || 'any',
-    });
+    const initialParams: Record<string, string> = { 
+      status: params?.status || 'any' 
+    };
     
-    if (params?.created_at_min) queryParams.set('created_at_min', params.created_at_min);
-    if (params?.created_at_max) queryParams.set('created_at_max', params.created_at_max);
-    if (params?.financial_status) queryParams.set('financial_status', params.financial_status);
-    if (params?.fulfillment_status) queryParams.set('fulfillment_status', params.fulfillment_status);
+    if (params?.created_at_min) initialParams.created_at_min = params.created_at_min;
+    if (params?.created_at_max) initialParams.created_at_max = params.created_at_max;
+    if (params?.financial_status) initialParams.financial_status = params.financial_status;
+    if (params?.fulfillment_status) initialParams.fulfillment_status = params.fulfillment_status;
     
-    while (true) {
-      if (pageInfo) {
-        queryParams.delete('status');
-        queryParams.delete('created_at_min');
-        queryParams.delete('created_at_max');
-        queryParams.set('page_info', pageInfo);
-      }
-      
-      const response = await fetch(`${this.baseUrl}/orders.json?${queryParams}`, {
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!response.ok) break;
-      
-      const data = await response.json();
-      allOrders.push(...(data.orders || []));
-      
-      pageInfo = this.extractNextPageInfo(response.headers.get('link') || undefined);
-      if (!pageInfo) break;
-      
-      await this.delay(100);
-    }
-    
-    return allOrders;
+    const orders = await this.paginatedRequest<ShopifyOrder>('/orders.json', 'orders', initialParams);
+    console.log(`Fetched ${orders.length} orders`);
+    return orders;
   }
 
   async getOrderCount(days: number = 30): Promise<number> {
@@ -627,34 +629,10 @@ export class ShopifyClient {
   }
 
   async getAllCustomers(): Promise<ShopifyCustomer[]> {
-    const allCustomers: ShopifyCustomer[] = [];
-    let pageInfo: string | null = null;
-    
-    while (true) {
-      const params = new URLSearchParams({ limit: '250' });
-      if (pageInfo) {
-        params.set('page_info', pageInfo);
-      }
-      
-      const response = await fetch(`${this.baseUrl}/customers.json?${params}`, {
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-        },
-      });
-      
-      if (!response.ok) break;
-      
-      const data = await response.json();
-      allCustomers.push(...(data.customers || []));
-      
-      pageInfo = this.extractNextPageInfo(response.headers.get('link') || undefined);
-      if (!pageInfo) break;
-      
-      await this.delay(100);
-    }
-    
-    return allCustomers;
+    console.log('Fetching all customers...');
+    const customers = await this.paginatedRequest<ShopifyCustomer>('/customers.json', 'customers');
+    console.log(`Fetched ${customers.length} customers`);
+    return customers;
   }
 
   async getLocations(): Promise<ShopifyLocation[]> {
@@ -667,40 +645,44 @@ export class ShopifyClient {
   }
 
   async getInventoryLevels(locationIds: number[]): Promise<ShopifyInventoryLevel[]> {
+    console.log(`Fetching inventory levels for ${locationIds.length} locations...`);
     const allLevels: ShopifyInventoryLevel[] = [];
     
     for (const locationId of locationIds) {
-      let pageInfo: string | null = null;
+      const levels = await this.paginatedRequest<ShopifyInventoryLevel>(
+        `/inventory_levels.json?location_ids=${locationId}`,
+        'inventory_levels'
+      );
+      allLevels.push(...levels);
+      await this.delay(100);
+    }
+    
+    console.log(`Fetched ${allLevels.length} inventory levels`);
+    return allLevels;
+  }
+
+  async getInventoryLevelsByItemIds(inventoryItemIds: number[]): Promise<Map<number, number>> {
+    const quantityMap = new Map<number, number>();
+    const batchSize = 50;
+    
+    for (let i = 0; i < inventoryItemIds.length; i += batchSize) {
+      const batch = inventoryItemIds.slice(i, i + batchSize);
       
-      while (true) {
-        const params = new URLSearchParams({ 
-          limit: '250',
-          location_ids: locationId.toString()
-        });
-        if (pageInfo) {
-          params.set('page_info', pageInfo);
-        }
-        
-        const response = await fetch(`${this.baseUrl}/inventory_levels.json?${params}`, {
-          headers: {
-            'X-Shopify-Access-Token': this.accessToken,
-            'Content-Type': 'application/json',
-          },
-        });
-        
-        if (!response.ok) break;
-        
-        const data = await response.json();
-        allLevels.push(...(data.inventory_levels || []));
-        
-        pageInfo = this.extractNextPageInfo(response.headers.get('link') || undefined);
-        if (!pageInfo) break;
-        
-        await this.delay(100);
+      const data = await this.request<{ inventory_levels: ShopifyInventoryLevel[] }>(
+        `/inventory_levels.json?inventory_item_ids=${batch.join(',')}`
+      );
+      
+      for (const level of data.inventory_levels || []) {
+        const currentQty = quantityMap.get(level.inventory_item_id) || 0;
+        quantityMap.set(level.inventory_item_id, currentQty + (level.available || 0));
+      }
+      
+      if (i + batchSize < inventoryItemIds.length) {
+        await this.delay(200);
       }
     }
     
-    return allLevels;
+    return quantityMap;
   }
 
   async getThemes(): Promise<ShopifyTheme[]> {
@@ -719,8 +701,8 @@ export class ShopifyClient {
 
   async getPages(): Promise<ShopifyPage[]> {
     try {
-      const data = await this.request<{ pages: ShopifyPage[] }>('/pages.json');
-      return data.pages || [];
+      const pages = await this.paginatedRequest<ShopifyPage>('/pages.json', 'pages');
+      return pages;
     } catch {
       return [];
     }
@@ -737,8 +719,11 @@ export class ShopifyClient {
 
   async getArticles(blogId: number): Promise<ShopifyArticle[]> {
     try {
-      const data = await this.request<{ articles: ShopifyArticle[] }>(`/blogs/${blogId}/articles.json`);
-      return data.articles || [];
+      const articles = await this.paginatedRequest<ShopifyArticle>(
+        `/blogs/${blogId}/articles.json`,
+        'articles'
+      );
+      return articles;
     } catch {
       return [];
     }
@@ -769,20 +754,30 @@ export class ShopifyClient {
     }`;
     
     try {
-      const response = await fetch(`${this.baseUrl}/graphql.json`, {
-        method: 'POST',
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ query }),
+      const response = await this.retryWithBackoff(async () => {
+        const res = await fetch(`${this.baseUrl}/graphql.json`, {
+          method: 'POST',
+          headers: {
+            'X-Shopify-Access-Token': this.accessToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query }),
+        });
+        
+        if (res.status === 429) {
+          const error: any = new Error('Rate limited');
+          error.status = 429;
+          throw error;
+        }
+        
+        if (!res.ok) return null;
+        return res.json();
       });
       
-      if (!response.ok) return null;
+      if (!response) return null;
       
-      const data = await response.json();
       return {
-        guest_login_allowed: data.data?.shop?.checkoutApiSupported || false,
+        guest_login_allowed: response.data?.shop?.checkoutApiSupported || false,
         require_shipping_address: true,
         phone_required: false,
       };
@@ -809,16 +804,34 @@ export class ShopifyClient {
     }`;
     
     try {
-      const response = await fetch(`${this.baseUrl}/graphql.json`, {
-        method: 'POST',
-        headers: {
-          'X-Shopify-Access-Token': this.accessToken,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ query }),
+      const response = await this.retryWithBackoff(async () => {
+        const res = await fetch(`${this.baseUrl}/graphql.json`, {
+          method: 'POST',
+          headers: {
+            'X-Shopify-Access-Token': this.accessToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query }),
+        });
+        
+        if (res.status === 429) {
+          const error: any = new Error('Rate limited');
+          error.status = 429;
+          throw error;
+        }
+        
+        if (!res.ok) {
+          return {
+            hasGuestCheckout: false,
+            checkoutType: 'unknown',
+            evidence: 'Could not verify via API',
+          };
+        }
+        
+        return res.json();
       });
       
-      if (!response.ok) {
+      if (!response.data) {
         return {
           hasGuestCheckout: false,
           checkoutType: 'unknown',
@@ -826,8 +839,7 @@ export class ShopifyClient {
         };
       }
       
-      const data = await response.json();
-      const shopData = data.data?.shop;
+      const shopData = response.data?.shop;
       
       return {
         hasGuestCheckout: true,
@@ -845,6 +857,7 @@ export class ShopifyClient {
 
   async getFullAuditData(): Promise<ShopifyAuditData> {
     console.log(`Fetching full audit data for ${this.shopDomain}...`);
+    const startTime = Date.now();
     
     const [shop, products, locations, themes, pages, blogs] = await Promise.all([
       this.getShop(),
@@ -858,32 +871,38 @@ export class ShopifyClient {
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
     
-    const [orders, customers, articles] = await Promise.all([
-      this.getAllOrders({ created_at_min: thirtyDaysAgo.toISOString() }),
+    const [allOrders, customers, articles] = await Promise.all([
+      this.getAllOrders({ status: 'any' }),
       this.getAllCustomers(),
       this.getAllArticles(),
     ]);
     
+    const recentOrders = allOrders.filter(o => 
+      new Date(o.created_at) >= thirtyDaysAgo
+    );
+    
     const locationIds = locations.map(l => l.id);
-    const inventoryLevels = await this.getInventoryLevels(locationIds);
+    const inventoryLevels = locationIds.length > 0 
+      ? await this.getInventoryLevels(locationIds)
+      : [];
     
     const activeProducts = products.filter(p => p.status === 'active');
     const draftProducts = products.filter(p => p.status === 'draft');
     const archivedProducts = products.filter(p => p.status === 'archived');
     const totalVariants = products.reduce((sum, p) => sum + (p.variants?.length || 0), 0);
     
-    const totalRevenue = orders.reduce((sum, o) => sum + parseFloat(o.total_price || '0'), 0);
+    const lifetimeRevenue = allOrders.reduce((sum, o) => sum + parseFloat(o.total_price || '0'), 0);
+    const revenueLast30Days = recentOrders.reduce((sum, o) => sum + parseFloat(o.total_price || '0'), 0);
     const returningCustomers = customers.filter(c => (c.orders_count || 0) > 1).length;
     
-    const ordersLast30Days = orders.length;
-    const revenueLast30Days = totalRevenue;
-    
-    console.log(`Audit data fetched: ${products.length} products, ${orders.length} orders, ${customers.length} customers`);
+    const elapsed = Date.now() - startTime;
+    console.log(`Audit data fetched in ${elapsed}ms: ${products.length} products, ${allOrders.length} orders (${recentOrders.length} recent), ${customers.length} customers, ${inventoryLevels.length} inventory items`);
     
     return {
       shop,
       products,
-      orders,
+      allOrders,
+      recentOrders,
       customers,
       locations,
       themes,
@@ -897,13 +916,14 @@ export class ShopifyClient {
         draftProducts: draftProducts.length,
         archivedProducts: archivedProducts.length,
         totalVariants,
-        totalOrders: orders.length,
-        totalRevenue,
-        averageOrderValue: orders.length > 0 ? totalRevenue / orders.length : 0,
+        lifetimeOrders: allOrders.length,
+        lifetimeRevenue,
+        ordersLast30Days: recentOrders.length,
+        revenueLast30Days,
+        averageOrderValue: allOrders.length > 0 ? lifetimeRevenue / allOrders.length : 0,
         totalCustomers: customers.length,
         returningCustomers,
-        ordersLast30Days,
-        revenueLast30Days,
+        totalInventoryItems: inventoryLevels.length,
       },
       fetchedAt: new Date().toISOString(),
     };
