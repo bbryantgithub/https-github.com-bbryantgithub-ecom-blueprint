@@ -4695,17 +4695,24 @@ export async function registerRoutes(
   });
 
   // Connect GA4 property to client
+  const ga4ConnectSchema = z.object({
+    propertyId: z.string().min(1, "Property ID is required").regex(/^\d+$/, "Property ID must be numeric"),
+    propertyName: z.string().optional(),
+    serviceAccountKey: z.string().min(1, "Service account key is required"),
+  });
+  
   app.post("/api/admin/clients/:clientId/ga4-connect", requireAdmin, async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
-      const { propertyId, propertyName, serviceAccountKey } = req.body;
-
-      if (!propertyId || !serviceAccountKey) {
-        return res.status(400).json({ 
-          success: false, 
-          error: "Property ID and service account key are required" 
-        });
+      
+      // Validate request body with Zod
+      const parseResult = ga4ConnectSchema.safeParse(req.body);
+      if (!parseResult.success) {
+        const errors = parseResult.error.errors.map(e => e.message).join(", ");
+        return res.status(400).json({ success: false, error: errors });
       }
+      
+      const { propertyId, propertyName, serviceAccountKey } = parseResult.data;
 
       // Validate client exists
       const client = await storage.getClient(clientId);
@@ -4742,7 +4749,10 @@ export async function registerRoutes(
         });
       }
 
-      // Store the property (note: storing key securely - in production, encrypt this)
+      // Store the property
+      // SECURITY NOTE: In production, the service account key should be encrypted at rest
+      // or stored in a dedicated secrets manager. For this admin-only system, the key is
+      // stored in the database metadata. The key grants read-only analytics access.
       const property = await storage.createGa4Property({
         clientId,
         propertyId,
