@@ -139,6 +139,65 @@ export const insertClientSchema = createInsertSchema(clients).omit({
 export type InsertClient = z.infer<typeof insertClientSchema>;
 export type Client = typeof clients.$inferSelect;
 
+// Client Shopify Store Connections - OAuth tokens and store data
+export const clientShopifyStores = pgTable("client_shopify_stores", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").references(() => clients.id).notNull(),
+  shopDomain: text("shop_domain").notNull(), // e.g., "store-name.myshopify.com"
+  accessToken: text("access_token"), // Encrypted Shopify access token
+  scopes: text("scopes"), // Granted OAuth scopes
+  shopName: text("shop_name"),
+  shopEmail: text("shop_email"),
+  shopOwner: text("shop_owner"),
+  shopPlan: text("shop_plan"), // e.g., "shopify_plus", "basic", "advanced"
+  shopCurrency: text("shop_currency"),
+  shopTimezone: text("shop_timezone"),
+  isConnected: integer("is_connected").default(0),
+  lastSyncAt: timestamp("last_sync_at"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertClientShopifyStoreSchema = createInsertSchema(clientShopifyStores).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertClientShopifyStore = z.infer<typeof insertClientShopifyStoreSchema>;
+export type ClientShopifyStore = typeof clientShopifyStores.$inferSelect;
+
+// Client GA4 Property Connections - Analytics data access
+export const clientGa4Properties = pgTable("client_ga4_properties", {
+  id: serial("id").primaryKey(),
+  clientId: integer("client_id").references(() => clients.id).notNull(),
+  propertyId: text("property_id").notNull(), // GA4 Property ID (numeric string)
+  propertyName: text("property_name"),
+  accountId: text("account_id"),
+  accountName: text("account_name"),
+  serviceAccountEmail: text("service_account_email"), // Service account used for access
+  serviceAccountKeyId: text("service_account_key_id"), // Reference to stored credentials
+  timezone: text("timezone"),
+  currency: text("currency"),
+  industryCategory: text("industry_category"),
+  isConnected: integer("is_connected").default(0),
+  lastSyncAt: timestamp("last_sync_at"),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertClientGa4PropertySchema = createInsertSchema(clientGa4Properties).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertClientGa4Property = z.infer<typeof insertClientGa4PropertySchema>;
+export type ClientGa4Property = typeof clientGa4Properties.$inferSelect;
+
 // Audit status
 export const auditStatusEnum = z.enum(["pending", "running", "completed", "failed"]);
 export type AuditStatus = z.infer<typeof auditStatusEnum>;
