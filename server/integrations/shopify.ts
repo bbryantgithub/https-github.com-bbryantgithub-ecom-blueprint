@@ -500,6 +500,11 @@ export class ShopifyClient {
       }
       
       if (!response.ok) {
+        let errorBody = '';
+        try {
+          errorBody = await response.text();
+        } catch {}
+        console.error(`Shopify API error: ${response.status} ${response.statusText}`, errorBody);
         throw new Error(`Shopify API error: ${response.status} ${response.statusText}`);
       }
       
