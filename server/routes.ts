@@ -4679,6 +4679,205 @@ export async function registerRoutes(
     }
   });
 
+  // ========================================
+  // GA4 Integration Routes
+  // ========================================
+
+  // Get all GA4 properties
+  app.get("/api/admin/integrations/ga4", requireAdmin, async (req, res) => {
+    try {
+      const properties = await storage.getAllGa4Properties();
+      res.json({ success: true, properties });
+    } catch (error) {
+      console.error("Error fetching GA4 properties:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch GA4 properties" });
+    }
+  });
+
+  // Connect GA4 property to client
+  app.post("/api/admin/clients/:clientId/ga4-connect", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const { propertyId, propertyName, serviceAccountKey } = req.body;
+
+      if (!propertyId || !serviceAccountKey) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Property ID and service account key are required" 
+        });
+      }
+
+      // Validate client exists
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      // Check if property ID is already connected
+      const existingProperty = await storage.getGa4PropertyByPropertyId(propertyId);
+      if (existingProperty) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Property ${propertyId} is already connected to another client` 
+        });
+      }
+
+      // Parse and validate service account key
+      const { parseServiceAccountKey, verifyConnection } = await import("./integrations/ga4");
+      const credentials = parseServiceAccountKey(serviceAccountKey);
+      
+      if (!credentials) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Invalid service account key format. Must be a valid JSON key file." 
+        });
+      }
+
+      // Verify connection works
+      const verification = await verifyConnection(propertyId, credentials);
+      if (!verification.success) {
+        return res.status(400).json({ 
+          success: false, 
+          error: verification.error || "Failed to verify GA4 connection" 
+        });
+      }
+
+      // Store the property (note: storing key securely - in production, encrypt this)
+      const property = await storage.createGa4Property({
+        clientId,
+        propertyId,
+        propertyName: propertyName || `GA4 Property ${propertyId}`,
+        serviceAccountEmail: credentials.client_email,
+        serviceAccountKeyId: credentials.private_key_id,
+        isConnected: 1,
+        lastSyncAt: new Date(),
+        metadata: { serviceAccountKey: serviceAccountKey }
+      });
+
+      res.json({ 
+        success: true, 
+        property,
+        message: "GA4 property connected successfully"
+      });
+    } catch (error) {
+      console.error("Error connecting GA4 property:", error);
+      res.status(500).json({ success: false, error: "Failed to connect GA4 property" });
+    }
+  });
+
+  // Verify GA4 connection
+  app.get("/api/admin/integrations/ga4/:propertyId/verify", requireAdmin, async (req, res) => {
+    try {
+      const propertyId = parseInt(req.params.propertyId);
+      const property = await storage.getGa4Property(propertyId);
+      
+      if (!property) {
+        return res.status(404).json({ success: false, error: "GA4 property not found" });
+      }
+
+      const metadata = property.metadata as { serviceAccountKey?: string } | null;
+      if (!metadata?.serviceAccountKey) {
+        return res.status(400).json({ success: false, error: "No credentials stored for this property" });
+      }
+
+      const { parseServiceAccountKey, verifyConnection, runReport } = await import("./integrations/ga4");
+      const credentials = parseServiceAccountKey(metadata.serviceAccountKey);
+      
+      if (!credentials) {
+        return res.status(400).json({ success: false, error: "Invalid stored credentials" });
+      }
+
+      const verification = await verifyConnection(property.propertyId, credentials);
+      if (!verification.success) {
+        return res.json({ 
+          success: false, 
+          error: verification.error,
+          connected: false
+        });
+      }
+
+      // Get basic report data
+      const reportData = await runReport(property.propertyId, credentials, "7daysAgo", "today");
+
+      // Update last sync time
+      await storage.updateGa4Property(propertyId, { lastSyncAt: new Date() });
+
+      res.json({ 
+        success: true, 
+        connected: true,
+        report: reportData
+      });
+    } catch (error) {
+      console.error("Error verifying GA4 property:", error);
+      res.status(500).json({ success: false, error: "Failed to verify GA4 connection" });
+    }
+  });
+
+  // Disconnect GA4 property
+  app.delete("/api/admin/integrations/ga4/:propertyId", requireAdmin, async (req, res) => {
+    try {
+      const propertyId = parseInt(req.params.propertyId);
+      const property = await storage.getGa4Property(propertyId);
+      
+      if (!property) {
+        return res.status(404).json({ success: false, error: "GA4 property not found" });
+      }
+
+      const deleted = await storage.deleteGa4Property(propertyId);
+      if (!deleted) {
+        return res.status(500).json({ success: false, error: "Failed to delete GA4 property" });
+      }
+
+      res.json({ success: true, message: "GA4 property disconnected" });
+    } catch (error) {
+      console.error("Error disconnecting GA4 property:", error);
+      res.status(500).json({ success: false, error: "Failed to disconnect GA4 property" });
+    }
+  });
+
+  // Get GA4 analytics data for a property
+  app.get("/api/admin/integrations/ga4/:propertyId/analytics", requireAdmin, async (req, res) => {
+    try {
+      const propertyId = parseInt(req.params.propertyId);
+      const { startDate = "30daysAgo", endDate = "today" } = req.query;
+      
+      const property = await storage.getGa4Property(propertyId);
+      if (!property) {
+        return res.status(404).json({ success: false, error: "GA4 property not found" });
+      }
+
+      const metadata = property.metadata as { serviceAccountKey?: string } | null;
+      if (!metadata?.serviceAccountKey) {
+        return res.status(400).json({ success: false, error: "No credentials stored" });
+      }
+
+      const { parseServiceAccountKey, runReport, getTopPages, getConversionFunnel } = await import("./integrations/ga4");
+      const credentials = parseServiceAccountKey(metadata.serviceAccountKey);
+      
+      if (!credentials) {
+        return res.status(400).json({ success: false, error: "Invalid stored credentials" });
+      }
+
+      const [report, topPages, conversionFunnel] = await Promise.all([
+        runReport(property.propertyId, credentials, startDate as string, endDate as string),
+        getTopPages(property.propertyId, credentials, 10),
+        getConversionFunnel(property.propertyId, credentials)
+      ]);
+
+      res.json({ 
+        success: true, 
+        analytics: {
+          report,
+          topPages,
+          conversionFunnel
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching GA4 analytics:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch analytics data" });
+    }
+  });
+
   return httpServer;
 }
 
