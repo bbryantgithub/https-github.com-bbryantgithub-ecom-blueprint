@@ -1,0 +1,734 @@
+# Google Analytics 4 Integration Guide
+
+A complete guide to building a GA4 integration with OAuth 2.0 authentication, automatic token refresh, and data querying.
+
+---
+
+## Overview
+
+This integration provides:
+- OAuth 2.0 authentication with Google
+- Automatic token refresh (no re-authentication needed)
+- GA4 Data API for analytics queries
+- GA4 Admin API for property discovery
+- Fallback to service account authentication
+
+---
+
+## 1. Google Cloud Console Setup
+
+### Create OAuth Credentials
+
+1. Go to [Google Cloud Console](https://console.cloud.google.com)
+2. Create a new project or select existing
+3. Enable these APIs:
+   - **Google Analytics Data API**
+   - **Google Analytics Admin API**
+4. Go to **Credentials** → **Create Credentials** → **OAuth 2.0 Client ID**
+5. Application type: **Web application**
+6. Add authorized redirect URI: `https://your-domain.com/api/auth/google/callback`
+7. Save the **Client ID** and **Client Secret**
+
+### Required Environment Variables
+
+```env
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret
+GOOGLE_CALLBACK_URL=https://your-domain.com/api/auth/google/callback
+```
+
+---
+
+## 2. Install Dependencies
+
+```bash
+npm install passport passport-google-oauth20 @google-analytics/data @google-analytics/admin google-auth-library
+npm install -D @types/passport @types/passport-google-oauth20
+```
+
+---
+
+## 3. Database Schema (Drizzle ORM)
+
+Store OAuth tokens for automatic refresh:
+
+```typescript
+// shared/schema.ts
+import { pgTable, varchar, text, bigint, uuid } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+
+export const googleOAuthTokensTable = pgTable("google_oauth_tokens", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  email: varchar("email", { length: 255 }).notNull().unique(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  expiresAt: bigint("expires_at", { mode: "number" }).notNull(),
+  userId: varchar("user_id", { length: 255 }),
+});
+
+export type GoogleOAuthToken = typeof googleOAuthTokensTable.$inferSelect;
+export type InsertGoogleOAuthToken = typeof googleOAuthTokensTable.$inferInsert;
+export const insertGoogleOAuthTokenSchema = createInsertSchema(googleOAuthTokensTable);
+```
+
+---
+
+## 4. OAuth Setup (Passport.js)
+
+```typescript
+// server/oauth.ts
+import passport from "passport";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
+import { storage } from "./storage";
+
+export function initializeOAuth() {
+  const clientID = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const callbackURL = process.env.GOOGLE_CALLBACK_URL || "http://localhost:5000/api/auth/google/callback";
+
+  if (!clientID || !clientSecret) {
+    console.warn("Google OAuth credentials not configured");
+    return;
+  }
+
+  passport.use(
+    new GoogleStrategy(
+      {
+        clientID,
+        clientSecret,
+        callbackURL,
+        scope: [
+          "https://www.googleapis.com/auth/analytics.readonly",
+          "https://www.googleapis.com/auth/analytics",
+          "https://www.googleapis.com/auth/userinfo.email",
+          "https://www.googleapis.com/auth/userinfo.profile",
+        ],
+      },
+      async (accessToken, refreshToken, params, profile, done) => {
+        try {
+          const email = profile.emails?.[0]?.value;
+          
+          if (!email) {
+            return done(new Error("No email found in Google profile"));
+          }
+
+          // Calculate token expiry (usually 1 hour)
+          const expiresAt = Date.now() + (params.expires_in || 3600) * 1000;
+
+          // Save token to database
+          await storage.saveGoogleOAuthToken({
+            email,
+            accessToken,
+            refreshToken,
+            expiresAt,
+            userId: profile.id,
+          });
+
+          return done(null, { email, accessToken });
+        } catch (error) {
+          return done(error as Error);
+        }
+      }
+    )
+  );
+}
+
+// Get the active OAuth email (for single-account systems)
+export async function getActiveOAuthEmail(): Promise<string | null> {
+  const allTokens = await storage.getAllGoogleOAuthTokens?.();
+  return allTokens?.[0]?.email || null;
+}
+
+// Get valid token, refresh if expired
+export async function getValidOAuthToken(email: string): Promise<string | null> {
+  const tokenData = await storage.getGoogleOAuthToken(email);
+  
+  if (!tokenData) {
+    return null;
+  }
+
+  // Check if token is expired (with 5-minute buffer)
+  if (Date.now() >= tokenData.expiresAt - 300000) {
+    return await refreshOAuthToken(email, tokenData.refreshToken);
+  }
+
+  return tokenData.accessToken;
+}
+
+// Refresh expired token
+async function refreshOAuthToken(email: string, refreshToken: string): Promise<string | null> {
+  const clientID = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientID || !clientSecret) {
+    console.error("Cannot refresh token: credentials not configured");
+    return null;
+  }
+
+  try {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        client_id: clientID,
+        client_secret: clientSecret,
+        refresh_token: refreshToken,
+        grant_type: "refresh_token",
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("Failed to refresh token:", await response.text());
+      return null;
+    }
+
+    const data = await response.json();
+    const newExpiresAt = Date.now() + (data.expires_in || 3600) * 1000;
+
+    // Update stored token
+    await storage.updateGoogleOAuthToken(email, {
+      accessToken: data.access_token,
+      expiresAt: newExpiresAt,
+    });
+
+    return data.access_token;
+  } catch (error) {
+    console.error("Error refreshing OAuth token:", error);
+    return null;
+  }
+}
+```
+
+---
+
+## 5. GA4 Client Initialization
+
+```typescript
+// server/integrations/ga4/client.ts
+import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { OAuth2Client } from "google-auth-library";
+
+// Create client with OAuth token
+export async function getGA4ClientWithOAuth(accessToken: string): Promise<BetaAnalyticsDataClient> {
+  const oauth2Client = new OAuth2Client();
+  oauth2Client.setCredentials({
+    access_token: accessToken,
+  });
+  
+  return new BetaAnalyticsDataClient({ 
+    authClient: oauth2Client 
+  });
+}
+
+// Fallback: Create client with service account
+export async function getGA4ClientWithServiceAccount(): Promise<BetaAnalyticsDataClient | null> {
+  const credentials = process.env.GA4_CREDENTIALS;
+  
+  if (!credentials) {
+    return null;
+  }
+
+  try {
+    const parsedCredentials = JSON.parse(credentials);
+    return new BetaAnalyticsDataClient({
+      credentials: parsedCredentials,
+    });
+  } catch (error) {
+    console.error("Error initializing GA4 client:", error);
+    return null;
+  }
+}
+```
+
+```typescript
+// server/ga4.ts
+import { BetaAnalyticsDataClient } from "@google-analytics/data";
+import { getActiveOAuthEmail, getValidOAuthToken } from "./oauth";
+import { getGA4ClientWithOAuth, getGA4ClientWithServiceAccount } from "./integrations/ga4/client";
+
+// Get GA4 client (OAuth first, then service account fallback)
+export async function getGA4Client(): Promise<BetaAnalyticsDataClient | null> {
+  // First, try OAuth
+  try {
+    const email = await getActiveOAuthEmail();
+    
+    if (email) {
+      const accessToken = await getValidOAuthToken(email);
+      
+      if (accessToken) {
+        return await getGA4ClientWithOAuth(accessToken);
+      }
+    }
+  } catch (error) {
+    console.error('Error using OAuth token for GA4:', error);
+  }
+  
+  // Fallback to service account
+  return await getGA4ClientWithServiceAccount();
+}
+```
+
+---
+
+## 6. Analytics Queries
+
+```typescript
+// server/integrations/ga4/analytics.ts
+import { BetaAnalyticsDataClient } from "@google-analytics/data";
+
+export type CountryFilter = 'sa' | 'global';
+
+interface ClientAnalytics {
+  totalUsers: number;
+  totalSessions: number;
+  conversions: number;
+  revenue: number;
+  channelBreakdown: ChannelMetrics[];
+}
+
+interface ChannelMetrics {
+  channel: string;
+  users: number;
+  sessions: number;
+  conversions: number;
+  revenue: number;
+}
+
+// Build country dimension filter
+function buildDimensionFilter(country: CountryFilter) {
+  if (country === 'sa') {
+    return {
+      filter: {
+        fieldName: 'country',
+        stringFilter: { value: 'South Africa' }
+      }
+    };
+  }
+  return undefined; // No filter for global
+}
+
+// Fetch analytics for a property
+export async function getClientAnalytics(
+  client: BetaAnalyticsDataClient,
+  propertyId: string,
+  startDate: string = 'today',
+  endDate: string = 'today',
+  country: CountryFilter = 'sa'
+): Promise<ClientAnalytics> {
+  const dimensionFilter = buildDimensionFilter(country);
+  
+  // Overall metrics
+  const [overallResponse] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate, endDate }],
+    metrics: [
+      { name: 'totalUsers' },
+      { name: 'sessions' },
+      { name: 'transactions' },
+      { name: 'totalRevenue' },
+    ],
+    dimensionFilter
+  });
+
+  // Channel breakdown
+  const [channelResponse] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'sessionDefaultChannelGrouping' }],
+    metrics: [
+      { name: 'totalUsers' },
+      { name: 'sessions' },
+      { name: 'transactions' },
+      { name: 'totalRevenue' },
+    ],
+    dimensionFilter
+  });
+
+  // Parse overall metrics
+  const row = overallResponse.rows?.[0];
+  const totalUsers = parseInt(row?.metricValues?.[0]?.value || '0');
+  const totalSessions = parseInt(row?.metricValues?.[1]?.value || '0');
+  const conversions = parseInt(row?.metricValues?.[2]?.value || '0');
+  const revenue = parseFloat(row?.metricValues?.[3]?.value || '0');
+
+  // Parse channel breakdown
+  const channelBreakdown: ChannelMetrics[] = [];
+  channelResponse.rows?.forEach(row => {
+    channelBreakdown.push({
+      channel: row.dimensionValues?.[0]?.value || 'Unknown',
+      users: parseInt(row.metricValues?.[0]?.value || '0'),
+      sessions: parseInt(row.metricValues?.[1]?.value || '0'),
+      conversions: parseInt(row.metricValues?.[2]?.value || '0'),
+      revenue: parseFloat(row.metricValues?.[3]?.value || '0'),
+    });
+  });
+
+  return {
+    totalUsers,
+    totalSessions,
+    conversions,
+    revenue,
+    channelBreakdown,
+  };
+}
+
+// Get province/region breakdown
+export async function getProvinceAnalytics(
+  client: BetaAnalyticsDataClient,
+  propertyId: string,
+  startDate: string,
+  endDate: string,
+  country: CountryFilter = 'sa'
+) {
+  const dimensionFilter = buildDimensionFilter(country);
+  
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'region' }],
+    metrics: [
+      { name: 'totalRevenue' },
+      { name: 'transactions' },
+    ],
+    dimensionFilter
+  });
+
+  return response.rows?.map(row => ({
+    province: row.dimensionValues?.[0]?.value || 'Unknown',
+    revenue: parseFloat(row.metricValues?.[0]?.value || '0'),
+    orders: parseInt(row.metricValues?.[1]?.value || '0'),
+  })) || [];
+}
+
+// Get device category breakdown
+export async function getDeviceAnalytics(
+  client: BetaAnalyticsDataClient,
+  propertyId: string,
+  startDate: string,
+  endDate: string,
+  country: CountryFilter = 'sa'
+) {
+  const dimensionFilter = buildDimensionFilter(country);
+  
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [{ name: 'deviceCategory' }],
+    metrics: [
+      { name: 'totalUsers' },
+      { name: 'sessions' },
+      { name: 'transactions' },
+      { name: 'totalRevenue' },
+    ],
+    dimensionFilter
+  });
+
+  return response.rows?.map(row => ({
+    device: row.dimensionValues?.[0]?.value || 'Unknown',
+    users: parseInt(row.metricValues?.[0]?.value || '0'),
+    sessions: parseInt(row.metricValues?.[1]?.value || '0'),
+    conversions: parseInt(row.metricValues?.[2]?.value || '0'),
+    revenue: parseFloat(row.metricValues?.[3]?.value || '0'),
+  })) || [];
+}
+
+// Get top products
+export async function getProductAnalytics(
+  client: BetaAnalyticsDataClient,
+  propertyId: string,
+  startDate: string,
+  endDate: string,
+  limit: number = 10,
+  country: CountryFilter = 'sa'
+) {
+  const dimensionFilter = buildDimensionFilter(country);
+  
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [
+      { name: 'itemName' },
+      { name: 'itemCategory' },
+    ],
+    metrics: [
+      { name: 'itemRevenue' },
+      { name: 'itemsPurchased' },
+    ],
+    dimensionFilter,
+    limit
+  });
+
+  return response.rows?.map(row => ({
+    name: row.dimensionValues?.[0]?.value || 'Unknown',
+    category: row.dimensionValues?.[1]?.value || 'Uncategorized',
+    revenue: parseFloat(row.metricValues?.[0]?.value || '0'),
+    quantity: parseInt(row.metricValues?.[1]?.value || '0'),
+  })) || [];
+}
+```
+
+---
+
+## 7. Property Discovery (Admin API)
+
+```typescript
+// server/adminApi.ts
+import { AnalyticsAdminServiceClient } from "@google-analytics/admin";
+import { google } from "googleapis";
+import { getValidOAuthToken } from "./oauth";
+
+interface GA4Property {
+  propertyId: string;
+  displayName: string;
+  accountName: string;
+}
+
+export async function discoverGA4Properties(email: string): Promise<GA4Property[]> {
+  const accessToken = await getValidOAuthToken(email);
+  
+  if (!accessToken) {
+    console.error("No valid OAuth token found");
+    return [];
+  }
+
+  const oauth2Client = new google.auth.OAuth2();
+  oauth2Client.setCredentials({ access_token: accessToken });
+
+  const analyticsAdmin = google.analyticsadmin({ version: 'v1beta' });
+  
+  // List all accounts
+  const accountsResponse = await analyticsAdmin.accounts.list({
+    auth: oauth2Client,
+  });
+
+  const accounts = accountsResponse.data.accounts || [];
+  const allProperties: GA4Property[] = [];
+
+  // For each account, list properties
+  for (const account of accounts) {
+    const accountName = account.name || '';
+    const accountDisplayName = account.displayName || 'Unknown Account';
+    
+    const propertiesResponse = await analyticsAdmin.properties.list({
+      auth: oauth2Client,
+      filter: `parent:${accountName}`,
+    });
+
+    const properties = propertiesResponse.data.properties || [];
+    
+    for (const property of properties) {
+      const propertyId = property.name?.replace('properties/', '') || '';
+      
+      allProperties.push({
+        propertyId,
+        displayName: property.displayName || 'Unknown Property',
+        accountName: accountDisplayName,
+      });
+    }
+  }
+
+  return allProperties;
+}
+```
+
+---
+
+## 8. API Routes
+
+```typescript
+// server/routes.ts
+import express from "express";
+import passport from "passport";
+import { initializeOAuth, getActiveOAuthEmail, getValidOAuthToken } from "./oauth";
+import { getGA4Client, getClientAnalytics } from "./ga4";
+import { discoverGA4Properties } from "./adminApi";
+import { storage } from "./storage";
+
+export function registerRoutes(app: express.Application) {
+  // Initialize OAuth
+  initializeOAuth();
+  app.use(passport.initialize());
+
+  // Start OAuth flow
+  app.get("/api/auth/google",
+    passport.authenticate("google", { 
+      session: false,
+      accessType: "offline",
+      prompt: "consent"  // Forces refresh token generation
+    })
+  );
+  
+  // OAuth callback
+  app.get("/api/auth/google/callback",
+    passport.authenticate("google", { 
+      session: false,
+      failureRedirect: "/admin/settings?auth=failed"
+    }),
+    async (req, res) => {
+      res.redirect("/admin/settings?auth=success");
+    }
+  );
+
+  // Check connection status
+  app.get("/api/auth/google/status", async (req, res) => {
+    const email = await getActiveOAuthEmail();
+    
+    if (email) {
+      const token = await getValidOAuthToken(email);
+      res.json({ 
+        connected: !!token, 
+        email 
+      });
+    } else {
+      res.json({ connected: false });
+    }
+  });
+
+  // Discover GA4 properties
+  app.get("/api/ga4/properties", async (req, res) => {
+    const email = await getActiveOAuthEmail();
+    
+    if (!email) {
+      return res.status(401).json({ error: "Not authenticated" });
+    }
+
+    const properties = await discoverGA4Properties(email);
+    res.json(properties);
+  });
+
+  // Get analytics for a property
+  app.get("/api/analytics/:propertyId", async (req, res) => {
+    const { propertyId } = req.params;
+    const { startDate = "today", endDate = "today", country = "sa" } = req.query;
+
+    try {
+      const client = await getGA4Client();
+      
+      if (!client) {
+        return res.status(500).json({ error: "GA4 client not available" });
+      }
+
+      const data = await getClientAnalytics(
+        client,
+        propertyId,
+        startDate as string,
+        endDate as string,
+        country as 'sa' | 'global'
+      );
+
+      res.json(data);
+    } catch (error: any) {
+      res.status(500).json({ error: error.message });
+    }
+  });
+}
+```
+
+---
+
+## 9. Frontend: Connect Button
+
+```tsx
+// client/src/components/GoogleConnectButton.tsx
+import { Button } from "@/components/ui/button";
+import { useQuery } from "@tanstack/react-query";
+
+export function GoogleConnectButton() {
+  const { data: status } = useQuery({
+    queryKey: ["/api/auth/google/status"],
+  });
+
+  const handleConnect = () => {
+    window.location.href = "/api/auth/google";
+  };
+
+  if (status?.connected) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="text-green-500">Connected</span>
+        <span className="text-sm text-muted-foreground">{status.email}</span>
+      </div>
+    );
+  }
+
+  return (
+    <Button onClick={handleConnect}>
+      Connect Google Analytics
+    </Button>
+  );
+}
+```
+
+---
+
+## 10. Key Features
+
+### Automatic Token Refresh
+- Tokens stored with expiry timestamp
+- Checked before each API call
+- Refreshed automatically using refresh token
+- No user re-authentication needed
+
+### Country Filtering
+- Pass `country: 'sa'` for South Africa only
+- Pass `country: 'global'` for worldwide data
+- Applied as dimension filter on all queries
+
+### Fallback Authentication
+- Primary: OAuth 2.0 (user-authorized)
+- Fallback: Service account (if GA4_CREDENTIALS set)
+
+### Metrics Available
+- Users, Sessions, Conversions, Revenue
+- Channel breakdown (Organic, Paid, Email, etc.)
+- Device split (Desktop, Mobile, Tablet)
+- Geographic breakdown (Province/Region)
+- Product performance (Name, Category, Revenue)
+
+---
+
+## File Structure
+
+```
+server/
+├── oauth.ts                    # Passport OAuth setup + token refresh
+├── ga4.ts                      # Main GA4 client wrapper
+├── adminApi.ts                 # Property discovery
+├── routes.ts                   # API endpoints
+├── storage.ts                  # Token storage interface
+└── integrations/
+    └── ga4/
+        ├── client.ts           # GA4 client initialization
+        └── analytics.ts        # Query functions
+
+shared/
+└── schema.ts                   # Database schema (tokens table)
+
+client/src/
+└── components/
+    └── GoogleConnectButton.tsx # Connect UI
+```
+
+---
+
+## Common Issues
+
+1. **"Access blocked" error**: Ensure OAuth consent screen is configured in Google Cloud Console
+2. **No refresh token**: Add `prompt: "consent"` to force token generation
+3. **Property not found**: Ensure the authenticated Google account has access to the GA4 property
+4. **Transactions metric unavailable**: Some properties use "conversions" instead - add fallback logic
+
+---
+
+## Testing
+
+```bash
+# Check OAuth status
+curl http://localhost:5000/api/auth/google/status
+
+# List available properties (after OAuth)
+curl http://localhost:5000/api/ga4/properties
+
+# Get analytics for a property
+curl "http://localhost:5000/api/analytics/123456789?startDate=2025-01-01&endDate=2025-01-31&country=sa"
+```

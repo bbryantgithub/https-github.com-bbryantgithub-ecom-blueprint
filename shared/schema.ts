@@ -198,6 +198,27 @@ export const insertClientGa4PropertySchema = createInsertSchema(clientGa4Propert
 export type InsertClientGa4Property = z.infer<typeof insertClientGa4PropertySchema>;
 export type ClientGa4Property = typeof clientGa4Properties.$inferSelect;
 
+// Google OAuth Tokens - Store OAuth tokens for GA4 access with auto-refresh
+export const googleOAuthTokens = pgTable("google_oauth_tokens", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull().unique(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  expiresAt: integer("expires_at").notNull(), // Unix timestamp in milliseconds
+  userId: text("user_id"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertGoogleOAuthTokenSchema = createInsertSchema(googleOAuthTokens).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertGoogleOAuthToken = z.infer<typeof insertGoogleOAuthTokenSchema>;
+export type GoogleOAuthToken = typeof googleOAuthTokens.$inferSelect;
+
 // Audit status
 export const auditStatusEnum = z.enum(["pending", "running", "completed", "failed"]);
 export type AuditStatus = z.infer<typeof auditStatusEnum>;

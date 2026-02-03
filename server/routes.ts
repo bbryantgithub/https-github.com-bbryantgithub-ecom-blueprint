@@ -13,6 +13,9 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import https from "https";
 import http from "http";
 import { analyzeCodeDirectory, analyzeCodeContent, type AnalysisResult, type CodeFinding } from "./code-analyzer";
+import passport from "passport";
+import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconnectGoogleOAuth } from "./oauth";
+import { discoverGA4Properties } from "./adminApi";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -4694,33 +4697,30 @@ export async function registerRoutes(
     }
   });
 
-  // Connect GA4 property to client
+  // Connect GA4 property to client (OAuth-based)
   const ga4ConnectSchema = z.object({
     propertyId: z.string().min(1, "Property ID is required").regex(/^\d+$/, "Property ID must be numeric"),
     propertyName: z.string().optional(),
-    serviceAccountKey: z.string().min(1, "Service account key is required"),
+    accountName: z.string().optional(),
   });
   
   app.post("/api/admin/clients/:clientId/ga4-connect", requireAdmin, async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
       
-      // Validate request body with Zod
       const parseResult = ga4ConnectSchema.safeParse(req.body);
       if (!parseResult.success) {
         const errors = parseResult.error.errors.map(e => e.message).join(", ");
         return res.status(400).json({ success: false, error: errors });
       }
       
-      const { propertyId, propertyName, serviceAccountKey } = parseResult.data;
+      const { propertyId, propertyName, accountName } = parseResult.data;
 
-      // Validate client exists
       const client = await storage.getClient(clientId);
       if (!client) {
         return res.status(404).json({ success: false, error: "Client not found" });
       }
 
-      // Check if property ID is already connected
       const existingProperty = await storage.getGa4PropertyByPropertyId(propertyId);
       if (existingProperty) {
         return res.status(400).json({ 
@@ -4729,45 +4729,41 @@ export async function registerRoutes(
         });
       }
 
-      // Parse and validate service account key
-      const { parseServiceAccountKey, verifyConnection } = await import("./integrations/ga4");
-      const credentials = parseServiceAccountKey(serviceAccountKey);
-      
-      if (!credentials) {
-        return res.status(400).json({ 
+      const email = await getActiveOAuthEmail();
+      if (!email) {
+        return res.status(401).json({ 
           success: false, 
-          error: "Invalid service account key format. Must be a valid JSON key file." 
+          error: "No Google account connected. Please connect your Google account first via Settings." 
         });
       }
 
-      // Verify connection works
-      const verification = await verifyConnection(propertyId, credentials);
+      const { verifyGA4Connection } = await import("./ga4");
+      const verification = await verifyGA4Connection(propertyId, email);
       if (!verification.success) {
         return res.status(400).json({ 
           success: false, 
-          error: verification.error || "Failed to verify GA4 connection" 
+          error: verification.error || "Failed to verify GA4 connection. Check property access." 
         });
       }
 
-      // Store the property
-      // SECURITY NOTE: In production, the service account key should be encrypted at rest
-      // or stored in a dedicated secrets manager. For this admin-only system, the key is
-      // stored in the database metadata. The key grants read-only analytics access.
       const property = await storage.createGa4Property({
         clientId,
         propertyId,
         propertyName: propertyName || `GA4 Property ${propertyId}`,
-        serviceAccountEmail: credentials.client_email,
-        serviceAccountKeyId: credentials.private_key_id,
+        serviceAccountEmail: email,
         isConnected: 1,
         lastSyncAt: new Date(),
-        metadata: { serviceAccountKey: serviceAccountKey }
+        metadata: { 
+          connectionType: 'oauth',
+          accountName: accountName || 'Unknown Account',
+          connectedEmail: email
+        }
       });
 
       res.json({ 
         success: true, 
         property,
-        message: "GA4 property connected successfully"
+        message: "GA4 property connected via OAuth successfully"
       });
     } catch (error) {
       console.error("Error connecting GA4 property:", error);
@@ -4775,7 +4771,7 @@ export async function registerRoutes(
     }
   });
 
-  // Verify GA4 connection
+  // Verify GA4 connection (OAuth-based)
   app.get("/api/admin/integrations/ga4/:propertyId/verify", requireAdmin, async (req, res) => {
     try {
       const propertyId = parseInt(req.params.propertyId);
@@ -4785,31 +4781,35 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "GA4 property not found" });
       }
 
-      const metadata = property.metadata as { serviceAccountKey?: string } | null;
-      if (!metadata?.serviceAccountKey) {
-        return res.status(400).json({ success: false, error: "No credentials stored for this property" });
-      }
-
-      const { parseServiceAccountKey, verifyConnection, runReport } = await import("./integrations/ga4");
-      const credentials = parseServiceAccountKey(metadata.serviceAccountKey);
+      const metadata = property.metadata as { connectedEmail?: string; connectionType?: string } | null;
+      const connectedEmail = metadata?.connectedEmail || property.serviceAccountEmail;
       
-      if (!credentials) {
-        return res.status(400).json({ success: false, error: "Invalid stored credentials" });
+      if (!connectedEmail) {
+        return res.status(400).json({ success: false, error: "No OAuth connection for this property" });
       }
 
-      const verification = await verifyConnection(property.propertyId, credentials);
-      if (!verification.success) {
+      const accessToken = await getValidOAuthToken(connectedEmail);
+      if (!accessToken) {
         return res.json({ 
           success: false, 
-          error: verification.error,
+          error: "OAuth token expired or invalid. Please reconnect Google account.",
           connected: false
         });
       }
 
-      // Get basic report data
-      const reportData = await runReport(property.propertyId, credentials, "7daysAgo", "today");
+      const { getGA4ClientForProperty, runReportWithClient } = await import("./ga4");
+      const client = await getGA4ClientForProperty(property.propertyId, connectedEmail);
+      
+      if (!client) {
+        return res.json({ 
+          success: false, 
+          error: "Failed to create GA4 client",
+          connected: false
+        });
+      }
 
-      // Update last sync time
+      const reportData = await runReportWithClient(client, property.propertyId, "7daysAgo", "today");
+
       await storage.updateGa4Property(propertyId, { lastSyncAt: new Date() });
 
       res.json({ 
@@ -4845,33 +4845,42 @@ export async function registerRoutes(
     }
   });
 
-  // Get GA4 analytics data for a property
+  // Get GA4 analytics data for a property (OAuth-based)
   app.get("/api/admin/integrations/ga4/:propertyId/analytics", requireAdmin, async (req, res) => {
     try {
       const propertyId = parseInt(req.params.propertyId);
-      const { startDate = "30daysAgo", endDate = "today" } = req.query;
+      const { startDate = "30daysAgo", endDate = "today", country = "global" } = req.query;
       
       const property = await storage.getGa4Property(propertyId);
       if (!property) {
         return res.status(404).json({ success: false, error: "GA4 property not found" });
       }
 
-      const metadata = property.metadata as { serviceAccountKey?: string } | null;
-      if (!metadata?.serviceAccountKey) {
-        return res.status(400).json({ success: false, error: "No credentials stored" });
+      const metadata = property.metadata as { connectedEmail?: string; connectionType?: string } | null;
+      const connectedEmail = metadata?.connectedEmail || property.serviceAccountEmail;
+      
+      if (!connectedEmail) {
+        return res.status(400).json({ success: false, error: "No OAuth connection for this property" });
       }
 
-      const { parseServiceAccountKey, runReport, getTopPages, getConversionFunnel } = await import("./integrations/ga4");
-      const credentials = parseServiceAccountKey(metadata.serviceAccountKey);
-      
-      if (!credentials) {
-        return res.status(400).json({ success: false, error: "Invalid stored credentials" });
+      const accessToken = await getValidOAuthToken(connectedEmail);
+      if (!accessToken) {
+        return res.status(401).json({ success: false, error: "OAuth token expired. Please reconnect Google account." });
       }
+
+      const { getGA4ClientForProperty, getClientAnalytics, getTopPages, getConversionFunnel } = await import("./ga4");
+      const client = await getGA4ClientForProperty(property.propertyId, connectedEmail);
+      
+      if (!client) {
+        return res.status(500).json({ success: false, error: "Failed to create GA4 client" });
+      }
+
+      const countryFilter = (country as string) === 'sa' ? 'sa' : 'global';
 
       const [report, topPages, conversionFunnel] = await Promise.all([
-        runReport(property.propertyId, credentials, startDate as string, endDate as string),
-        getTopPages(property.propertyId, credentials, 10),
-        getConversionFunnel(property.propertyId, credentials)
+        getClientAnalytics(client, property.propertyId, startDate as string, endDate as string, countryFilter),
+        getTopPages(client, property.propertyId, startDate as string, endDate as string, 10, countryFilter),
+        getConversionFunnel(client, property.propertyId, startDate as string, endDate as string, countryFilter)
       ]);
 
       res.json({ 
@@ -4885,6 +4894,152 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching GA4 analytics:", error);
       res.status(500).json({ success: false, error: "Failed to fetch analytics data" });
+    }
+  });
+
+  // ========================================
+  // GOOGLE OAUTH INTEGRATION ROUTES (GA4)
+  // ========================================
+
+  const googleOAuthConfigured = initializeGoogleOAuth();
+  if (googleOAuthConfigured) {
+    app.use(passport.initialize());
+  }
+
+  app.get("/api/auth/google/status", async (req, res) => {
+    try {
+      const email = await getActiveOAuthEmail();
+      
+      if (email) {
+        const token = await getValidOAuthToken(email);
+        res.json({ 
+          connected: !!token, 
+          email,
+          configured: googleOAuthConfigured
+        });
+      } else {
+        res.json({ 
+          connected: false,
+          configured: googleOAuthConfigured
+        });
+      }
+    } catch (error) {
+      console.error("Error checking Google OAuth status:", error);
+      res.json({ connected: false, configured: googleOAuthConfigured, error: "Failed to check status" });
+    }
+  });
+
+  app.get("/api/auth/google", (req, res, next) => {
+    if (!googleOAuthConfigured) {
+      return res.status(503).json({ 
+        error: "Google OAuth not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET." 
+      });
+    }
+    passport.authenticate("google", { 
+      session: false,
+      accessType: "offline",
+      prompt: "consent"
+    })(req, res, next);
+  });
+  
+  app.get("/api/auth/google/callback", (req, res, next) => {
+    if (!googleOAuthConfigured) {
+      return res.redirect("/admin?tab=settings&google_auth=not_configured");
+    }
+    passport.authenticate("google", { 
+      session: false,
+      failureRedirect: "/admin?tab=settings&google_auth=failed"
+    }, (err: Error | null, user: { email: string; accessToken: string } | false) => {
+      if (err) {
+        console.error("Google OAuth callback error:", err);
+        return res.redirect("/admin?tab=settings&google_auth=error");
+      }
+      if (!user) {
+        return res.redirect("/admin?tab=settings&google_auth=failed");
+      }
+      res.redirect("/admin?tab=settings&google_auth=success");
+    })(req, res, next);
+  });
+
+  app.delete("/api/auth/google/disconnect", requireAdmin, async (req, res) => {
+    try {
+      const email = await getActiveOAuthEmail();
+      if (!email) {
+        return res.status(404).json({ success: false, error: "No Google account connected" });
+      }
+      
+      const disconnected = await disconnectGoogleOAuth(email);
+      if (!disconnected) {
+        return res.status(500).json({ success: false, error: "Failed to disconnect" });
+      }
+      
+      res.json({ success: true, message: "Google account disconnected" });
+    } catch (error) {
+      console.error("Error disconnecting Google OAuth:", error);
+      res.status(500).json({ success: false, error: "Failed to disconnect Google account" });
+    }
+  });
+
+  app.get("/api/ga4/properties", requireAdmin, async (req, res) => {
+    try {
+      const email = await getActiveOAuthEmail();
+      
+      if (!email) {
+        return res.status(401).json({ 
+          error: "Not authenticated with Google. Connect your Google account first." 
+        });
+      }
+
+      const properties = await discoverGA4Properties(email);
+      res.json({ success: true, properties });
+    } catch (error) {
+      console.error("Error discovering GA4 properties:", error);
+      res.status(500).json({ success: false, error: "Failed to discover GA4 properties" });
+    }
+  });
+
+  app.get("/api/analytics/:propertyId", requireAdmin, async (req, res) => {
+    const { propertyId } = req.params;
+    const { startDate = "today", endDate = "today", country = "sa" } = req.query;
+
+    try {
+      const property = await storage.getGa4PropertyByPropertyId(propertyId);
+      
+      if (!property) {
+        return res.status(404).json({ error: "GA4 property not found. Connect it to a client first." });
+      }
+      
+      const metadata = property.metadata as { connectedEmail?: string } | null;
+      const connectedEmail = metadata?.connectedEmail || property.serviceAccountEmail;
+      
+      if (!connectedEmail) {
+        return res.status(400).json({ error: "Property has no OAuth connection. Reconnect the property." });
+      }
+
+      const accessToken = await getValidOAuthToken(connectedEmail);
+      if (!accessToken) {
+        return res.status(401).json({ error: "OAuth token expired. Please reconnect Google account." });
+      }
+
+      const { getGA4ClientForProperty, getClientAnalytics } = await import("./ga4");
+      const client = await getGA4ClientForProperty(propertyId, connectedEmail);
+      
+      if (!client) {
+        return res.status(500).json({ error: "GA4 client not available" });
+      }
+
+      const data = await getClientAnalytics(
+        client,
+        propertyId,
+        startDate as string,
+        endDate as string,
+        country as 'sa' | 'global'
+      );
+
+      res.json(data);
+    } catch (error: any) {
+      console.error("Error fetching analytics:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch analytics" });
     }
   });
 

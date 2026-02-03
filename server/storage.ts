@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, clientShopifyStores, clientGa4Properties, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog, type ClientShopifyStore, type InsertClientShopifyStore, type ClientGa4Property, type InsertClientGa4Property } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, clientShopifyStores, clientGa4Properties, googleOAuthTokens, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog, type ClientShopifyStore, type InsertClientShopifyStore, type ClientGa4Property, type InsertClientGa4Property, type GoogleOAuthToken, type InsertGoogleOAuthToken } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -238,6 +238,13 @@ export interface IStorage {
   updateGa4Property(id: number, data: Partial<InsertClientGa4Property>): Promise<ClientGa4Property | undefined>;
   deleteGa4Property(id: number): Promise<boolean>;
   getAllGa4Properties(): Promise<ClientGa4Property[]>;
+  
+  // Google OAuth Token operations
+  saveGoogleOAuthToken(token: InsertGoogleOAuthToken): Promise<GoogleOAuthToken>;
+  getGoogleOAuthToken(email: string): Promise<GoogleOAuthToken | undefined>;
+  updateGoogleOAuthToken(email: string, data: Partial<InsertGoogleOAuthToken>): Promise<GoogleOAuthToken | undefined>;
+  deleteGoogleOAuthToken(email: string): Promise<boolean>;
+  getAllGoogleOAuthTokens(): Promise<GoogleOAuthToken[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1483,6 +1490,48 @@ export class DatabaseStorage implements IStorage {
 
   async getAllGa4Properties(): Promise<ClientGa4Property[]> {
     return await db.select().from(clientGa4Properties).orderBy(desc(clientGa4Properties.createdAt));
+  }
+
+  // Google OAuth Token operations
+  async saveGoogleOAuthToken(token: InsertGoogleOAuthToken): Promise<GoogleOAuthToken> {
+    const [result] = await db
+      .insert(googleOAuthTokens)
+      .values(token)
+      .onConflictDoUpdate({
+        target: googleOAuthTokens.email,
+        set: {
+          accessToken: token.accessToken,
+          refreshToken: token.refreshToken,
+          expiresAt: token.expiresAt,
+          userId: token.userId,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return result;
+  }
+
+  async getGoogleOAuthToken(email: string): Promise<GoogleOAuthToken | undefined> {
+    const [token] = await db.select().from(googleOAuthTokens).where(eq(googleOAuthTokens.email, email));
+    return token || undefined;
+  }
+
+  async updateGoogleOAuthToken(email: string, data: Partial<InsertGoogleOAuthToken>): Promise<GoogleOAuthToken | undefined> {
+    const [result] = await db
+      .update(googleOAuthTokens)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(googleOAuthTokens.email, email))
+      .returning();
+    return result || undefined;
+  }
+
+  async deleteGoogleOAuthToken(email: string): Promise<boolean> {
+    const result = await db.delete(googleOAuthTokens).where(eq(googleOAuthTokens.email, email));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getAllGoogleOAuthTokens(): Promise<GoogleOAuthToken[]> {
+    return await db.select().from(googleOAuthTokens).orderBy(desc(googleOAuthTokens.createdAt));
   }
 }
 

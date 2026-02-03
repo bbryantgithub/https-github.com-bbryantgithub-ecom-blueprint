@@ -43,12 +43,23 @@ The system implements session-based authentication using `express-session` and `
 
 ## External Dependencies
 
+### Platform Integrations
+
+-   **Shopify Admin API:** OAuth 2.0 integration with HMAC validation for connecting client Shopify stores. Provides access to store data, products, orders, and theme information for enhanced audit accuracy.
+-   **Google Analytics 4 (GA4):** OAuth 2.0 integration using Passport.js for secure authentication. Features include:
+    - Automatic token refresh (no re-authentication needed)
+    - Property discovery via GA4 Admin API
+    - Per-client property connections with country filtering (SA vs global)
+    - Metrics: users, sessions, conversions, revenue, channel breakdown
+    - OAuth tokens stored in `google_oauth_tokens` table with expiry tracking
+    - Required environment variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
+
 ### Third-Party Services
 
-Although not actively implemented, the project structure and listed dependencies suggest planned integrations with:
+The project includes planned or partial integrations with:
 -   OpenAI API and Google Generative AI (for AI-driven insights)
 -   Stripe (for payment processing)
--   Nodemailer (for email notifications)
+-   Nodemailer/SMTP2GO (for email notifications)
 -   WebSocket support
 
 ### Development Tools

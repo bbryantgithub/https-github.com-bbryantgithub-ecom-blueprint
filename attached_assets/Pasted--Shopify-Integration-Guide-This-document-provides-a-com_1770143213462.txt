@@ -1,0 +1,643 @@
+# Shopify Integration Guide
+
+This document provides a complete guide for building a Shopify API integration in a Node.js/TypeScript project.
+
+---
+
+## Table of Contents
+
+1. [Prerequisites](#prerequisites)
+2. [Authentication Setup](#authentication-setup)
+3. [Required API Scopes](#required-api-scopes)
+4. [TypeScript Interfaces](#typescript-interfaces)
+5. [Client Implementation](#client-implementation)
+6. [Core API Methods](#core-api-methods)
+7. [Rate Limiting & Retry Logic](#rate-limiting--retry-logic)
+8. [Pagination Handling](#pagination-handling)
+9. [GraphQL Integration](#graphql-integration)
+10. [Security Best Practices](#security-best-practices)
+
+---
+
+## Prerequisites
+
+```bash
+npm install axios
+```
+
+Required environment variables:
+```env
+SHOPIFY_STORE_NAME=your-store-name     # Without .myshopify.com
+SHOPIFY_ACCESS_TOKEN=shpat_xxxxx       # Admin API access token
+```
+
+---
+
+## Authentication Setup
+
+### Creating a Shopify App
+
+1. Go to **Shopify Admin** → **Settings** → **Apps and sales channels**
+2. Click **Develop apps** → **Create an app**
+3. Configure **Admin API scopes** (see Required API Scopes below)
+4. Install the app and copy the **Admin API access token**
+
+### API URL Format
+
+```
+https://{store-name}.myshopify.com/admin/api/2024-01/{endpoint}.json
+```
+
+---
+
+## Required API Scopes
+
+For **read-only** inventory and order tracking:
+
+| Scope | Purpose |
+|-------|---------|
+| `read_products` | Access product catalog |
+| `read_inventory` | Access inventory levels |
+| `read_locations` | Access warehouse locations |
+| `read_orders` | Access order data |
+
+**Security Note:** Only request read scopes unless you need to modify data.
+
+---
+
+## TypeScript Interfaces
+
+```typescript
+// Inventory Item
+export interface ShopifyInventoryItem {
+  sku: string;
+  productSku?: string;      // Parent product SKU
+  productName: string;
+  barcode?: string;
+  quantity: number;
+  locationName?: string;
+  inventoryItemId?: string;
+  imageUrl?: string;
+  variantTitle?: string;
+  productStatus?: string;   // active, draft, archived
+  price?: string;
+  compareAtPrice?: string;
+  shopifyProductId?: number;
+  shopifyVariantId?: number;
+}
+
+// Product
+export interface ShopifyProduct {
+  id: number;
+  title: string;
+  status: string;
+  variants: ShopifyVariant[];
+  image?: { src: string };
+  metafields?: ShopifyMetafield[];
+}
+
+// Variant
+export interface ShopifyVariant {
+  id: number;
+  product_id: number;
+  title: string;
+  sku: string;
+  barcode?: string;
+  inventory_item_id: number;
+  inventory_quantity?: number;
+  price?: string;
+  compare_at_price?: string;
+}
+
+// Inventory Level
+export interface ShopifyInventoryLevel {
+  inventory_item_id: number;
+  location_id: number;
+  available: number;
+  on_hand?: number;
+}
+
+// Order
+export interface ShopifyOrder {
+  id: number;
+  name: string;                    // Order name like "#1001"
+  order_number: number;
+  email?: string;
+  created_at: string;
+  updated_at: string;
+  total_price: string;
+  subtotal_price: string;
+  total_tax: string;
+  financial_status: string;        // paid, pending, refunded
+  fulfillment_status: string | null; // fulfilled, partial, null
+  currency: string;
+  line_items: ShopifyLineItem[];
+  shipping_lines: ShopifyShippingLine[];
+  customer?: {
+    id: number;
+    email?: string;
+    first_name?: string;
+    last_name?: string;
+  };
+  shipping_address?: {
+    name?: string;
+    address1?: string;
+    city?: string;
+    province?: string;
+    zip?: string;
+    country?: string;
+  };
+  fulfillments?: ShopifyFulfillment[];
+}
+
+// Line Item
+export interface ShopifyLineItem {
+  id: number;
+  variant_id: number;
+  title: string;
+  quantity: number;
+  sku?: string;
+  price?: string;
+  fulfillable_quantity: number;
+  fulfillment_status: string | null;
+}
+
+// Fulfillment
+export interface ShopifyFulfillment {
+  id: number;
+  order_id: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  tracking_number?: string;
+  tracking_url?: string;
+  line_items: ShopifyLineItem[];
+}
+
+// Credentials
+export interface ShopifyCredentials {
+  storeName?: string;
+  accessToken?: string;
+}
+```
+
+---
+
+## Client Implementation
+
+```typescript
+import axios, { AxiosInstance } from 'axios';
+
+export class ShopifyClient {
+  private client: AxiosInstance;
+  private storeName: string;
+  private accessToken: string;
+
+  constructor(credentials?: ShopifyCredentials) {
+    this.storeName = credentials?.storeName || process.env.SHOPIFY_STORE_NAME || '';
+    this.accessToken = credentials?.accessToken || process.env.SHOPIFY_ACCESS_TOKEN || '';
+
+    if (!this.storeName || !this.accessToken) {
+      throw new Error('Shopify API credentials not configured');
+    }
+
+    // Build base URL
+    const baseURL = this.storeName.includes('myshopify.com')
+      ? `https://${this.storeName}`
+      : `https://${this.storeName}.myshopify.com`;
+
+    // Create axios instance with authentication
+    this.client = axios.create({
+      baseURL: `${baseURL}/admin/api/2024-01`,
+      timeout: 30000,
+      headers: {
+        'X-Shopify-Access-Token': this.accessToken,
+        'Content-Type': 'application/json',
+      },
+    });
+  }
+
+  // Test connection
+  async testConnection(): Promise<boolean> {
+    try {
+      await this.client.get('/shop.json');
+      return true;
+    } catch (error) {
+      console.error('Shopify connection failed:', error);
+      return false;
+    }
+  }
+}
+```
+
+---
+
+## Core API Methods
+
+### 1. Get All Products (with Pagination)
+
+```typescript
+async getAllProducts(): Promise<ShopifyProduct[]> {
+  const allProducts: ShopifyProduct[] = [];
+  let params: any = { 
+    limit: 250,  // Max per request
+    fields: 'id,title,status,variants,image' 
+  };
+
+  while (true) {
+    const response = await this.retryWithBackoff(
+      () => this.client.get('/products.json', { params }),
+      3,
+      1000
+    );
+    
+    const products = response.data.products || [];
+    allProducts.push(...products);
+
+    // Check for next page via Link header
+    const linkHeader = response.headers['link'];
+    if (!linkHeader || !linkHeader.includes('rel="next"')) {
+      break;
+    }
+
+    // Extract page_info for cursor-based pagination
+    const nextMatch = linkHeader.match(/<[^>]+page_info=([^>&]+)[^>]*>; rel="next"/);
+    if (!nextMatch) break;
+    
+    params = { limit: 250, page_info: nextMatch[1] };
+  }
+
+  return allProducts;
+}
+```
+
+### 2. Get Inventory Levels (Batched)
+
+```typescript
+async getInventoryQuantities(inventoryItemIds: number[]): Promise<Map<number, number>> {
+  const quantityMap = new Map<number, number>();
+  
+  // Shopify allows up to 50 inventory item IDs per request
+  const batchSize = 50;
+  
+  for (let i = 0; i < inventoryItemIds.length; i += batchSize) {
+    const batch = inventoryItemIds.slice(i, i + batchSize);
+    
+    const response = await this.retryWithBackoff(
+      () => this.client.get('/inventory_levels.json', {
+        params: { inventory_item_ids: batch.join(',') }
+      }),
+      3,
+      1000
+    );
+
+    const levels = response.data.inventory_levels || [];
+    for (const level of levels) {
+      const currentQty = quantityMap.get(level.inventory_item_id) || 0;
+      quantityMap.set(level.inventory_item_id, currentQty + (level.available || 0));
+    }
+    
+    // Small delay between batches to avoid rate limits
+    if (i + batchSize < inventoryItemIds.length) {
+      await this.delay(200);
+    }
+  }
+
+  return quantityMap;
+}
+```
+
+### 3. Get All Orders
+
+```typescript
+async getAllOrders(params?: { 
+  status?: string;           // any, open, closed, cancelled
+  created_at_min?: string;   // ISO date
+  created_at_max?: string;   // ISO date
+  limit?: number;
+}): Promise<ShopifyOrder[]> {
+  const allOrders: ShopifyOrder[] = [];
+  let queryParams: any = {
+    limit: params?.limit || 250,
+    status: params?.status || 'any',
+  };
+
+  if (params?.created_at_min) {
+    queryParams.created_at_min = params.created_at_min;
+  }
+  if (params?.created_at_max) {
+    queryParams.created_at_max = params.created_at_max;
+  }
+
+  while (true) {
+    const response = await this.retryWithBackoff(
+      () => this.client.get('/orders.json', { params: queryParams }),
+      3,
+      1000
+    );
+    
+    const orders = response.data.orders || [];
+    allOrders.push(...orders);
+
+    // Handle pagination
+    const linkHeader = response.headers['link'];
+    if (!linkHeader || !linkHeader.includes('rel="next"')) {
+      break;
+    }
+
+    const nextMatch = linkHeader.match(/<[^>]+page_info=([^>&]+)[^>]*>; rel="next"/);
+    if (!nextMatch) break;
+    
+    queryParams = { limit: 250, page_info: nextMatch[1] };
+  }
+
+  return allOrders;
+}
+```
+
+### 4. Get Single Order
+
+```typescript
+async getOrder(orderId: number): Promise<ShopifyOrder | undefined> {
+  try {
+    const response = await this.retryWithBackoff(
+      () => this.client.get(`/orders/${orderId}.json`),
+      3,
+      1000
+    );
+    return response.data.order;
+  } catch (error: unknown) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+```
+
+### 5. Get Inventory Summary
+
+```typescript
+async getInventory(): Promise<ShopifyInventoryItem[]> {
+  const products = await this.getAllProducts();
+  const inventoryItems: ShopifyInventoryItem[] = [];
+  
+  // Collect all inventory item IDs
+  const inventoryItemIds: number[] = [];
+  const variantMap = new Map<number, { product: ShopifyProduct; variant: ShopifyVariant }>();
+
+  for (const product of products) {
+    for (const variant of product.variants) {
+      if (variant.sku && variant.barcode) {
+        inventoryItemIds.push(variant.inventory_item_id);
+        variantMap.set(variant.inventory_item_id, { product, variant });
+      }
+    }
+  }
+
+  // Fetch inventory quantities in batches
+  const quantityMap = await this.getInventoryQuantities(inventoryItemIds);
+
+  // Build inventory items
+  for (const [inventoryItemId, data] of variantMap) {
+    const { product, variant } = data;
+    const quantity = quantityMap.get(inventoryItemId) || 0;
+
+    inventoryItems.push({
+      sku: variant.sku,
+      productName: product.title,
+      barcode: variant.barcode,
+      quantity,
+      variantTitle: variant.title,
+      productStatus: product.status,
+      price: variant.price,
+      compareAtPrice: variant.compare_at_price,
+      imageUrl: product.image?.src,
+      shopifyProductId: product.id,
+      shopifyVariantId: variant.id,
+      inventoryItemId: inventoryItemId.toString(),
+    });
+  }
+
+  return inventoryItems;
+}
+```
+
+---
+
+## Rate Limiting & Retry Logic
+
+Shopify has API rate limits. Implement exponential backoff:
+
+```typescript
+private async retryWithBackoff<T>(
+  fn: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelay: number = 1000
+): Promise<T> {
+  let lastError: Error | null = null;
+  
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await fn();
+    } catch (error: any) {
+      lastError = error;
+      
+      // Check if it's a rate limit error (429)
+      if (axios.isAxiosError(error) && error.response?.status === 429) {
+        const retryAfter = error.response.headers['retry-after'];
+        const delay = retryAfter 
+          ? parseInt(retryAfter) * 1000 
+          : baseDelay * Math.pow(2, attempt);
+        
+        console.log(`Rate limited. Waiting ${delay}ms before retry...`);
+        await this.delay(delay);
+        continue;
+      }
+      
+      // For other errors, apply exponential backoff
+      if (attempt < maxRetries) {
+        const delay = baseDelay * Math.pow(2, attempt);
+        await this.delay(delay);
+        continue;
+      }
+    }
+  }
+  
+  throw lastError;
+}
+
+private delay(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+```
+
+---
+
+## Pagination Handling
+
+Shopify uses cursor-based pagination via the `Link` header:
+
+```typescript
+private extractNextPageInfo(linkHeader: string | undefined): string | null {
+  if (!linkHeader || !linkHeader.includes('rel="next"')) {
+    return null;
+  }
+  
+  const nextMatch = linkHeader.match(/<[^>]+page_info=([^>&]+)[^>]*>; rel="next"/);
+  return nextMatch ? nextMatch[1] : null;
+}
+```
+
+Usage:
+```typescript
+const response = await this.client.get('/products.json', { params });
+const nextPageInfo = this.extractNextPageInfo(response.headers['link']);
+
+if (nextPageInfo) {
+  // Fetch next page with page_info parameter
+  params = { limit: 250, page_info: nextPageInfo };
+}
+```
+
+---
+
+## GraphQL Integration
+
+For advanced data like customer journeys and transactions, use GraphQL:
+
+```typescript
+private async graphqlQuery<T>(query: string, variables: Record<string, any>): Promise<T> {
+  const response = await this.retryWithBackoff(
+    () => this.client.post('/graphql.json', {
+      query,
+      variables,
+    }),
+    3,
+    1000
+  );
+
+  if (response.data.errors) {
+    console.error('GraphQL errors:', response.data.errors);
+    throw new Error(`GraphQL error: ${response.data.errors[0]?.message}`);
+  }
+
+  return response.data.data;
+}
+
+// Example: Get order customer journey
+async getOrderCustomerJourney(shopifyOrderId: string): Promise<any> {
+  const query = `
+    query getOrderJourney($orderId: ID!) {
+      order(id: $orderId) {
+        id
+        name
+        customerJourneySummary {
+          firstVisit {
+            occurredAt
+            utmParameters {
+              source
+              medium
+              campaign
+            }
+            referrerUrl
+            landingPage
+          }
+        }
+      }
+    }
+  `;
+
+  const data = await this.graphqlQuery<{ order: any }>( query, {
+    orderId: `gid://shopify/Order/${shopifyOrderId}`,
+  });
+
+  return data.order?.customerJourneySummary;
+}
+```
+
+---
+
+## Security Best Practices
+
+### 1. Store Credentials Securely
+```typescript
+// Use environment variables, never hardcode
+const accessToken = process.env.SHOPIFY_ACCESS_TOKEN;
+```
+
+### 2. Request Minimal Scopes
+Only request the API scopes you actually need.
+
+### 3. Validate Scopes on Connection
+```typescript
+async getAccessScopes(): Promise<string[]> {
+  const response = await this.client.get('/access_scopes.json');
+  return response.data.access_scopes.map((s: any) => s.handle);
+}
+
+async validateScopes(): Promise<void> {
+  const scopes = await this.getAccessScopes();
+  
+  // Warn if write scopes are present
+  const writeScopes = scopes.filter(s => s.startsWith('write_'));
+  if (writeScopes.length > 0) {
+    console.warn('WARNING: Token has write permissions:', writeScopes);
+  }
+}
+```
+
+### 4. Never Log Sensitive Data
+```typescript
+// BAD
+console.log('Token:', this.accessToken);
+
+// GOOD
+console.log('Connected to store:', this.storeName);
+```
+
+---
+
+## Complete Example Usage
+
+```typescript
+import { ShopifyClient } from './integrations/shopify';
+
+async function main() {
+  // Initialize client
+  const shopify = new ShopifyClient({
+    storeName: 'my-store',
+    accessToken: process.env.SHOPIFY_ACCESS_TOKEN,
+  });
+
+  // Test connection
+  const connected = await shopify.testConnection();
+  if (!connected) {
+    throw new Error('Failed to connect to Shopify');
+  }
+
+  // Fetch inventory
+  const inventory = await shopify.getInventory();
+  console.log(`Fetched ${inventory.length} inventory items`);
+
+  // Fetch recent orders
+  const orders = await shopify.getAllOrders({
+    status: 'any',
+    created_at_min: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+  });
+  console.log(`Fetched ${orders.length} orders from last 30 days`);
+}
+
+main().catch(console.error);
+```
+
+---
+
+## API Reference Links
+
+- [Shopify Admin REST API](https://shopify.dev/docs/api/admin-rest)
+- [Products API](https://shopify.dev/docs/api/admin-rest/2024-01/resources/product)
+- [Inventory Levels API](https://shopify.dev/docs/api/admin-rest/2024-01/resources/inventorylevel)
+- [Orders API](https://shopify.dev/docs/api/admin-rest/2024-01/resources/order)
+- [GraphQL Admin API](https://shopify.dev/docs/api/admin-graphql)
+- [Rate Limits](https://shopify.dev/docs/api/usage/rate-limits)
