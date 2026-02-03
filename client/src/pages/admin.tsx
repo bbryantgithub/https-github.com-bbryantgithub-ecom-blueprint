@@ -85,7 +85,9 @@ import {
   Flag,
   Bug,
   UserCheck,
-  Wallet
+  Wallet,
+  ShoppingBag,
+  X
 } from "lucide-react";
 
 type Lead = {
@@ -2830,10 +2832,22 @@ function LeadsTable() {
   );
 }
 
+interface ShopifyStore {
+  id: number;
+  clientId: number;
+  shopDomain: string;
+  shopName: string | null;
+  shopPlan: string | null;
+  isConnected: number | null;
+  lastSyncAt: string | null;
+}
+
 function ClientsTable() {
   const queryClient = useQueryClient();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editClient, setEditClient] = useState<Client | null>(null);
+  const [shopifyConnectClient, setShopifyConnectClient] = useState<Client | null>(null);
+  const [shopifyDomain, setShopifyDomain] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     company: "",
@@ -2841,6 +2855,69 @@ function ClientsTable() {
     phone: "",
     notes: "",
   });
+  
+  const { data: shopifyStores } = useQuery({
+    queryKey: ["/api/admin/integrations/shopify"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/shopify");
+      const data = await res.json();
+      return data.stores as ShopifyStore[];
+    },
+  });
+  
+  const { data: shopifyStatus } = useQuery({
+    queryKey: ["/api/admin/integrations/shopify/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/shopify/status");
+      return res.json();
+    },
+  });
+  
+  const [shopifyError, setShopifyError] = useState<string | null>(null);
+  
+  const shopifyConnectMutation = useMutation({
+    mutationFn: async ({ clientId, shopDomain }: { clientId: number; shopDomain: string }) => {
+      const res = await fetch(`/api/admin/clients/${clientId}/shopify-connect`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ shopDomain }),
+      });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success && data.authUrl) {
+        window.open(data.authUrl, "_blank");
+        setShopifyError(null);
+      } else if (data.error) {
+        setShopifyError(data.error);
+        return; // Don't close dialog on error
+      }
+      setShopifyConnectClient(null);
+      setShopifyDomain("");
+    },
+    onError: (error) => {
+      setShopifyError(`Connection failed: ${error.message}`);
+    },
+  });
+  
+  const shopifyDisconnectMutation = useMutation({
+    mutationFn: async (storeId: number) => {
+      const res = await fetch(`/api/admin/integrations/shopify/${storeId}`, { method: "DELETE" });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/integrations/shopify"] });
+      }
+    },
+    onError: (error) => {
+      console.error("Failed to disconnect Shopify store:", error);
+    },
+  });
+  
+  const getClientShopifyStores = (clientId: number) => {
+    return shopifyStores?.filter(s => s.clientId === clientId) || [];
+  };
 
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/clients"],
@@ -3030,6 +3107,63 @@ function ClientsTable() {
                   Converted from Lead #{client.linkedLeadId}
                 </Badge>
               )}
+              
+              {/* Shopify Integration Section */}
+              <div className="mt-4 pt-4 border-t border-white/10">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
+                    <ShoppingBag className="w-3 h-3" />
+                    Shopify
+                  </span>
+                  {shopifyStatus?.configured && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 text-xs"
+                      onClick={() => setShopifyConnectClient(client)}
+                      data-testid={`btn-connect-shopify-${client.id}`}
+                    >
+                      <Plus className="w-3 h-3 mr-1" />
+                      Connect
+                    </Button>
+                  )}
+                </div>
+                {getClientShopifyStores(client.id).length > 0 ? (
+                  <div className="space-y-2">
+                    {getClientShopifyStores(client.id).map(store => (
+                      <div key={store.id} className="flex items-center justify-between text-xs bg-white/5 p-2 rounded">
+                        <div>
+                          <span className="font-medium">{store.shopName || store.shopDomain}</span>
+                          {store.shopPlan && (
+                            <Badge variant="outline" className="ml-2 text-xs">{store.shopPlan}</Badge>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {store.isConnected === 1 ? (
+                            <Badge className="bg-emerald-500/20 text-emerald-400">Connected</Badge>
+                          ) : (
+                            <Badge className="bg-amber-500/20 text-amber-400">Pending</Badge>
+                          )}
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 w-6 p-0 text-rose-400"
+                            onClick={() => shopifyDisconnectMutation.mutate(store.id)}
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {shopifyStatus?.configured 
+                      ? "No Shopify store connected" 
+                      : "Shopify API not configured"}
+                  </p>
+                )}
+              </div>
             </CardContent>
           </Card>
         ))}
@@ -3096,6 +3230,83 @@ function ClientsTable() {
             </div>
             <Button type="submit" className="w-full" disabled={updateMutation.isPending}>
               {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
+      
+      {/* Shopify Connect Dialog */}
+      <Dialog open={!!shopifyConnectClient} onOpenChange={(open) => !open && setShopifyConnectClient(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShoppingBag className="w-5 h-5" />
+              Connect Shopify Store
+            </DialogTitle>
+            <DialogDescription>
+              Connect a Shopify store for {shopifyConnectClient?.company} to enable accurate checkout and store data verification.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (shopifyConnectClient && shopifyDomain) {
+                shopifyConnectMutation.mutate({ 
+                  clientId: shopifyConnectClient.id, 
+                  shopDomain: shopifyDomain 
+                });
+              }
+            }}
+            className="space-y-4"
+          >
+            <div>
+              <Label>Shopify Store Domain</Label>
+              <div className="flex items-center gap-2 mt-1">
+                <Input
+                  value={shopifyDomain}
+                  onChange={(e) => setShopifyDomain(e.target.value)}
+                  placeholder="store-name"
+                  required
+                  data-testid="input-shopify-domain"
+                />
+                <span className="text-muted-foreground text-sm whitespace-nowrap">.myshopify.com</span>
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                Enter just the store name, or the full myshopify.com domain
+              </p>
+            </div>
+            {shopifyError && (
+              <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-sm">
+                <p className="text-rose-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4" />
+                  {shopifyError}
+                </p>
+              </div>
+            )}
+            <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
+              <p className="text-blue-300 font-medium">OAuth Flow</p>
+              <p className="text-muted-foreground mt-1">
+                After clicking connect, you'll be redirected to Shopify to authorize access. 
+                This will allow the audit system to verify checkout settings, product data, and more.
+              </p>
+            </div>
+            <Button 
+              type="submit" 
+              className="w-full" 
+              disabled={shopifyConnectMutation.isPending || !shopifyDomain}
+              data-testid="btn-submit-shopify-connect"
+            >
+              {shopifyConnectMutation.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Connecting...
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="w-4 h-4 mr-2" />
+                  Connect to Shopify
+                </>
+              )}
             </Button>
           </form>
         </DialogContent>

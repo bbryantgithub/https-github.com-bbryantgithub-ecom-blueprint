@@ -4422,6 +4422,263 @@ export async function registerRoutes(
     }
   });
 
+  // =============================================================================
+  // SHOPIFY INTEGRATION ROUTES
+  // =============================================================================
+  
+  // Get all Shopify store connections
+  app.get("/api/admin/integrations/shopify", requireAdmin, async (req, res) => {
+    try {
+      const stores = await storage.getAllShopifyStores();
+      res.json({ success: true, stores });
+    } catch (error) {
+      console.error("Error fetching Shopify stores:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch stores" });
+    }
+  });
+  
+  // Get Shopify stores for a specific client
+  app.get("/api/admin/clients/:clientId/shopify-stores", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const stores = await storage.getShopifyStoresByClient(clientId);
+      res.json({ success: true, stores });
+    } catch (error) {
+      console.error("Error fetching client Shopify stores:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch stores" });
+    }
+  });
+  
+  // Check Shopify integration configuration status
+  app.get("/api/admin/integrations/shopify/status", requireAdmin, async (req, res) => {
+    const { isConfigured } = await import("./integrations/shopify");
+    res.json({ 
+      success: true, 
+      configured: isConfigured(),
+      message: isConfigured() 
+        ? "Shopify API credentials are configured" 
+        : "Missing SHOPIFY_API_KEY or SHOPIFY_API_SECRET environment variables"
+    });
+  });
+  
+  // Initiate Shopify OAuth flow for a client
+  app.post("/api/admin/clients/:clientId/shopify-connect", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const { shopDomain } = req.body;
+      
+      if (!shopDomain) {
+        return res.status(400).json({ success: false, error: "Shop domain is required" });
+      }
+      
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+      
+      const { generateAuthUrl, isConfigured } = await import("./integrations/shopify");
+      
+      if (!isConfigured()) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Shopify integration is not configured. Set SHOPIFY_API_KEY and SHOPIFY_API_SECRET." 
+        });
+      }
+      
+      // Generate a secure state token
+      const crypto = await import("crypto");
+      const state = crypto.randomBytes(16).toString("hex");
+      
+      // Store pending connection
+      const normalizedDomain = shopDomain.includes('.myshopify.com') 
+        ? shopDomain 
+        : `${shopDomain}.myshopify.com`;
+      
+      // Create or update store record with pending status
+      const existingStore = await storage.getShopifyStoreByDomain(normalizedDomain);
+      
+      if (existingStore) {
+        // Prevent domain reassignment to different client without disconnecting first
+        if (existingStore.clientId !== clientId && existingStore.isConnected === 1) {
+          return res.status(400).json({
+            success: false,
+            error: "This Shopify store is already connected to another client. Disconnect it first before reassigning."
+          });
+        }
+        
+        await storage.updateShopifyStore(existingStore.id, {
+          clientId,
+          isConnected: 0,
+          metadata: { oauthState: state, initiatedAt: new Date().toISOString() }
+        });
+      } else {
+        await storage.createShopifyStore({
+          clientId,
+          shopDomain: normalizedDomain,
+          isConnected: 0,
+          metadata: { oauthState: state, initiatedAt: new Date().toISOString() }
+        });
+      }
+      
+      // Generate OAuth URL
+      const baseUrl = process.env.REPL_SLUG 
+        ? `https://${process.env.REPL_SLUG}.replit.app`
+        : `http://localhost:5000`;
+      const redirectUri = `${baseUrl}/api/shopify/callback`;
+      
+      const authUrl = generateAuthUrl(normalizedDomain, redirectUri, state);
+      
+      res.json({ 
+        success: true, 
+        authUrl,
+        message: "Redirect the client to this URL to authorize the connection"
+      });
+    } catch (error) {
+      console.error("Error initiating Shopify connection:", error);
+      res.status(500).json({ success: false, error: "Failed to initiate connection" });
+    }
+  });
+  
+  // Shopify OAuth callback
+  app.get("/api/shopify/callback", async (req, res) => {
+    try {
+      const { code, shop, state, hmac } = req.query as Record<string, string>;
+      
+      if (!code || !shop || !state) {
+        return res.status(400).send("Missing required OAuth parameters");
+      }
+      
+      // HMAC is required for security - reject if missing
+      if (!hmac) {
+        return res.status(400).send("Missing HMAC parameter");
+      }
+      
+      const { verifyHmac, exchangeCodeForToken, getShopInfo, isConfigured } = await import("./integrations/shopify");
+      
+      if (!isConfigured()) {
+        return res.status(500).send("Shopify integration not configured");
+      }
+      
+      // Verify HMAC signature - required for all callbacks
+      if (!verifyHmac(req.query as Record<string, string>)) {
+        return res.status(403).send("Invalid HMAC signature");
+      }
+      
+      // Find the pending store connection
+      const normalizedDomain = shop.includes('.myshopify.com') ? shop : `${shop}.myshopify.com`;
+      const store = await storage.getShopifyStoreByDomain(normalizedDomain);
+      
+      if (!store) {
+        return res.status(400).send("No pending connection found for this shop");
+      }
+      
+      // Verify state token
+      const storedState = (store.metadata as any)?.oauthState;
+      if (storedState !== state) {
+        return res.status(403).send("Invalid state token");
+      }
+      
+      // Verify OAuth state hasn't expired (10 minute window)
+      const initiatedAt = (store.metadata as any)?.initiatedAt;
+      if (initiatedAt) {
+        const elapsed = Date.now() - new Date(initiatedAt).getTime();
+        if (elapsed > 10 * 60 * 1000) {
+          return res.status(403).send("OAuth session expired. Please try connecting again.");
+        }
+      }
+      
+      // Exchange code for access token
+      const tokenData = await exchangeCodeForToken(shop, code);
+      
+      // Get shop info
+      const shopInfo = await getShopInfo(shop, tokenData.access_token);
+      
+      // Update store with connection details
+      await storage.updateShopifyStore(store.id, {
+        accessToken: tokenData.access_token,
+        scopes: tokenData.scope,
+        shopName: shopInfo.name,
+        shopEmail: shopInfo.email,
+        shopOwner: shopInfo.shop_owner,
+        shopPlan: shopInfo.plan_name,
+        shopCurrency: shopInfo.currency,
+        shopTimezone: shopInfo.timezone,
+        isConnected: 1,
+        lastSyncAt: new Date(),
+        metadata: {
+          shopId: shopInfo.id,
+          domain: shopInfo.domain,
+          myshopifyDomain: shopInfo.myshopify_domain,
+          countryCode: shopInfo.country_code,
+          connectedAt: new Date().toISOString()
+        }
+      });
+      
+      // Redirect to admin with success message
+      res.redirect("/admin?tab=clients&shopify=connected");
+    } catch (error) {
+      console.error("Shopify OAuth callback error:", error);
+      res.redirect("/admin?tab=clients&shopify=error");
+    }
+  });
+  
+  // Disconnect Shopify store
+  app.delete("/api/admin/integrations/shopify/:storeId", requireAdmin, async (req, res) => {
+    try {
+      const storeId = parseInt(req.params.storeId);
+      const deleted = await storage.deleteShopifyStore(storeId);
+      
+      if (!deleted) {
+        return res.status(404).json({ success: false, error: "Store not found" });
+      }
+      
+      res.json({ success: true, message: "Store disconnected" });
+    } catch (error) {
+      console.error("Error disconnecting Shopify store:", error);
+      res.status(500).json({ success: false, error: "Failed to disconnect store" });
+    }
+  });
+  
+  // Verify Shopify store connection and get data
+  app.get("/api/admin/integrations/shopify/:storeId/verify", requireAdmin, async (req, res) => {
+    try {
+      const storeId = parseInt(req.params.storeId);
+      const store = await storage.getShopifyStore(storeId);
+      
+      if (!store || !store.accessToken) {
+        return res.status(404).json({ success: false, error: "Store not connected" });
+      }
+      
+      const { getShopInfo, getProductCount, getOrderCount, getThemeInfo, verifyGuestCheckout } = await import("./integrations/shopify");
+      
+      const [shopInfo, productCount, orderCount, themeInfo, guestCheckout] = await Promise.all([
+        getShopInfo(store.shopDomain, store.accessToken),
+        getProductCount(store.shopDomain, store.accessToken),
+        getOrderCount(store.shopDomain, store.accessToken, 30),
+        getThemeInfo(store.shopDomain, store.accessToken),
+        verifyGuestCheckout(store.shopDomain, store.accessToken)
+      ]);
+      
+      // Update last sync time
+      await storage.updateShopifyStore(storeId, { lastSyncAt: new Date() });
+      
+      res.json({
+        success: true,
+        verification: {
+          connected: true,
+          shopInfo,
+          productCount,
+          orderCount30Days: orderCount,
+          activeTheme: themeInfo,
+          guestCheckout
+        }
+      });
+    } catch (error) {
+      console.error("Error verifying Shopify store:", error);
+      res.status(500).json({ success: false, error: "Failed to verify store connection" });
+    }
+  });
+
   return httpServer;
 }
 

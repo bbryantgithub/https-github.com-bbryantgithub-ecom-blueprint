@@ -1,4 +1,4 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, clientShopifyStores, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog, type ClientShopifyStore, type InsertClientShopifyStore } from "@shared/schema";
 import { db } from "./db";
 import { eq, sql, desc } from "drizzle-orm";
 
@@ -220,6 +220,15 @@ export interface IStorage {
   getAuditRoadmapItemsBySector(auditId: number, sectorId: number): Promise<AuditRoadmapItem[]>;
   updateAuditRoadmapItem(id: number, data: Partial<InsertAuditRoadmapItem>): Promise<AuditRoadmapItem | undefined>;
   deleteAuditRoadmapItem(id: number): Promise<boolean>;
+  
+  // Client Shopify Store operations
+  createShopifyStore(store: InsertClientShopifyStore): Promise<ClientShopifyStore>;
+  getShopifyStore(id: number): Promise<ClientShopifyStore | undefined>;
+  getShopifyStoreByDomain(shopDomain: string): Promise<ClientShopifyStore | undefined>;
+  getShopifyStoresByClient(clientId: number): Promise<ClientShopifyStore[]>;
+  updateShopifyStore(id: number, data: Partial<InsertClientShopifyStore>): Promise<ClientShopifyStore | undefined>;
+  deleteShopifyStore(id: number): Promise<boolean>;
+  getAllShopifyStores(): Promise<ClientShopifyStore[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1387,6 +1396,45 @@ export class DatabaseStorage implements IStorage {
         })
         .where(eq(reviewerWorkLogs.id, id));
     }
+  }
+
+  // Client Shopify Store operations
+  async createShopifyStore(store: InsertClientShopifyStore): Promise<ClientShopifyStore> {
+    const [created] = await db.insert(clientShopifyStores).values(store).returning();
+    return created;
+  }
+
+  async getShopifyStore(id: number): Promise<ClientShopifyStore | undefined> {
+    const [store] = await db.select().from(clientShopifyStores).where(eq(clientShopifyStores.id, id));
+    return store || undefined;
+  }
+
+  async getShopifyStoreByDomain(shopDomain: string): Promise<ClientShopifyStore | undefined> {
+    const [store] = await db.select().from(clientShopifyStores).where(eq(clientShopifyStores.shopDomain, shopDomain));
+    return store || undefined;
+  }
+
+  async getShopifyStoresByClient(clientId: number): Promise<ClientShopifyStore[]> {
+    return await db.select().from(clientShopifyStores)
+      .where(eq(clientShopifyStores.clientId, clientId))
+      .orderBy(desc(clientShopifyStores.createdAt));
+  }
+
+  async updateShopifyStore(id: number, data: Partial<InsertClientShopifyStore>): Promise<ClientShopifyStore | undefined> {
+    const [updated] = await db.update(clientShopifyStores)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(clientShopifyStores.id, id))
+      .returning();
+    return updated || undefined;
+  }
+
+  async deleteShopifyStore(id: number): Promise<boolean> {
+    const result = await db.delete(clientShopifyStores).where(eq(clientShopifyStores.id, id));
+    return result.rowCount !== null && result.rowCount > 0;
+  }
+
+  async getAllShopifyStores(): Promise<ClientShopifyStore[]> {
+    return await db.select().from(clientShopifyStores).orderBy(desc(clientShopifyStores.createdAt));
   }
 }
 
