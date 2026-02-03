@@ -87,7 +87,8 @@ import {
   UserCheck,
   Wallet,
   ShoppingBag,
-  X
+  X,
+  BarChart3
 } from "lucide-react";
 
 type Lead = {
