@@ -2850,7 +2850,8 @@ function ClientsTable() {
   const [editClient, setEditClient] = useState<Client | null>(null);
   const [shopifyConnectClient, setShopifyConnectClient] = useState<Client | null>(null);
   const [shopifyDomain, setShopifyDomain] = useState("");
-  const [shopifyAccessToken, setShopifyAccessToken] = useState("");
+  const [shopifyClientId, setShopifyClientId] = useState("");
+  const [shopifyClientSecret, setShopifyClientSecret] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     company: "",
@@ -2879,11 +2880,11 @@ function ClientsTable() {
   const [shopifyError, setShopifyError] = useState<string | null>(null);
   
   const shopifyConnectMutation = useMutation({
-    mutationFn: async ({ clientId, shopDomain, accessToken }: { clientId: number; shopDomain: string; accessToken: string }) => {
+    mutationFn: async ({ clientId, shopDomain, clientCredentialId, clientCredentialSecret }: { clientId: number; shopDomain: string; clientCredentialId: string; clientCredentialSecret: string }) => {
       const res = await fetch(`/api/admin/clients/${clientId}/shopify-connect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopDomain, accessToken }),
+        body: JSON.stringify({ shopDomain, clientCredentialId, clientCredentialSecret }),
       });
       return res.json();
     },
@@ -2893,7 +2894,8 @@ function ClientsTable() {
         setShopifyError(null);
         setShopifyConnectClient(null);
         setShopifyDomain("");
-        setShopifyAccessToken("");
+        setShopifyClientId("");
+        setShopifyClientSecret("");
       } else if (data.error) {
         setShopifyError(data.error);
       }
@@ -3363,7 +3365,7 @@ function ClientsTable() {
       </Dialog>
       
       {/* Shopify Connect Dialog */}
-      <Dialog open={!!shopifyConnectClient} onOpenChange={(open) => { if (!open) { setShopifyConnectClient(null); setShopifyError(null); setShopifyDomain(""); setShopifyAccessToken(""); } }}>
+      <Dialog open={!!shopifyConnectClient} onOpenChange={(open) => { if (!open) { setShopifyConnectClient(null); setShopifyError(null); setShopifyDomain(""); setShopifyClientId(""); setShopifyClientSecret(""); } }}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -3377,11 +3379,12 @@ function ClientsTable() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (shopifyConnectClient && shopifyDomain && shopifyAccessToken) {
+              if (shopifyConnectClient && shopifyDomain && shopifyClientId && shopifyClientSecret) {
                 shopifyConnectMutation.mutate({ 
                   clientId: shopifyConnectClient.id, 
                   shopDomain: shopifyDomain,
-                  accessToken: shopifyAccessToken
+                  clientCredentialId: shopifyClientId,
+                  clientCredentialSecret: shopifyClientSecret
                 });
               }
             }}
@@ -3404,18 +3407,32 @@ function ClientsTable() {
               </p>
             </div>
             <div>
-              <Label>Admin API Access Token</Label>
+              <Label>Client ID</Label>
               <Input
-                type="password"
-                value={shopifyAccessToken}
-                onChange={(e) => setShopifyAccessToken(e.target.value)}
-                placeholder="shpat_xxxxxxxxxxxxxxxx"
+                value={shopifyClientId}
+                onChange={(e) => setShopifyClientId(e.target.value)}
+                placeholder="cdeabdbd1172861f6cf05f7894d6589c"
                 required
-                className="mt-1 font-mono"
-                data-testid="input-shopify-token"
+                className="mt-1 font-mono text-sm"
+                data-testid="input-shopify-client-id"
               />
               <p className="text-xs text-muted-foreground mt-1">
-                The client provides this after creating a custom app in their Shopify admin
+                Found in Dev Dashboard → App → Settings → Credentials
+              </p>
+            </div>
+            <div>
+              <Label>Client Secret</Label>
+              <Input
+                type="password"
+                value={shopifyClientSecret}
+                onChange={(e) => setShopifyClientSecret(e.target.value)}
+                placeholder="••••••••••••••••••••••••••••••••"
+                required
+                className="mt-1 font-mono"
+                data-testid="input-shopify-client-secret"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Click the eye icon in Dev Dashboard to reveal, then copy
               </p>
             </div>
             {shopifyError && (
@@ -3429,16 +3446,16 @@ function ClientsTable() {
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
               <p className="text-blue-300 font-medium flex items-center gap-2">
                 <FileText className="w-4 h-4" />
-                Client Setup Instructions
+                New Dev Dashboard Flow (Jan 2026+)
               </p>
               <p className="text-muted-foreground mt-1">
-                Send your client to <a href="/shopify-setup" target="_blank" className="text-blue-400 hover:underline">/shopify-setup</a> for step-by-step instructions on creating a custom app and getting the access token.
+                Client creates app in <a href="https://dev.shopify.com" target="_blank" className="text-blue-400 hover:underline">dev.shopify.com</a>, then provides the Client ID and Secret from the Settings page.
               </p>
             </div>
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={shopifyConnectMutation.isPending || !shopifyDomain || !shopifyAccessToken}
+              disabled={shopifyConnectMutation.isPending || !shopifyDomain || !shopifyClientId || !shopifyClientSecret}
               data-testid="btn-submit-shopify-connect"
             >
               {shopifyConnectMutation.isPending ? (

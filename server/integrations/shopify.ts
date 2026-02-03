@@ -6,6 +6,62 @@ const SHOPIFY_SCOPES = 'read_products,read_orders,read_customers,read_checkouts,
 const API_VERSION = '2024-10';
 
 // ==========================================
+// CLIENT CREDENTIALS GRANT (New Dev Dashboard Flow)
+// ==========================================
+
+/**
+ * Exchange Client ID and Client Secret for an access token
+ * This is the new flow for apps created in the Shopify Dev Dashboard (Jan 2026+)
+ * https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens/client-credentials-grant
+ */
+export async function getAccessTokenFromClientCredentials(
+  shopDomain: string,
+  clientId: string,
+  clientSecret: string
+): Promise<{ accessToken: string; scope: string } | { error: string }> {
+  const normalizedDomain = shopDomain.includes('.myshopify.com') 
+    ? shopDomain 
+    : `${shopDomain}.myshopify.com`;
+  
+  const url = `https://${normalizedDomain}/admin/oauth/access_token`;
+  
+  console.log(`Requesting access token for ${normalizedDomain} using Client Credentials Grant...`);
+  
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        grant_type: 'client_credentials',
+      }),
+    });
+    
+    const data = await response.json();
+    
+    if (!response.ok) {
+      console.error('Client Credentials Grant error:', data);
+      return { 
+        error: data.error_description || data.error || `Failed to get access token: ${response.status}` 
+      };
+    }
+    
+    console.log('Successfully obtained access token via Client Credentials Grant');
+    
+    return {
+      accessToken: data.access_token,
+      scope: data.scope || '',
+    };
+  } catch (error: any) {
+    console.error('Client Credentials Grant request failed:', error);
+    return { error: `Request failed: ${error.message}` };
+  }
+}
+
+// ==========================================
 // TYPE DEFINITIONS
 // ==========================================
 

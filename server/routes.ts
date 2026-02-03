@@ -4464,23 +4464,24 @@ export async function registerRoutes(
     });
   });
   
-  // Initiate Shopify OAuth flow for a client
-  // Connect Shopify store using direct access token (client creates app and provides token)
+  // Connect Shopify store using Client Credentials Grant (new Dev Dashboard flow Jan 2026+)
+  // Client provides Client ID and Client Secret from their Dev Dashboard app
   app.post("/api/admin/clients/:clientId/shopify-connect", requireAdmin, async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
-      const { shopDomain, accessToken } = req.body;
+      const { shopDomain, clientCredentialId, clientCredentialSecret } = req.body;
       
       if (!shopDomain) {
         return res.status(400).json({ success: false, error: "Shop domain is required" });
       }
       
-      if (!accessToken) {
-        return res.status(400).json({ success: false, error: "Access token is required" });
+      if (!clientCredentialId || !clientCredentialSecret) {
+        return res.status(400).json({ success: false, error: "Client ID and Client Secret are required" });
       }
       
       // Clean inputs - trim whitespace and normalize
-      const cleanToken = accessToken.trim();
+      const cleanClientId = clientCredentialId.trim();
+      const cleanClientSecret = clientCredentialSecret.trim();
       const cleanDomain = shopDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
       
       const client = await storage.getClient(clientId);
@@ -4488,7 +4489,7 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Client not found" });
       }
       
-      const { ShopifyClient } = await import("./integrations/shopify");
+      const { ShopifyClient, getAccessTokenFromClientCredentials } = await import("./integrations/shopify");
       
       // Normalize domain
       const normalizedDomain = cleanDomain.includes('.myshopify.com') 
@@ -4497,7 +4498,20 @@ export async function registerRoutes(
       
       console.log(`Attempting Shopify connection for domain: ${normalizedDomain}`);
       
-      // Test the connection first
+      // Get access token using Client Credentials Grant
+      const tokenResult = await getAccessTokenFromClientCredentials(normalizedDomain, cleanClientId, cleanClientSecret);
+      
+      if ('error' in tokenResult) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Failed to authenticate with Shopify: ${tokenResult.error}` 
+        });
+      }
+      
+      const cleanToken = tokenResult.accessToken;
+      console.log(`Successfully obtained access token, scope: ${tokenResult.scope}`);
+      
+      // Test the connection
       const shopifyClient = new ShopifyClient(normalizedDomain, cleanToken);
       const isConnected = await shopifyClient.testConnection();
       

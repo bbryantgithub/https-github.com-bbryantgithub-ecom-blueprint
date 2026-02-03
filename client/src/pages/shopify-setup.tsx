@@ -10,7 +10,8 @@ import {
   ExternalLink,
   ChevronRight,
   Shield,
-  AlertCircle
+  AlertCircle,
+  Eye
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -46,8 +47,12 @@ export default function ShopifySetupPage() {
             Connect Your Shopify Store
           </h1>
           <p className="text-lg text-gray-400 max-w-2xl mx-auto">
-            Follow these steps to create a custom app in your Shopify admin and provide us with the access token needed for your store audit.
+            Follow these steps to create a custom app in the Shopify Dev Dashboard and provide us with the credentials needed for your store audit.
           </p>
+          <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+            <AlertCircle className="w-4 h-4 text-amber-400" />
+            <span className="text-amber-400 text-sm">Updated for Shopify's new Dev Dashboard (Jan 2026+)</span>
+          </div>
         </div>
 
         <div className="space-y-6">
@@ -56,23 +61,21 @@ export default function ShopifySetupPage() {
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-3 text-white">
                 <Badge className="bg-emerald-500 text-white px-3 py-1">Step 1</Badge>
-                Open Your Shopify Admin
+                Go to Shopify Dev Dashboard
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-gray-300">
-                Log into your Shopify admin panel and navigate to:
+                Visit the Shopify Dev Dashboard and log in with your Shopify account:
               </p>
-              <div className="bg-gray-800 rounded-lg p-4 flex items-center gap-2 text-gray-300">
-                <Settings className="w-5 h-5 text-gray-500" />
-                <span>Settings</span>
-                <ChevronRight className="w-4 h-4 text-gray-600" />
-                <span>Apps and sales channels</span>
-                <ChevronRight className="w-4 h-4 text-gray-600" />
-                <span className="text-emerald-400 font-medium">Develop apps</span>
-              </div>
+              <Button asChild className="bg-emerald-600 hover:bg-emerald-700">
+                <a href="https://dev.shopify.com" target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="w-4 h-4 mr-2" />
+                  Open dev.shopify.com
+                </a>
+              </Button>
               <p className="text-sm text-gray-500">
-                If you don't see "Develop apps", click "Allow custom app development" first.
+                Make sure you log in with the same account that owns the store you want to connect.
               </p>
             </CardContent>
           </Card>
@@ -87,9 +90,12 @@ export default function ShopifySetupPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <ol className="list-decimal list-inside space-y-3 text-gray-300">
-                <li>Click <span className="font-medium text-white">"Create an app"</span></li>
-                <li>Enter app name: <span className="font-mono bg-gray-800 px-2 py-1 rounded text-emerald-400">eComBlueprint Audit</span></li>
+                <li>Click on <span className="font-medium text-white">"Apps"</span> in the left sidebar</li>
                 <li>Click <span className="font-medium text-white">"Create app"</span></li>
+                <li>Select <span className="font-medium text-white">"Custom app"</span> as the app type</li>
+                <li>Enter app name: <span className="font-mono bg-gray-800 px-2 py-1 rounded text-emerald-400">eComBlueprint Audit</span></li>
+                <li>Select your store from the dropdown</li>
+                <li>Click <span className="font-medium text-white">"Create"</span></li>
               </ol>
             </CardContent>
           </Card>
@@ -104,7 +110,7 @@ export default function ShopifySetupPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-gray-300">
-                Click <span className="font-medium text-white">"Configure Admin API scopes"</span> and select these permissions:
+                In your app's configuration, add these <span className="font-medium text-white">Admin API scopes</span>:
               </p>
               <div className="bg-gray-800 rounded-lg p-4">
                 <div className="flex items-center justify-between mb-4">
@@ -144,7 +150,7 @@ export default function ShopifySetupPage() {
                 </div>
               </div>
               <p className="text-sm text-gray-500">
-                After selecting, click <span className="font-medium text-white">"Save"</span> at the top of the page.
+                After selecting the scopes, save your changes.
               </p>
             </CardContent>
           </Card>
@@ -154,14 +160,14 @@ export default function ShopifySetupPage() {
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-3 text-white">
                 <Badge className="bg-emerald-500 text-white px-3 py-1">Step 4</Badge>
-                Install the App
+                Install the App on Your Store
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <ol className="list-decimal list-inside space-y-3 text-gray-300">
-                <li>Go to the <span className="font-medium text-white">"API credentials"</span> tab</li>
-                <li>Click <span className="font-medium text-white">"Install app"</span></li>
-                <li>Confirm by clicking <span className="font-medium text-white">"Install"</span> in the dialog</li>
+                <li>In your app dashboard, click <span className="font-medium text-white">"Install app"</span></li>
+                <li>Select the store you want to connect</li>
+                <li>Review the permissions and click <span className="font-medium text-white">"Install"</span></li>
               </ol>
             </CardContent>
           </Card>
@@ -171,24 +177,31 @@ export default function ShopifySetupPage() {
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-3 text-white">
                 <Badge className="bg-emerald-500 text-white px-3 py-1">Step 5</Badge>
-                Copy the Access Token
+                Copy Your Credentials
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
-                <p className="text-amber-400 flex items-start gap-2">
-                  <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-                  <span>
-                    <span className="font-medium">Important:</span> The Admin API access token is only shown once! 
-                    Copy it immediately after installation.
-                  </span>
-                </p>
+              <p className="text-gray-300">
+                Go to your app's <span className="font-medium text-white">Settings</span> page to find your credentials:
+              </p>
+              <div className="bg-gray-800 rounded-lg p-4 space-y-4">
+                <div className="flex items-start gap-3">
+                  <Key className="w-5 h-5 text-emerald-500 mt-0.5" />
+                  <div>
+                    <p className="text-white font-medium">Client ID</p>
+                    <p className="text-sm text-gray-500">A long string like <code className="text-emerald-400">cdeabdbd1172861f6cf05f7894d6589c</code></p>
+                    <p className="text-sm text-gray-500">Click the copy icon next to it</p>
+                  </div>
+                </div>
+                <div className="flex items-start gap-3">
+                  <Eye className="w-5 h-5 text-emerald-500 mt-0.5" />
+                  <div>
+                    <p className="text-white font-medium">Client Secret</p>
+                    <p className="text-sm text-gray-500">Click the eye icon to reveal it, then copy</p>
+                    <p className="text-sm text-gray-500">This is hidden by default for security</p>
+                  </div>
+                </div>
               </div>
-              <ol className="list-decimal list-inside space-y-3 text-gray-300">
-                <li>After installation, you'll see the <span className="font-medium text-white">"Admin API access token"</span></li>
-                <li>Click <span className="font-medium text-white">"Reveal token once"</span></li>
-                <li>Copy the token (starts with <code className="text-emerald-400">shpat_</code>)</li>
-              </ol>
             </CardContent>
           </Card>
 
@@ -206,17 +219,24 @@ export default function ShopifySetupPage() {
               </p>
               <div className="bg-gray-800 rounded-lg p-4 space-y-3">
                 <div className="flex items-center gap-3">
-                  <Key className="w-5 h-5 text-emerald-500" />
-                  <div>
-                    <p className="text-white font-medium">Admin API Access Token</p>
-                    <p className="text-sm text-gray-500">The token you copied (shpat_...)</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
                   <ShoppingBag className="w-5 h-5 text-emerald-500" />
                   <div>
                     <p className="text-white font-medium">Store Domain</p>
                     <p className="text-sm text-gray-500">e.g., your-store.myshopify.com</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Key className="w-5 h-5 text-emerald-500" />
+                  <div>
+                    <p className="text-white font-medium">Client ID</p>
+                    <p className="text-sm text-gray-500">From Settings → Credentials</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Key className="w-5 h-5 text-emerald-500" />
+                  <div>
+                    <p className="text-white font-medium">Client Secret</p>
+                    <p className="text-sm text-gray-500">From Settings → Credentials (click eye to reveal)</p>
                   </div>
                 </div>
               </div>
@@ -233,7 +253,7 @@ export default function ShopifySetupPage() {
                   <p className="text-gray-300">
                     We only request <span className="font-medium">read-only</span> permissions. 
                     We cannot modify your products, orders, or any store data. 
-                    Your access token is encrypted and stored securely.
+                    Your credentials are encrypted and stored securely.
                   </p>
                 </div>
               </div>
