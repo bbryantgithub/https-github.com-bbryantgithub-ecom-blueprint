@@ -6334,6 +6334,380 @@ function ReviewersPanel() {
   );
 }
 
+type CodeUpload = {
+  id: number;
+  clientId: number;
+  originalFilename: string;
+  storagePath: string | null;
+  status: string;
+  analyzedAt: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+type CodeFinding = {
+  id: number;
+  clientId: number;
+  uploadId: number | null;
+  featureId: string;
+  severity: string;
+  category: string;
+  title: string;
+  description: string;
+  filePath: string | null;
+  lineNumber: number | null;
+  codeSnippet: string | null;
+  fixRecommendation: string;
+  status: string;
+  createdAt: string;
+};
+
+type CodeQualityScore = {
+  id: number;
+  clientId: number;
+  uploadId: number | null;
+  securityScore: number;
+  performanceScore: number;
+  accessibilityScore: number;
+  maintainabilityScore: number;
+  bestPracticesScore: number;
+  overallScore: number;
+  techStack: string[];
+  platform: string | null;
+  createdAt: string;
+};
+
+function CodeReviewPanel() {
+  const queryClient = useQueryClient();
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [selectedUploadId, setSelectedUploadId] = useState<number | null>(null);
+
+  const { data: clientsData } = useQuery({
+    queryKey: ["/api/admin/clients"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/clients", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch clients");
+      return res.json();
+    }
+  });
+
+  const { data: uploadsData, isLoading: uploadsLoading } = useQuery({
+    queryKey: ["/api/admin/clients", selectedClientId, "code-uploads"],
+    queryFn: async () => {
+      if (!selectedClientId) return { uploads: [] };
+      const res = await fetch(`/api/admin/clients/${selectedClientId}/code-uploads`, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch uploads");
+      return res.json();
+    },
+    enabled: !!selectedClientId
+  });
+
+  const { data: findingsData, isLoading: findingsLoading } = useQuery({
+    queryKey: ["/api/admin/code-review/findings", selectedClientId, selectedUploadId],
+    queryFn: async () => {
+      let url = `/api/admin/code-review/findings?clientId=${selectedClientId}`;
+      if (selectedUploadId) url += `&uploadId=${selectedUploadId}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch findings");
+      return res.json();
+    },
+    enabled: !!selectedClientId
+  });
+
+  const { data: scoresData } = useQuery({
+    queryKey: ["/api/admin/code-review/scores", selectedClientId, selectedUploadId],
+    queryFn: async () => {
+      let url = `/api/admin/code-review/scores?clientId=${selectedClientId}`;
+      if (selectedUploadId) url += `&uploadId=${selectedUploadId}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch scores");
+      return res.json();
+    },
+    enabled: !!selectedClientId
+  });
+
+  const analyzeMutation = useMutation({
+    mutationFn: async (uploadId: number) => {
+      const res = await fetch(`/api/admin/code-uploads/${uploadId}/analyze`, {
+        method: "POST",
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to analyze upload");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/clients", selectedClientId, "code-uploads"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/code-review/findings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/code-review/scores"] });
+    }
+  });
+
+  const updateFindingMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
+      const res = await fetch(`/api/admin/code-review/findings/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+        credentials: "include"
+      });
+      if (!res.ok) throw new Error("Failed to update finding");
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/code-review/findings"] });
+    }
+  });
+
+  const clients = clientsData?.clients || [];
+  const uploads: CodeUpload[] = uploadsData?.uploads || [];
+  const findings: CodeFinding[] = findingsData?.findings || [];
+  const scores: CodeQualityScore[] = scoresData?.scores || [];
+  const sortedScores = [...scores].sort((a: CodeQualityScore, b: CodeQualityScore) => 
+    new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+  const latestScore = sortedScores.length > 0 ? sortedScores[0] : null;
+
+  const severityColors: Record<string, string> = {
+    critical: "bg-red-600",
+    high: "bg-orange-500",
+    medium: "bg-yellow-500",
+    low: "bg-blue-500",
+    info: "bg-gray-500"
+  };
+
+  const statusColors: Record<string, string> = {
+    open: "bg-red-500",
+    acknowledged: "bg-yellow-500",
+    in_progress: "bg-blue-500",
+    fixed: "bg-green-500",
+    wont_fix: "bg-gray-500"
+  };
+
+  return (
+    <div className="space-y-6" data-testid="code-review-panel">
+      <div className="flex justify-between items-center">
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <Code className="w-6 h-6" />
+          Code Review
+        </h2>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <Label>Select Client</Label>
+          <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+            <SelectTrigger data-testid="select-client">
+              <SelectValue placeholder="Choose a client..." />
+            </SelectTrigger>
+            <SelectContent>
+              {clients.map((c: { id: number; companyName: string }) => (
+                <SelectItem key={c.id} value={c.id.toString()}>
+                  {c.companyName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Code Upload</Label>
+          <Select 
+            value={selectedUploadId?.toString() || ""} 
+            onValueChange={(v) => setSelectedUploadId(v ? parseInt(v) : null)}
+            disabled={!selectedClientId}
+          >
+            <SelectTrigger data-testid="select-upload">
+              <SelectValue placeholder="All uploads" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="">All uploads</SelectItem>
+              {uploads.map((u: CodeUpload) => (
+                <SelectItem key={u.id} value={u.id.toString()}>
+                  {u.originalFilename} ({u.status})
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {selectedClientId && (
+        <>
+          {latestScore && (
+            <Card className="border-white/10">
+              <CardHeader>
+                <CardTitle className="text-lg">Quality Scores</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-6 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-400">{latestScore.overallScore}</div>
+                    <div className="text-xs text-muted-foreground">Overall</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold">{latestScore.securityScore}</div>
+                    <div className="text-xs text-muted-foreground">Security</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold">{latestScore.performanceScore}</div>
+                    <div className="text-xs text-muted-foreground">Performance</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold">{latestScore.accessibilityScore}</div>
+                    <div className="text-xs text-muted-foreground">Accessibility</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold">{latestScore.maintainabilityScore}</div>
+                    <div className="text-xs text-muted-foreground">Maintainability</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold">{latestScore.bestPracticesScore}</div>
+                    <div className="text-xs text-muted-foreground">Best Practices</div>
+                  </div>
+                </div>
+                {latestScore.techStack && latestScore.techStack.length > 0 && (
+                  <div className="mt-4 flex gap-2">
+                    <span className="text-sm text-muted-foreground">Tech Stack:</span>
+                    {latestScore.techStack.map((t: string) => (
+                      <Badge key={t} variant="outline">{t}</Badge>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card className="border-white/10">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center justify-between">
+                <span>Code Uploads</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {uploadsLoading ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                </div>
+              ) : uploads.length === 0 ? (
+                <p className="text-muted-foreground">No code uploads yet.</p>
+              ) : (
+                <div className="space-y-2">
+                  {uploads.map((upload: CodeUpload) => (
+                    <div 
+                      key={upload.id} 
+                      className="flex items-center justify-between p-3 bg-card/50 rounded-lg border border-white/5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <FileText className="w-5 h-5 text-muted-foreground" />
+                        <div>
+                          <div className="font-medium">{upload.originalFilename}</div>
+                          <div className="text-xs text-muted-foreground">
+                            Uploaded {new Date(upload.createdAt).toLocaleDateString()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={upload.status === "completed" ? "default" : upload.status === "analyzing" ? "secondary" : "outline"}>
+                          {upload.status}
+                        </Badge>
+                        {upload.status === "pending" && (
+                          <Button 
+                            size="sm" 
+                            onClick={() => analyzeMutation.mutate(upload.id)}
+                            disabled={analyzeMutation.isPending}
+                            data-testid={`btn-analyze-${upload.id}`}
+                          >
+                            {analyzeMutation.isPending ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <>
+                                <Play className="w-4 h-4 mr-1" />
+                                Analyze
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        {upload.metadata && (
+                          <span className="text-xs text-muted-foreground">
+                            {(upload.metadata as Record<string, number>).findingsCount || 0} findings
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card className="border-white/10">
+            <CardHeader>
+              <CardTitle className="text-lg">Findings ({findings.length})</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {findingsLoading ? (
+                <div className="flex justify-center py-4">
+                  <Loader2 className="w-6 h-6 animate-spin" />
+                </div>
+              ) : findings.length === 0 ? (
+                <p className="text-muted-foreground">No findings. Run an analysis to detect code issues.</p>
+              ) : (
+                <div className="space-y-3">
+                  {findings.map((finding: CodeFinding) => (
+                    <div 
+                      key={finding.id}
+                      className="p-4 bg-card/50 rounded-lg border border-white/5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-2">
+                          <Badge className={severityColors[finding.severity] || "bg-gray-500"}>
+                            {finding.severity}
+                          </Badge>
+                          <Badge variant="outline">{finding.category}</Badge>
+                          <span className="font-medium">{finding.title}</span>
+                        </div>
+                        <Select 
+                          value={finding.status}
+                          onValueChange={(status) => updateFindingMutation.mutate({ id: finding.id, status })}
+                        >
+                          <SelectTrigger className="w-32">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="open">Open</SelectItem>
+                            <SelectItem value="acknowledged">Acknowledged</SelectItem>
+                            <SelectItem value="in_progress">In Progress</SelectItem>
+                            <SelectItem value="fixed">Fixed</SelectItem>
+                            <SelectItem value="wont_fix">Won't Fix</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <p className="text-sm text-muted-foreground">{finding.description}</p>
+                      {finding.filePath && (
+                        <div className="text-xs font-mono bg-black/30 p-2 rounded">
+                          {finding.filePath}{finding.lineNumber ? `:${finding.lineNumber}` : ""}
+                        </div>
+                      )}
+                      {finding.codeSnippet && (
+                        <pre className="text-xs font-mono bg-black/30 p-2 rounded overflow-x-auto">
+                          {finding.codeSnippet}
+                        </pre>
+                      )}
+                      <div className="text-sm">
+                        <span className="font-medium">Fix: </span>
+                        <span className="text-muted-foreground">{finding.fixRecommendation}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}
+
 function SectorWizardPanel() {
   const queryClient = useQueryClient();
   const [selectedSector, setSelectedSector] = useState<number | null>(null);
@@ -7169,6 +7543,10 @@ export default function AdminPage() {
               <UserCheck className="w-4 h-4" />
               Reviewers
             </TabsTrigger>
+            <TabsTrigger value="code-review" className="flex items-center gap-2" data-testid="tab-code-review">
+              <Code className="w-4 h-4" />
+              Code Review
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -7231,6 +7609,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <ReviewersPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="code-review">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <CodeReviewPanel />
               </CardContent>
             </Card>
           </TabsContent>

@@ -12,6 +12,7 @@ import { runAudit, runValidationScan } from "./audit-runner";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import https from "https";
 import http from "http";
+import { analyzeCodeDirectory, analyzeCodeContent, type AnalysisResult, type CodeFinding } from "./code-analyzer";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -1846,14 +1847,81 @@ export async function registerRoutes(
         .set({ status: "analyzing" })
         .where(eq(clientCodeUploads.id, uploadId));
       
-      // TODO: Actual code analysis would happen here
-      // For now, mark as completed
+      // Run code analysis on the uploaded directory
+      let analysisResult: AnalysisResult | null = null;
+      try {
+        if (upload.storagePath) {
+          // Analyze the code from object storage directory
+          analysisResult = await analyzeCodeDirectory(upload.storagePath);
+        }
+      } catch (analyzeError) {
+        console.error("Code analysis error:", analyzeError);
+      }
+      
+      // Store findings in database if analysis succeeded
+      if (analysisResult && analysisResult.findings.length > 0) {
+        for (const finding of analysisResult.findings) {
+          await db.insert(codeReviewFindings).values({
+            clientId: upload.clientId,
+            uploadId: uploadId,
+            featureId: finding.featureId,
+            severity: finding.severity,
+            category: finding.category,
+            title: finding.title,
+            description: finding.description,
+            filePath: finding.filePath,
+            lineNumber: finding.lineNumber,
+            endLineNumber: finding.endLineNumber,
+            codeSnippet: finding.codeSnippet,
+            fixRecommendation: finding.fixRecommendation,
+            references: finding.references || [],
+            status: "open",
+          });
+        }
+        
+        // Store quality scores
+        await db.insert(codeQualityScores).values({
+          clientId: upload.clientId,
+          uploadId: uploadId,
+          securityScore: analysisResult.scores.security,
+          performanceScore: analysisResult.scores.performance,
+          accessibilityScore: analysisResult.scores.accessibility,
+          maintainabilityScore: analysisResult.scores.maintainability,
+          bestPracticesScore: analysisResult.scores.bestPractices,
+          overallScore: analysisResult.scores.overall,
+          analyzedFiles: analysisResult.analyzedFiles,
+          techStack: analysisResult.techStack,
+          platform: analysisResult.platform,
+        });
+      }
+      
+      // Mark as completed
       const [updated] = await db.update(clientCodeUploads)
-        .set({ status: "completed", analyzedAt: new Date() })
+        .set({ 
+          status: analysisResult ? "completed" : "failed", 
+          analyzedAt: new Date(),
+          metadata: analysisResult ? {
+            fileCount: analysisResult.fileCount,
+            findingsCount: analysisResult.findings.length,
+            techStack: analysisResult.techStack,
+            platform: analysisResult.platform,
+          } : upload.metadata
+        })
         .where(eq(clientCodeUploads.id, uploadId))
         .returning();
       
-      res.json({ success: true, upload: updated, message: "Analysis initiated" });
+      res.json({ 
+        success: true, 
+        upload: updated, 
+        analysis: analysisResult ? {
+          findingsCount: analysisResult.findings.length,
+          scores: analysisResult.scores,
+          fileCount: analysisResult.fileCount,
+          techStack: analysisResult.techStack,
+          platform: analysisResult.platform,
+        } : null,
+        message: analysisResult ? "Analysis completed" : "Analysis failed"
+      });
     } catch (error) {
       console.error("Error analyzing upload:", error);
       res.status(500).json({ success: false, error: "Failed to analyze upload" });
