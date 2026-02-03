@@ -4479,6 +4479,10 @@ export async function registerRoutes(
         return res.status(400).json({ success: false, error: "Access token is required" });
       }
       
+      // Clean inputs - trim whitespace and normalize
+      const cleanToken = accessToken.trim();
+      const cleanDomain = shopDomain.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+      
       const client = await storage.getClient(clientId);
       if (!client) {
         return res.status(404).json({ success: false, error: "Client not found" });
@@ -4487,12 +4491,14 @@ export async function registerRoutes(
       const { ShopifyClient } = await import("./integrations/shopify");
       
       // Normalize domain
-      const normalizedDomain = shopDomain.includes('.myshopify.com') 
-        ? shopDomain 
-        : `${shopDomain}.myshopify.com`;
+      const normalizedDomain = cleanDomain.includes('.myshopify.com') 
+        ? cleanDomain 
+        : `${cleanDomain}.myshopify.com`;
+      
+      console.log(`Attempting Shopify connection for domain: ${normalizedDomain}`);
       
       // Test the connection first
-      const shopifyClient = new ShopifyClient(normalizedDomain, accessToken);
+      const shopifyClient = new ShopifyClient(normalizedDomain, cleanToken);
       const isConnected = await shopifyClient.testConnection();
       
       if (!isConnected) {
@@ -4527,7 +4533,7 @@ export async function registerRoutes(
       if (existingStore) {
         await storage.updateShopifyStore(existingStore.id, {
           clientId,
-          accessToken,
+          accessToken: cleanToken,
           shopName: shopInfo.name,
           shopEmail: shopInfo.email,
           shopCurrency: shopInfo.currency,
@@ -4545,7 +4551,7 @@ export async function registerRoutes(
         await storage.createShopifyStore({
           clientId,
           shopDomain: normalizedDomain,
-          accessToken,
+          accessToken: cleanToken,
           shopName: shopInfo.name,
           shopEmail: shopInfo.email,
           shopCurrency: shopInfo.currency,
