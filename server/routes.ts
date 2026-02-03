@@ -4465,13 +4465,18 @@ export async function registerRoutes(
   });
   
   // Initiate Shopify OAuth flow for a client
+  // Connect Shopify store using direct access token (client creates app and provides token)
   app.post("/api/admin/clients/:clientId/shopify-connect", requireAdmin, async (req, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
-      const { shopDomain } = req.body;
+      const { shopDomain, accessToken } = req.body;
       
       if (!shopDomain) {
         return res.status(400).json({ success: false, error: "Shop domain is required" });
+      }
+      
+      if (!accessToken) {
+        return res.status(400).json({ success: false, error: "Access token is required" });
       }
       
       const client = await storage.getClient(clientId);
@@ -4479,66 +4484,97 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Client not found" });
       }
       
-      const { generateAuthUrl, isConfigured } = await import("./integrations/shopify");
+      const { ShopifyClient } = await import("./integrations/shopify");
       
-      if (!isConfigured()) {
-        return res.status(400).json({ 
-          success: false, 
-          error: "Shopify integration is not configured. Set SHOPIFY_API_KEY and SHOPIFY_API_SECRET." 
-        });
-      }
-      
-      // Generate a secure state token
-      const crypto = await import("crypto");
-      const state = crypto.randomBytes(16).toString("hex");
-      
-      // Store pending connection
+      // Normalize domain
       const normalizedDomain = shopDomain.includes('.myshopify.com') 
         ? shopDomain 
         : `${shopDomain}.myshopify.com`;
       
-      // Create or update store record with pending status
+      // Test the connection first
+      const shopifyClient = new ShopifyClient(normalizedDomain, accessToken);
+      const isConnected = await shopifyClient.testConnection();
+      
+      if (!isConnected) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Could not connect to Shopify store. Please verify the store domain and access token are correct." 
+        });
+      }
+      
+      // Get shop info
+      let shopInfo;
+      try {
+        shopInfo = await shopifyClient.getShop();
+      } catch (error) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Could not fetch shop info. The access token may not have the required permissions." 
+        });
+      }
+      
+      // Check if store is already connected to another client
       const existingStore = await storage.getShopifyStoreByDomain(normalizedDomain);
       
+      if (existingStore && existingStore.clientId !== clientId && existingStore.isConnected === 1) {
+        return res.status(400).json({
+          success: false,
+          error: "This Shopify store is already connected to another client. Disconnect it first before reassigning."
+        });
+      }
+      
+      // Create or update store record
       if (existingStore) {
-        // Prevent domain reassignment to different client without disconnecting first
-        if (existingStore.clientId !== clientId && existingStore.isConnected === 1) {
-          return res.status(400).json({
-            success: false,
-            error: "This Shopify store is already connected to another client. Disconnect it first before reassigning."
-          });
-        }
-        
         await storage.updateShopifyStore(existingStore.id, {
           clientId,
-          isConnected: 0,
-          metadata: { oauthState: state, initiatedAt: new Date().toISOString() }
+          accessToken,
+          shopName: shopInfo.name,
+          shopEmail: shopInfo.email,
+          shopCurrency: shopInfo.currency,
+          shopPlan: shopInfo.plan_name,
+          isConnected: 1,
+          metadata: { 
+            country: shopInfo.country_code,
+            timezone: shopInfo.timezone,
+            domain: shopInfo.domain,
+            myshopifyDomain: shopInfo.myshopify_domain,
+            connectedAt: new Date().toISOString()
+          }
         });
       } else {
         await storage.createShopifyStore({
           clientId,
           shopDomain: normalizedDomain,
-          isConnected: 0,
-          metadata: { oauthState: state, initiatedAt: new Date().toISOString() }
+          accessToken,
+          shopName: shopInfo.name,
+          shopEmail: shopInfo.email,
+          shopCurrency: shopInfo.currency,
+          shopPlan: shopInfo.plan_name,
+          isConnected: 1,
+          metadata: { 
+            country: shopInfo.country_code,
+            timezone: shopInfo.timezone,
+            domain: shopInfo.domain,
+            myshopifyDomain: shopInfo.myshopify_domain,
+            connectedAt: new Date().toISOString()
+          }
         });
       }
       
-      // Generate OAuth URL
-      const baseUrl = process.env.REPL_SLUG 
-        ? `https://${process.env.REPL_SLUG}.replit.app`
-        : `http://localhost:5000`;
-      const redirectUri = `${baseUrl}/api/shopify/callback`;
-      
-      const authUrl = generateAuthUrl(normalizedDomain, redirectUri, state);
-      
       res.json({ 
         success: true, 
-        authUrl,
-        message: "Redirect the client to this URL to authorize the connection"
+        message: `Successfully connected to ${shopInfo.name}`,
+        shopInfo: {
+          name: shopInfo.name,
+          email: shopInfo.email,
+          domain: shopInfo.domain,
+          plan: shopInfo.plan_name,
+          currency: shopInfo.currency
+        }
       });
     } catch (error) {
-      console.error("Error initiating Shopify connection:", error);
-      res.status(500).json({ success: false, error: "Failed to initiate connection" });
+      console.error("Error connecting Shopify store:", error);
+      res.status(500).json({ success: false, error: "Failed to connect store" });
     }
   });
   

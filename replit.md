@@ -45,12 +45,14 @@ The system implements session-based authentication using `express-session` and `
 
 ### Platform Integrations
 
--   **Shopify Admin API:** OAuth 2.0 integration with HMAC validation for connecting client Shopify stores. Features include:
+-   **Shopify Admin API:** Direct access token integration for connecting client Shopify stores. Features include:
     - ShopifyClient class with exponential backoff retry logic and rate limit handling
     - Cursor-based pagination for complete data retrieval
     - `getFullAuditData()` method fetching: shop info, all products, all orders (lifetime + 30-day), customers, locations, inventory levels, themes, pages, blogs, articles
     - Comprehensive metrics: lifetime orders/revenue, 30-day orders/revenue, AOV, returning customers
-    - Required environment variables: `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`
+    - Client-facing setup page at `/shopify-setup` with step-by-step instructions for creating custom apps
+    - Required scopes: read_products, read_orders, read_customers, read_inventory, read_locations, read_themes, read_content
+    - Access tokens stored securely in `shopify_stores` table
 -   **Google Analytics 4 (GA4):** OAuth 2.0 integration using Passport.js for secure authentication. Features include:
     - Automatic token refresh (no re-authentication needed)
     - Property discovery via GA4 Admin API

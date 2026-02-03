@@ -2850,6 +2850,7 @@ function ClientsTable() {
   const [editClient, setEditClient] = useState<Client | null>(null);
   const [shopifyConnectClient, setShopifyConnectClient] = useState<Client | null>(null);
   const [shopifyDomain, setShopifyDomain] = useState("");
+  const [shopifyAccessToken, setShopifyAccessToken] = useState("");
   const [formData, setFormData] = useState({
     name: "",
     company: "",
@@ -2878,24 +2879,24 @@ function ClientsTable() {
   const [shopifyError, setShopifyError] = useState<string | null>(null);
   
   const shopifyConnectMutation = useMutation({
-    mutationFn: async ({ clientId, shopDomain }: { clientId: number; shopDomain: string }) => {
+    mutationFn: async ({ clientId, shopDomain, accessToken }: { clientId: number; shopDomain: string; accessToken: string }) => {
       const res = await fetch(`/api/admin/clients/${clientId}/shopify-connect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ shopDomain }),
+        body: JSON.stringify({ shopDomain, accessToken }),
       });
       return res.json();
     },
     onSuccess: (data) => {
-      if (data.success && data.authUrl) {
-        window.open(data.authUrl, "_blank");
+      if (data.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/admin/integrations/shopify"] });
         setShopifyError(null);
+        setShopifyConnectClient(null);
+        setShopifyDomain("");
+        setShopifyAccessToken("");
       } else if (data.error) {
         setShopifyError(data.error);
-        return; // Don't close dialog on error
       }
-      setShopifyConnectClient(null);
-      setShopifyDomain("");
     },
     onError: (error) => {
       setShopifyError(`Connection failed: ${error.message}`);
@@ -3362,8 +3363,8 @@ function ClientsTable() {
       </Dialog>
       
       {/* Shopify Connect Dialog */}
-      <Dialog open={!!shopifyConnectClient} onOpenChange={(open) => !open && setShopifyConnectClient(null)}>
-        <DialogContent>
+      <Dialog open={!!shopifyConnectClient} onOpenChange={(open) => { if (!open) { setShopifyConnectClient(null); setShopifyError(null); setShopifyDomain(""); setShopifyAccessToken(""); } }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5" />
@@ -3376,10 +3377,11 @@ function ClientsTable() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (shopifyConnectClient && shopifyDomain) {
+              if (shopifyConnectClient && shopifyDomain && shopifyAccessToken) {
                 shopifyConnectMutation.mutate({ 
                   clientId: shopifyConnectClient.id, 
-                  shopDomain: shopifyDomain 
+                  shopDomain: shopifyDomain,
+                  accessToken: shopifyAccessToken
                 });
               }
             }}
@@ -3401,6 +3403,21 @@ function ClientsTable() {
                 Enter just the store name, or the full myshopify.com domain
               </p>
             </div>
+            <div>
+              <Label>Admin API Access Token</Label>
+              <Input
+                type="password"
+                value={shopifyAccessToken}
+                onChange={(e) => setShopifyAccessToken(e.target.value)}
+                placeholder="shpat_xxxxxxxxxxxxxxxx"
+                required
+                className="mt-1 font-mono"
+                data-testid="input-shopify-token"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                The client provides this after creating a custom app in their Shopify admin
+              </p>
+            </div>
             {shopifyError && (
               <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-sm">
                 <p className="text-rose-400 flex items-center gap-2">
@@ -3410,16 +3427,18 @@ function ClientsTable() {
               </div>
             )}
             <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
-              <p className="text-blue-300 font-medium">OAuth Flow</p>
+              <p className="text-blue-300 font-medium flex items-center gap-2">
+                <FileText className="w-4 h-4" />
+                Client Setup Instructions
+              </p>
               <p className="text-muted-foreground mt-1">
-                After clicking connect, you'll be redirected to Shopify to authorize access. 
-                This will allow the audit system to verify checkout settings, product data, and more.
+                Send your client to <a href="/shopify-setup" target="_blank" className="text-blue-400 hover:underline">/shopify-setup</a> for step-by-step instructions on creating a custom app and getting the access token.
               </p>
             </div>
             <Button 
               type="submit" 
               className="w-full" 
-              disabled={shopifyConnectMutation.isPending || !shopifyDomain}
+              disabled={shopifyConnectMutation.isPending || !shopifyDomain || !shopifyAccessToken}
               data-testid="btn-submit-shopify-connect"
             >
               {shopifyConnectMutation.isPending ? (
@@ -3429,8 +3448,8 @@ function ClientsTable() {
                 </>
               ) : (
                 <>
-                  <ExternalLink className="w-4 h-4 mr-2" />
-                  Connect to Shopify
+                  <Check className="w-4 h-4 mr-2" />
+                  Connect Store
                 </>
               )}
             </Button>
