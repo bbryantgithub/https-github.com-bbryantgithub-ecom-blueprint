@@ -27,6 +27,56 @@ This document maps available data from GA4 and Shopify integrations to all 32 au
 - totalCustomers, returningCustomers
 - totalInventoryItems
 
+### Shopify Tech Stack Detection (NEW)
+The system now detects installed Shopify apps by analyzing script tags and metafield definitions.
+
+| App Category | Example Apps Detected | Audit Sectors Impacted |
+|--------------|----------------------|------------------------|
+| **SEO** | Plug in SEO, SEO Manager, Smart SEO, SEOAnt | SEO (6) |
+| **Email Marketing** | Klaviyo, Mailchimp, Omnisend, Privy, Drip | CRM & Email (13), Customer Retention (3) |
+| **Reviews** | Judge.me, Loox, Yotpo, Stamped.io, Okendo, Trustpilot | Social Proof (14), Customer Experience (8) |
+| **Upsell/Cross-sell** | FoxKit, Bold Upsell, ReConvert, Candy Rack, AfterSell | CRO (28), Merchandising (7), Checkout (1) |
+| **Discounts** | Ultimate Special Offers, Bold Discounts, Bundle Builder | Offers & Incentives (18), CRO (28) |
+| **Loyalty/Rewards** | Smile.io, LoyaltyLion, Rise.ai, ReferralCandy | Customer Retention (3), Loyalty features |
+| **Chat/Support** | Gorgias, Tidio, Zendesk, Intercom, Crisp, Tawk.to | Customer Support (17), Customer Experience (8) |
+| **Analytics** | Lucky Orange, Hotjar, Microsoft Clarity, Triple Whale | Metrics & Analytics (2), BI & Reporting (19) |
+| **Shipping** | ShipStation, ShipBob, AfterShip, Easyship | Delivery & Returns (10) |
+| **Payments** | Klarna, Afterpay, Sezzle, Affirm, PayPal | Checkout Process (1), Payments |
+| **Subscription** | ReCharge, Bold Subscriptions, Skio, Loop | Advanced E-commerce (22), Retention (3) |
+| **Page Builder** | PageFly, GemPages, Shogun, Zipify Pages | UX & Design (16), CRO (28) |
+| **Popup/Conversion** | Justuno, OptinMonster, Wheelio | CRO (28), Popup features |
+| **Social Proof** | FOMO, Sales Pop, Nudgify, ProveSource | Social Proof (14), CRO (28) |
+| **Search** | Searchanise, Boost Commerce, Algolia | Website Search (12) |
+| **Translation** | Weglot, Langify, Transcy | Internationalization (26) |
+
+### How Tech Stack Impacts Audit Scoring
+
+| If App Detected | Audit Feature | Score Impact |
+|-----------------|---------------|--------------|
+| Klaviyo/Omnisend | Email marketing capability | +2-4 points |
+| Judge.me/Loox | Product reviews present | +3-4 points |
+| FoxKit/Bold | Cross-sell functionality | +2-3 points |
+| Gorgias/Tidio | Live chat support | +2-3 points |
+| ReCharge | Subscription capability | +3-4 points |
+| Klarna/Afterpay | Buy-now-pay-later | +2-3 points |
+| Lucky Orange/Hotjar | Session recording/heatmaps | +2-3 points |
+| PageFly/GemPages | Custom landing pages | +1-2 points |
+| AfterShip | Order tracking | +2-3 points |
+| Weglot | Multi-language support | +3-4 points |
+
+### Missing App Categories = Audit Recommendations
+
+When app category is missing, generate recommendations:
+
+| Missing Category | Recommendation Priority | Suggested Apps |
+|-----------------|------------------------|----------------|
+| Email Marketing | Critical | Klaviyo, Omnisend |
+| Reviews | High | Judge.me, Loox |
+| Chat Support | Medium | Gorgias, Tidio |
+| Upsell/Cross-sell | High | FoxKit, ReConvert |
+| Analytics (beyond GA4) | Medium | Lucky Orange, Hotjar |
+| Loyalty | Medium | Smile.io, LoyaltyLion |
+
 ### GA4 Data (via Data API)
 | Data Type | Fields Available |
 |-----------|------------------|

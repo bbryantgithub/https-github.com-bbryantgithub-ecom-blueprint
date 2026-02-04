@@ -383,6 +383,175 @@ export interface ShopifyInventoryItem {
   shopifyVariantId?: number;
 }
 
+// ==========================================
+// TECH STACK DETECTION TYPES
+// ==========================================
+
+export interface ShopifyScriptTag {
+  id: number;
+  src: string;
+  event: string;
+  created_at: string;
+  display_scope: string;
+}
+
+export interface DetectedApp {
+  name: string;
+  category: AppCategory;
+  confidence: 'high' | 'medium' | 'low';
+  evidence: string;
+  appStoreUrl?: string;
+}
+
+export type AppCategory = 
+  | 'seo'
+  | 'email_marketing'
+  | 'reviews'
+  | 'upsell_cross_sell'
+  | 'discounts_offers'
+  | 'loyalty_rewards'
+  | 'chat_support'
+  | 'analytics'
+  | 'shipping'
+  | 'payments'
+  | 'subscription'
+  | 'page_builder'
+  | 'popup_conversion'
+  | 'social_proof'
+  | 'search'
+  | 'translation'
+  | 'other';
+
+export interface TechStackAnalysis {
+  scriptTags: ShopifyScriptTag[];
+  detectedApps: DetectedApp[];
+  appsByCategory: Record<AppCategory, DetectedApp[]>;
+  summary: {
+    totalAppsDetected: number;
+    categoriesCovered: AppCategory[];
+    missingCategories: AppCategory[];
+  };
+}
+
+// Known app signatures for detection
+const KNOWN_APP_SIGNATURES: { pattern: RegExp; name: string; category: AppCategory; appStoreUrl?: string }[] = [
+  // SEO Apps
+  { pattern: /plug-in-seo|pluginseo/i, name: 'Plug in SEO', category: 'seo', appStoreUrl: 'https://apps.shopify.com/plug-in-seo' },
+  { pattern: /seo-manager|seomanager/i, name: 'SEO Manager', category: 'seo' },
+  { pattern: /smart-seo/i, name: 'Smart SEO', category: 'seo' },
+  { pattern: /seoant/i, name: 'SEOAnt', category: 'seo' },
+  
+  // Email Marketing
+  { pattern: /klaviyo/i, name: 'Klaviyo', category: 'email_marketing', appStoreUrl: 'https://apps.shopify.com/klaviyo-email-marketing' },
+  { pattern: /mailchimp/i, name: 'Mailchimp', category: 'email_marketing' },
+  { pattern: /omnisend/i, name: 'Omnisend', category: 'email_marketing' },
+  { pattern: /privy/i, name: 'Privy', category: 'email_marketing' },
+  { pattern: /sendlane/i, name: 'Sendlane', category: 'email_marketing' },
+  { pattern: /drip\.com/i, name: 'Drip', category: 'email_marketing' },
+  
+  // Reviews
+  { pattern: /judge\.me|judgeme/i, name: 'Judge.me', category: 'reviews', appStoreUrl: 'https://apps.shopify.com/judgeme' },
+  { pattern: /loox/i, name: 'Loox', category: 'reviews' },
+  { pattern: /yotpo/i, name: 'Yotpo', category: 'reviews' },
+  { pattern: /stamped\.io|stamped-io/i, name: 'Stamped.io', category: 'reviews' },
+  { pattern: /okendo/i, name: 'Okendo', category: 'reviews' },
+  { pattern: /reviews\.io/i, name: 'Reviews.io', category: 'reviews' },
+  { pattern: /trustpilot/i, name: 'Trustpilot', category: 'reviews' },
+  { pattern: /fera\.ai|fera-ai/i, name: 'Fera', category: 'reviews' },
+  
+  // Upsell & Cross-sell
+  { pattern: /foxkit|foxecom/i, name: 'FoxKit', category: 'upsell_cross_sell', appStoreUrl: 'https://apps.shopify.com/foxkit' },
+  { pattern: /bold-upsell|boldupsell/i, name: 'Bold Upsell', category: 'upsell_cross_sell' },
+  { pattern: /reconvert/i, name: 'ReConvert', category: 'upsell_cross_sell' },
+  { pattern: /frequently-bought|frequently_bought/i, name: 'Frequently Bought Together', category: 'upsell_cross_sell' },
+  { pattern: /honeycomb/i, name: 'Honeycomb Upsell', category: 'upsell_cross_sell' },
+  { pattern: /candy-rack|candyrack/i, name: 'Candy Rack', category: 'upsell_cross_sell' },
+  { pattern: /zipify|one-click-upsell/i, name: 'Zipify OCU', category: 'upsell_cross_sell' },
+  { pattern: /aftersell/i, name: 'AfterSell', category: 'upsell_cross_sell' },
+  
+  // Discounts & Offers
+  { pattern: /ultimate-special-offers/i, name: 'Ultimate Special Offers', category: 'discounts_offers' },
+  { pattern: /bold-discounts/i, name: 'Bold Discounts', category: 'discounts_offers' },
+  { pattern: /automatic-discount/i, name: 'Automatic Discounts', category: 'discounts_offers' },
+  { pattern: /bundle-builder/i, name: 'Bundle Builder', category: 'discounts_offers' },
+  
+  // Loyalty & Rewards
+  { pattern: /smile\.io|smile-io/i, name: 'Smile.io', category: 'loyalty_rewards', appStoreUrl: 'https://apps.shopify.com/smile-io' },
+  { pattern: /loyaltylion/i, name: 'LoyaltyLion', category: 'loyalty_rewards' },
+  { pattern: /yotpo-loyalty/i, name: 'Yotpo Loyalty', category: 'loyalty_rewards' },
+  { pattern: /rise\.ai|rise-ai/i, name: 'Rise.ai', category: 'loyalty_rewards' },
+  { pattern: /referralcandy/i, name: 'ReferralCandy', category: 'loyalty_rewards' },
+  
+  // Chat & Support
+  { pattern: /gorgias/i, name: 'Gorgias', category: 'chat_support', appStoreUrl: 'https://apps.shopify.com/gorgias' },
+  { pattern: /tidio/i, name: 'Tidio', category: 'chat_support' },
+  { pattern: /zendesk/i, name: 'Zendesk', category: 'chat_support' },
+  { pattern: /intercom/i, name: 'Intercom', category: 'chat_support' },
+  { pattern: /freshdesk/i, name: 'Freshdesk', category: 'chat_support' },
+  { pattern: /crisp/i, name: 'Crisp', category: 'chat_support' },
+  { pattern: /reamaze/i, name: 'Reamaze', category: 'chat_support' },
+  { pattern: /tawk\.to|tawk-to/i, name: 'Tawk.to', category: 'chat_support' },
+  
+  // Analytics
+  { pattern: /lucky-orange|luckyorange/i, name: 'Lucky Orange', category: 'analytics' },
+  { pattern: /hotjar/i, name: 'Hotjar', category: 'analytics' },
+  { pattern: /microsoft-clarity|clarity\.ms/i, name: 'Microsoft Clarity', category: 'analytics' },
+  { pattern: /triple-whale|triplewhale/i, name: 'Triple Whale', category: 'analytics' },
+  { pattern: /lifetimely/i, name: 'Lifetimely', category: 'analytics' },
+  { pattern: /polar-analytics/i, name: 'Polar Analytics', category: 'analytics' },
+  
+  // Shipping
+  { pattern: /shipstation/i, name: 'ShipStation', category: 'shipping' },
+  { pattern: /shipbob/i, name: 'ShipBob', category: 'shipping' },
+  { pattern: /aftership/i, name: 'AfterShip', category: 'shipping' },
+  { pattern: /easyship/i, name: 'Easyship', category: 'shipping' },
+  { pattern: /ordoro/i, name: 'Ordoro', category: 'shipping' },
+  
+  // Payments
+  { pattern: /klarna/i, name: 'Klarna', category: 'payments' },
+  { pattern: /afterpay/i, name: 'Afterpay', category: 'payments' },
+  { pattern: /sezzle/i, name: 'Sezzle', category: 'payments' },
+  { pattern: /affirm/i, name: 'Affirm', category: 'payments' },
+  { pattern: /paypal/i, name: 'PayPal', category: 'payments' },
+  { pattern: /clearpay/i, name: 'Clearpay', category: 'payments' },
+  
+  // Subscriptions
+  { pattern: /recharge/i, name: 'ReCharge', category: 'subscription', appStoreUrl: 'https://apps.shopify.com/subscription-payments' },
+  { pattern: /bold-subscriptions/i, name: 'Bold Subscriptions', category: 'subscription' },
+  { pattern: /skio/i, name: 'Skio', category: 'subscription' },
+  { pattern: /loop-subscriptions/i, name: 'Loop Subscriptions', category: 'subscription' },
+  { pattern: /ordergroove/i, name: 'Ordergroove', category: 'subscription' },
+  
+  // Page Builders
+  { pattern: /pagefly/i, name: 'PageFly', category: 'page_builder', appStoreUrl: 'https://apps.shopify.com/pagefly' },
+  { pattern: /gempages/i, name: 'GemPages', category: 'page_builder' },
+  { pattern: /shogun/i, name: 'Shogun', category: 'page_builder' },
+  { pattern: /zipify-pages/i, name: 'Zipify Pages', category: 'page_builder' },
+  
+  // Popups & Conversion
+  { pattern: /justuno/i, name: 'Justuno', category: 'popup_conversion' },
+  { pattern: /optinmonster/i, name: 'OptinMonster', category: 'popup_conversion' },
+  { pattern: /wheelio|spin-wheel/i, name: 'Wheelio', category: 'popup_conversion' },
+  { pattern: /popup|exit-intent/i, name: 'Popup App', category: 'popup_conversion' },
+  
+  // Social Proof
+  { pattern: /fomo/i, name: 'FOMO', category: 'social_proof' },
+  { pattern: /sales-pop|salespop/i, name: 'Sales Pop', category: 'social_proof' },
+  { pattern: /nudgify/i, name: 'Nudgify', category: 'social_proof' },
+  { pattern: /provesource/i, name: 'ProveSource', category: 'social_proof' },
+  
+  // Search
+  { pattern: /searchanise/i, name: 'Searchanise', category: 'search' },
+  { pattern: /boost-commerce|boostcommerce/i, name: 'Boost Commerce', category: 'search' },
+  { pattern: /algolia/i, name: 'Algolia', category: 'search' },
+  { pattern: /instant-search/i, name: 'Instant Search+', category: 'search' },
+  
+  // Translation
+  { pattern: /weglot/i, name: 'Weglot', category: 'translation' },
+  { pattern: /langify/i, name: 'Langify', category: 'translation' },
+  { pattern: /transcy/i, name: 'Transcy', category: 'translation' },
+];
+
 export interface ShopifyAuditData {
   shop: ShopifyShopInfo;
   products: ShopifyProduct[];
@@ -395,6 +564,7 @@ export interface ShopifyAuditData {
   blogs: ShopifyBlog[];
   articles: ShopifyArticle[];
   inventoryLevels: ShopifyInventoryLevel[];
+  techStack?: TechStackAnalysis;
   metrics: {
     totalProducts: number;
     activeProducts: number;
@@ -916,17 +1086,133 @@ export class ShopifyClient {
     }
   }
 
+  // ==========================================
+  // TECH STACK DETECTION METHODS
+  // ==========================================
+
+  async getScriptTags(): Promise<ShopifyScriptTag[]> {
+    try {
+      const response = await this.request('/script_tags.json') as { script_tags: ShopifyScriptTag[] };
+      return response.script_tags || [];
+    } catch (error) {
+      console.log('Could not fetch script tags (may need scope):', error);
+      return [];
+    }
+  }
+
+  async getMetafieldDefinitions(): Promise<{ namespace: string; key: string; ownerType: string }[]> {
+    try {
+      const query = `{
+        metafieldDefinitions(first: 100, ownerType: SHOP) {
+          edges {
+            node {
+              namespace
+              key
+              ownerType
+            }
+          }
+        }
+      }`;
+      
+      const res = await fetch(`${this.baseUrl}/graphql.json`, {
+        method: 'POST',
+        headers: {
+          'X-Shopify-Access-Token': this.accessToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      });
+      
+      if (!res.ok) return [];
+      
+      const response = await res.json();
+      return response.data?.metafieldDefinitions?.edges?.map((e: any) => e.node) || [];
+    } catch {
+      return [];
+    }
+  }
+
+  async analyzeTechStack(): Promise<TechStackAnalysis> {
+    console.log(`Analyzing tech stack for ${this.shopDomain}...`);
+    
+    const scriptTags = await this.getScriptTags();
+    const detectedApps: DetectedApp[] = [];
+    const seenApps = new Set<string>();
+    
+    // Analyze script tags for known app signatures
+    for (const script of scriptTags) {
+      for (const sig of KNOWN_APP_SIGNATURES) {
+        if (sig.pattern.test(script.src) && !seenApps.has(sig.name)) {
+          seenApps.add(sig.name);
+          detectedApps.push({
+            name: sig.name,
+            category: sig.category,
+            confidence: 'high',
+            evidence: `Script tag: ${script.src}`,
+            appStoreUrl: sig.appStoreUrl,
+          });
+        }
+      }
+    }
+    
+    // Try to get metafield definitions (some apps create these)
+    const metafields = await this.getMetafieldDefinitions();
+    for (const mf of metafields) {
+      for (const sig of KNOWN_APP_SIGNATURES) {
+        if (sig.pattern.test(mf.namespace) && !seenApps.has(sig.name)) {
+          seenApps.add(sig.name);
+          detectedApps.push({
+            name: sig.name,
+            category: sig.category,
+            confidence: 'medium',
+            evidence: `Metafield namespace: ${mf.namespace}`,
+            appStoreUrl: sig.appStoreUrl,
+          });
+        }
+      }
+    }
+    
+    // Group by category
+    const allCategories: AppCategory[] = [
+      'seo', 'email_marketing', 'reviews', 'upsell_cross_sell', 'discounts_offers',
+      'loyalty_rewards', 'chat_support', 'analytics', 'shipping', 'payments',
+      'subscription', 'page_builder', 'popup_conversion', 'social_proof', 'search', 'translation', 'other'
+    ];
+    
+    const appsByCategory = {} as Record<AppCategory, DetectedApp[]>;
+    for (const cat of allCategories) {
+      appsByCategory[cat] = detectedApps.filter(a => a.category === cat);
+    }
+    
+    const categoriesCovered = allCategories.filter(cat => appsByCategory[cat].length > 0);
+    const missingCategories = allCategories.filter(cat => appsByCategory[cat].length === 0);
+    
+    console.log(`Tech stack analysis complete: ${detectedApps.length} apps detected across ${categoriesCovered.length} categories`);
+    
+    return {
+      scriptTags,
+      detectedApps,
+      appsByCategory,
+      summary: {
+        totalAppsDetected: detectedApps.length,
+        categoriesCovered,
+        missingCategories,
+      },
+    };
+  }
+
   async getFullAuditData(): Promise<ShopifyAuditData> {
     console.log(`Fetching full audit data for ${this.shopDomain}...`);
     const startTime = Date.now();
     
-    const [shop, products, locations, themes, pages, blogs] = await Promise.all([
+    const [shop, products, locations, themes, pages, blogs, techStack] = await Promise.all([
       this.getShop(),
       this.getAllProducts(),
       this.getLocations(),
       this.getThemes(),
       this.getPages(),
       this.getBlogs(),
+      this.analyzeTechStack(),
     ]);
     
     const thirtyDaysAgo = new Date();
@@ -971,6 +1257,7 @@ export class ShopifyClient {
       blogs,
       articles,
       inventoryLevels,
+      techStack,
       metrics: {
         totalProducts: products.length,
         activeProducts: activeProducts.length,
