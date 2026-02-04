@@ -31,6 +31,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Switch } from "@/components/ui/switch";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { 
   Users, 
   Mail, 
@@ -6881,6 +6882,329 @@ type CodeQualityScore = {
   createdAt: string;
 };
 
+function DataVerificationPanel() {
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [verificationData, setVerificationData] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: clientsData } = useQuery({
+    queryKey: ["/api/admin/clients"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/clients", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch clients");
+      return res.json();
+    },
+  });
+
+  const { data: summaryData, isLoading: summaryLoading } = useQuery({
+    queryKey: ["/api/admin/integrations/verification-summary"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/verification-summary", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch summary");
+      return res.json();
+    },
+  });
+
+  const clients = clientsData?.clients || [];
+  const summary = summaryData?.summary || [];
+
+  const verifyClient = async () => {
+    if (!selectedClientId) return;
+    
+    setIsLoading(true);
+    setError(null);
+    setVerificationData(null);
+    
+    try {
+      const res = await fetch(`/api/admin/clients/${selectedClientId}/data-verification`, {
+        credentials: "include"
+      });
+      const data = await res.json();
+      
+      if (!res.ok || !data.success) {
+        setError(data.error || "Verification failed");
+      } else {
+        setVerificationData(data);
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to verify data");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-white">Integration Data Verification</h2>
+          <p className="text-gray-400 text-sm mt-1">
+            Verify that GA4 and Shopify data is flowing correctly into client audits
+          </p>
+        </div>
+      </div>
+
+      {/* Summary Table */}
+      <Card className="bg-gray-900/50 border-gray-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-white text-lg">Client Integration Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {summaryLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-gray-800">
+                  <TableHead className="text-gray-400">Client</TableHead>
+                  <TableHead className="text-gray-400">Company</TableHead>
+                  <TableHead className="text-gray-400">Shopify</TableHead>
+                  <TableHead className="text-gray-400">GA4</TableHead>
+                  <TableHead className="text-gray-400">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {summary.map((item: any) => (
+                  <TableRow key={item.clientId} className="border-gray-800">
+                    <TableCell className="text-white font-medium">{item.clientName}</TableCell>
+                    <TableCell className="text-gray-300">{item.company}</TableCell>
+                    <TableCell>
+                      {item.shopify.connected ? (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <span className="text-green-400 text-sm">{item.shopify.storeName}</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <XCircle className="w-4 h-4 text-gray-500" />
+                          <span className="text-gray-500 text-sm">Not connected</span>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {item.ga4.connected ? (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle className="w-4 h-4 text-green-500" />
+                          <span className="text-green-400 text-sm">{item.ga4.propertyName?.substring(0, 25)}...</span>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <XCircle className="w-4 h-4 text-gray-500" />
+                          <span className="text-gray-500 text-sm">Not connected</span>
+                        </div>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setSelectedClientId(String(item.clientId));
+                          setTimeout(verifyClient, 100);
+                        }}
+                        className="border-gray-700 text-gray-300 hover:bg-gray-800"
+                      >
+                        Verify
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Detailed Verification */}
+      <Card className="bg-gray-900/50 border-gray-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-white text-lg">Detailed Data Verification</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-4">
+            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+              <SelectTrigger className="w-64 bg-gray-800 border-gray-700 text-white">
+                <SelectValue placeholder="Select a client" />
+              </SelectTrigger>
+              <SelectContent className="bg-gray-800 border-gray-700">
+                {clients.map((client: any) => (
+                  <SelectItem key={client.id} value={String(client.id)} className="text-white">
+                    {client.name} - {client.company}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button 
+              onClick={verifyClient} 
+              disabled={!selectedClientId || isLoading}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2" />
+                  Verify Data
+                </>
+              )}
+            </Button>
+          </div>
+
+          {error && (
+            <div className="p-4 bg-red-900/30 border border-red-800 rounded-lg">
+              <p className="text-red-400">{error}</p>
+            </div>
+          )}
+
+          {verificationData && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+              {/* Shopify Card */}
+              <Card className={`border ${verificationData.shopify.connected ? 'border-green-800 bg-green-900/10' : 'border-gray-800 bg-gray-900/30'}`}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <ShoppingBag className="w-5 h-5 text-green-500" />
+                    <span className="text-white">Shopify Integration</span>
+                    {verificationData.shopify.connected ? (
+                      <Badge className="bg-green-600 text-white ml-2">Connected</Badge>
+                    ) : (
+                      <Badge className="bg-gray-600 text-white ml-2">Not Connected</Badge>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {verificationData.shopify.connected ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-gray-400">Store Name</p>
+                          <p className="text-white font-medium">{verificationData.shopify.sampleData?.shopName || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Currency</p>
+                          <p className="text-white font-medium">{verificationData.shopify.sampleData?.currency || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Products</p>
+                          <p className="text-white font-medium">{verificationData.shopify.sampleData?.productCount?.toLocaleString() || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Orders (30 days)</p>
+                          <p className="text-white font-medium">{verificationData.shopify.sampleData?.recentOrderCount?.toLocaleString() || 'N/A'}</p>
+                        </div>
+                      </div>
+                      {verificationData.shopify.error && (
+                        <div className="p-2 bg-red-900/30 rounded text-red-400 text-sm">
+                          {verificationData.shopify.error}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-gray-400 text-sm">
+                      No Shopify store connected to this client. Connect via the Clients tab.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* GA4 Card */}
+              <Card className={`border ${verificationData.ga4.connected ? 'border-blue-800 bg-blue-900/10' : 'border-gray-800 bg-gray-900/30'}`}>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <BarChart3 className="w-5 h-5 text-blue-500" />
+                    <span className="text-white">GA4 Integration</span>
+                    {verificationData.ga4.connected ? (
+                      <Badge className="bg-blue-600 text-white ml-2">Connected</Badge>
+                    ) : (
+                      <Badge className="bg-gray-600 text-white ml-2">Not Connected</Badge>
+                    )}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {verificationData.ga4.connected ? (
+                    <>
+                      <div className="grid grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <p className="text-gray-400">Property</p>
+                          <p className="text-white font-medium">{verificationData.ga4.property?.propertyName?.substring(0, 20) || 'N/A'}...</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Users (30 days)</p>
+                          <p className="text-white font-medium">{verificationData.ga4.analytics?.totalUsers?.toLocaleString() || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Sessions</p>
+                          <p className="text-white font-medium">{verificationData.ga4.analytics?.totalSessions?.toLocaleString() || 'N/A'}</p>
+                        </div>
+                        <div>
+                          <p className="text-gray-400">Conversions</p>
+                          <p className="text-white font-medium">{verificationData.ga4.analytics?.conversions?.toLocaleString() || 'N/A'}</p>
+                        </div>
+                        <div className="col-span-2">
+                          <p className="text-gray-400">Revenue</p>
+                          <p className="text-white font-medium text-lg">R{verificationData.ga4.analytics?.revenue?.toLocaleString() || '0'}</p>
+                        </div>
+                      </div>
+                      {verificationData.ga4.error && (
+                        <div className="p-2 bg-red-900/30 rounded text-red-400 text-sm">
+                          {verificationData.ga4.error}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-gray-400 text-sm">
+                      No GA4 property connected to this client. Connect via the Clients tab.
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {/* Audit Usage Details */}
+          {verificationData?.auditUsage && (
+            <Card className="border-gray-800 bg-gray-900/30 mt-4">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-white text-lg">Data Usage in Audits</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex gap-4 mb-4">
+                  <div className={`px-4 py-2 rounded-lg ${verificationData.auditUsage.shopifyDataUsed ? 'bg-green-900/30 border border-green-800' : 'bg-gray-800 border border-gray-700'}`}>
+                    <span className={verificationData.auditUsage.shopifyDataUsed ? 'text-green-400' : 'text-gray-500'}>
+                      Shopify: {verificationData.auditUsage.shopifyDataUsed ? 'Active' : 'Not in use'}
+                    </span>
+                  </div>
+                  <div className={`px-4 py-2 rounded-lg ${verificationData.auditUsage.ga4DataUsed ? 'bg-blue-900/30 border border-blue-800' : 'bg-gray-800 border border-gray-700'}`}>
+                    <span className={verificationData.auditUsage.ga4DataUsed ? 'text-blue-400' : 'text-gray-500'}>
+                      GA4: {verificationData.auditUsage.ga4DataUsed ? 'Active' : 'Not in use'}
+                    </span>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {verificationData.auditUsage.details.map((detail: string, idx: number) => (
+                    <div key={idx} className="flex items-start gap-2 text-sm">
+                      <CheckCircle className="w-4 h-4 text-green-500 mt-0.5 flex-shrink-0" />
+                      <span className="text-gray-300">{detail}</span>
+                    </div>
+                  ))}
+                  {verificationData.auditUsage.details.length === 0 && (
+                    <p className="text-gray-500 text-sm">No integration data currently in use for audits</p>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function CodeReviewPanel() {
   const queryClient = useQueryClient();
   const [selectedClientId, setSelectedClientId] = useState<string>("");
@@ -8051,6 +8375,10 @@ export default function AdminPage() {
               <Code className="w-4 h-4" />
               Code Review
             </TabsTrigger>
+            <TabsTrigger value="data-verification" className="flex items-center gap-2" data-testid="tab-data-verification">
+              <Database className="w-4 h-4" />
+              Data Verify
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -8121,6 +8449,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <CodeReviewPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="data-verification">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <DataVerificationPanel />
               </CardContent>
             </Card>
           </TabsContent>

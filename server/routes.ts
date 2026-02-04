@@ -4986,6 +4986,200 @@ export async function registerRoutes(
   });
 
   // ========================================
+  // DATA VERIFICATION - Check integrations data
+  // ========================================
+
+  // Comprehensive data verification for a client
+  app.get("/api/admin/clients/:clientId/data-verification", requireAdmin, async (req, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const client = await storage.getClient(clientId);
+      
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      const result: {
+        client: typeof client;
+        shopify: {
+          connected: boolean;
+          store?: any;
+          verification?: any;
+          sampleData?: any;
+          error?: string;
+        };
+        ga4: {
+          connected: boolean;
+          property?: any;
+          analytics?: any;
+          error?: string;
+        };
+        auditUsage: {
+          shopifyDataUsed: boolean;
+          ga4DataUsed: boolean;
+          details: string[];
+        };
+      } = {
+        client,
+        shopify: { connected: false },
+        ga4: { connected: false },
+        auditUsage: { shopifyDataUsed: false, ga4DataUsed: false, details: [] }
+      };
+
+      // Check Shopify connection
+      const shopifyStores = await storage.getShopifyStoresByClient(clientId);
+      const shopifyStore = shopifyStores.length > 0 ? shopifyStores[0] : null;
+      if (shopifyStore && shopifyStore.accessToken) {
+        result.shopify.connected = true;
+        result.shopify.store = {
+          id: shopifyStore.id,
+          shopDomain: shopifyStore.shopDomain,
+          shopName: shopifyStore.shopName,
+          shopEmail: shopifyStore.shopEmail,
+          shopPlan: shopifyStore.shopPlan,
+          shopCurrency: shopifyStore.shopCurrency,
+          isConnected: shopifyStore.isConnected,
+          lastSyncAt: shopifyStore.lastSyncAt
+        };
+
+        try {
+          const { getShopInfo, getProductCount, getOrderCount, getThemeInfo, verifyGuestCheckout } = await import("./integrations/shopify");
+          
+          const [shopInfo, productCount, orderCount, themeInfo, guestCheckout] = await Promise.all([
+            getShopInfo(shopifyStore.shopDomain, shopifyStore.accessToken),
+            getProductCount(shopifyStore.shopDomain, shopifyStore.accessToken),
+            getOrderCount(shopifyStore.shopDomain, shopifyStore.accessToken, 30),
+            getThemeInfo(shopifyStore.shopDomain, shopifyStore.accessToken),
+            verifyGuestCheckout(shopifyStore.shopDomain, shopifyStore.accessToken)
+          ]);
+
+          result.shopify.verification = {
+            shopInfo,
+            productCount,
+            orderCount30Days: orderCount,
+            activeTheme: themeInfo,
+            guestCheckoutEnabled: guestCheckout
+          };
+
+          result.shopify.sampleData = {
+            shopName: shopInfo?.name,
+            currency: shopInfo?.currency,
+            plan: shopInfo?.plan_name,
+            productCount,
+            recentOrderCount: orderCount,
+            hasTheme: !!themeInfo
+          };
+
+          result.auditUsage.shopifyDataUsed = true;
+          result.auditUsage.details.push(
+            `Shopify: ${productCount} products available for inventory audit`,
+            `Shopify: ${orderCount} orders (30 days) for revenue analysis`,
+            `Shopify: Guest checkout ${guestCheckout ? 'enabled' : 'disabled'} detected`,
+            `Shopify: Theme "${themeInfo?.name || 'Unknown'}" available for UX audit`
+          );
+        } catch (error: any) {
+          result.shopify.error = error.message || "Failed to fetch Shopify data";
+        }
+      }
+
+      // Check GA4 connection
+      const ga4Properties = await storage.getGa4PropertiesByClient(clientId);
+      const ga4Property = ga4Properties.length > 0 ? ga4Properties[0] : null;
+      if (ga4Property) {
+        result.ga4.connected = true;
+        result.ga4.property = {
+          id: ga4Property.id,
+          propertyId: ga4Property.propertyId,
+          propertyName: ga4Property.propertyName,
+          isConnected: ga4Property.isConnected,
+          lastSyncAt: ga4Property.lastSyncAt
+        };
+
+        try {
+          const metadata = ga4Property.metadata as { connectedEmail?: string } | null;
+          const connectedEmail = metadata?.connectedEmail || ga4Property.serviceAccountEmail;
+
+          if (connectedEmail) {
+            const accessToken = await getValidOAuthToken(connectedEmail);
+            
+            if (accessToken) {
+              const { getGA4ClientForProperty, getClientAnalytics } = await import("./ga4");
+              const client = await getGA4ClientForProperty(ga4Property.propertyId, connectedEmail);
+              
+              if (client) {
+                const analytics = await getClientAnalytics(client, ga4Property.propertyId, "30daysAgo", "today", "global");
+                
+                result.ga4.analytics = {
+                  totalUsers: analytics.totalUsers,
+                  totalSessions: analytics.totalSessions,
+                  conversions: analytics.conversions,
+                  revenue: analytics.revenue,
+                  topChannels: analytics.channelBreakdown?.slice(0, 3).map(c => c.channel) || []
+                };
+
+                result.auditUsage.ga4DataUsed = true;
+                result.auditUsage.details.push(
+                  `GA4: ${analytics.totalUsers.toLocaleString()} users (30 days) for traffic analysis`,
+                  `GA4: ${analytics.totalSessions.toLocaleString()} sessions for engagement metrics`,
+                  `GA4: ${analytics.conversions.toLocaleString()} conversions for funnel audit`,
+                  `GA4: R${analytics.revenue.toLocaleString()} revenue tracked`,
+                  `GA4: Top channels: ${analytics.channelBreakdown?.slice(0, 3).map(c => c.channel).join(', ') || 'N/A'}`
+                );
+              }
+            } else {
+              result.ga4.error = "OAuth token expired - reconnect Google account";
+            }
+          } else {
+            result.ga4.error = "No OAuth email configured";
+          }
+        } catch (error: any) {
+          result.ga4.error = error.message || "Failed to fetch GA4 data";
+        }
+      }
+
+      res.json({ success: true, ...result });
+    } catch (error) {
+      console.error("Error in data verification:", error);
+      res.status(500).json({ success: false, error: "Failed to verify integration data" });
+    }
+  });
+
+  // Quick status check for all clients' integrations
+  app.get("/api/admin/integrations/verification-summary", requireAdmin, async (req, res) => {
+    try {
+      const clients = await storage.getAllClients();
+      const shopifyStores = await storage.getAllShopifyStores();
+      const ga4Properties = await storage.getAllGa4Properties();
+
+      const summary = clients.map((client: any) => {
+        const shopifyStore = shopifyStores.find(s => s.clientId === client.id);
+        const ga4Property = ga4Properties.find(p => p.clientId === client.id);
+
+        return {
+          clientId: client.id,
+          clientName: client.name,
+          company: client.company,
+          shopify: {
+            connected: !!(shopifyStore && shopifyStore.isConnected),
+            storeName: shopifyStore?.shopName || null,
+            lastSync: shopifyStore?.lastSyncAt || null
+          },
+          ga4: {
+            connected: !!(ga4Property && ga4Property.isConnected),
+            propertyName: ga4Property?.propertyName || null,
+            lastSync: ga4Property?.lastSyncAt || null
+          }
+        };
+      });
+
+      res.json({ success: true, summary });
+    } catch (error) {
+      console.error("Error fetching verification summary:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch summary" });
+    }
+  });
+
+  // ========================================
   // GOOGLE OAUTH INTEGRATION ROUTES (GA4)
   // ========================================
 
