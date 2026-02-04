@@ -429,3 +429,92 @@ Example auto-finding:
   "impact": "Enables all visitors to purchase without account creation"
 }
 ```
+
+---
+
+## Computed Audit Insights (NEW)
+
+The system now computes the following additional insights from raw data:
+
+### Product Quality Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| Products with images | Count of products with at least 1 image | UX/Design scoring |
+| Average images per product | Total images / products | Merchandising quality |
+| Products with alt text | Products where images have alt text | SEO + Accessibility |
+| Products with short titles | Titles < 20 chars | SEO scoring |
+| Products with long descriptions | Body HTML > 100 chars | Content quality |
+| Products with variants | Variant count > 1 | Merchandising complexity |
+| Products with tags | Has tags array | SEO + filtering |
+
+### Discount & Offers Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| Orders with discounts | Orders containing discount codes | Promotion effectiveness |
+| Discount usage rate | % of orders with discounts | Offers & Incentives scoring |
+| Average discount amount | Sum of discounts / count | Revenue impact |
+| Top discount codes | Most used codes + revenue | Strategy analysis |
+| Unique discount codes | Count of unique codes used | Variety analysis |
+
+### Customer Health Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| New customers | orders_count = 1 | Acquisition analysis |
+| Returning customers | orders_count > 1 | Retention scoring |
+| VIP customers | total_spent > R5000 | Loyalty potential |
+| Email opt-in rate | accepts_marketing % | CRM scoring |
+| Verified emails | verified_email % | Email deliverability |
+| Customer LTV | Total spent / customers | Revenue potential |
+| Orders per customer | Total orders / customers | Retention metric |
+
+### Fulfillment & Operations Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| Fulfillment rate | Fulfilled / total orders % | Operations scoring |
+| Refund rate | Refunded orders % | Quality/trust issues |
+| Cancellation rate | Cancelled orders % | UX/trust issues |
+| Unfulfilled orders | Pending fulfillment count | Operational health |
+
+### Content Compliance Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| Has Privacy Policy | Page with "privacy" in handle/title | Legal compliance |
+| Has Terms of Service | Page with "terms" in handle/title | Legal compliance |
+| Has About page | Page with "about" in handle/title | Trust signals |
+| Has Contact page | Page with "contact" in handle/title | Customer support |
+| Has FAQ page | Page with "faq" in handle/title | Self-service support |
+| Has Shipping page | Page with "shipping" in handle/title | Transparency |
+| Has Returns page | Page with "return" in handle/title | Trust signals |
+| Blog frequency | Posts per month calculation | Content marketing |
+
+### Inventory Health Insights
+| Insight | Calculation | Audit Use |
+|---------|-------------|-----------|
+| Out of stock products | Available = 0 | Revenue loss risk |
+| Low stock products | Available < 10 | Replenishment alerts |
+| Overstocked products | Available > 100 | Capital tied up |
+| Stock health score | % healthy stock level | Inventory management |
+
+### Auto-Generated Recommendations
+Based on insights, the system generates prioritized recommendations:
+- Missing required pages (Privacy Policy, Terms)
+- Low email opt-in rates
+- High refund rates
+- Out of stock inventory
+- Missing app categories (reviews, email marketing, etc.)
+- Low product image coverage
+- Inactive blog
+
+---
+
+## Summary: Total Data Points Available
+
+| Source | Data Points | Auto-Detect Ready |
+|--------|-------------|-------------------|
+| Shopify Core Data | 12 object types | ✅ |
+| Shopify Tech Stack | 70+ apps, 16 categories | ✅ |
+| Shopify Computed Insights | 40+ metrics | ✅ |
+| GA4 Analytics | 15+ report types | ✅ |
+| Combined Insights | 10+ cross-platform metrics | ✅ |
+
+**Total: 100+ data points for audit automation**

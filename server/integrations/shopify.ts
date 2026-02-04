@@ -552,6 +552,86 @@ const KNOWN_APP_SIGNATURES: { pattern: RegExp; name: string; category: AppCatego
   { pattern: /transcy/i, name: 'Transcy', category: 'translation' },
 ];
 
+// ==========================================
+// EXTENDED AUDIT INSIGHTS
+// ==========================================
+
+export interface ProductQualityInsights {
+  productsWithImages: number;
+  productsWithoutImages: number;
+  averageImagesPerProduct: number;
+  productsWithMultipleImages: number;
+  productsWithAltText: number;
+  productsWithShortTitles: number; // < 20 chars
+  productsWithLongDescriptions: number; // > 100 chars
+  productsWithVariants: number;
+  productsWithTags: number;
+}
+
+export interface DiscountInsights {
+  ordersWithDiscounts: number;
+  discountUsageRate: number; // percentage
+  averageDiscountAmount: number;
+  averageDiscountPercent: number;
+  uniqueDiscountCodes: string[];
+  topDiscountCodes: { code: string; count: number; revenue: number }[];
+}
+
+export interface CustomerInsights {
+  newCustomers: number; // orders_count = 1
+  returningCustomers: number; // orders_count > 1
+  vipCustomers: number; // total_spent > threshold
+  atRiskCustomers: number; // no order in 90+ days
+  emailMarketingOptIn: number;
+  emailMarketingOptInRate: number;
+  verifiedEmails: number;
+  averageOrdersPerCustomer: number;
+  customerLifetimeValue: number;
+}
+
+export interface FulfillmentInsights {
+  fulfilledOrders: number;
+  unfulfilledOrders: number;
+  partiallyFulfilledOrders: number;
+  fulfillmentRate: number;
+  refundedOrders: number;
+  refundRate: number;
+  cancelledOrders: number;
+  cancellationRate: number;
+}
+
+export interface ContentInsights {
+  totalPages: number;
+  publishedPages: number;
+  hasPrivacyPolicy: boolean;
+  hasTermsOfService: boolean;
+  hasAboutPage: boolean;
+  hasContactPage: boolean;
+  hasFAQPage: boolean;
+  hasShippingPage: boolean;
+  hasReturnsPage: boolean;
+  totalBlogPosts: number;
+  recentBlogPosts: number; // last 30 days
+  blogPostFrequency: string; // e.g., "weekly", "monthly", "inactive"
+}
+
+export interface InventoryInsights {
+  outOfStockProducts: number;
+  lowStockProducts: number; // < 10 units
+  overstockedProducts: number; // > 100 units
+  stockHealthScore: number; // 0-100
+}
+
+export interface ShopifyAuditInsights {
+  productQuality: ProductQualityInsights;
+  discounts: DiscountInsights;
+  customers: CustomerInsights;
+  fulfillment: FulfillmentInsights;
+  content: ContentInsights;
+  inventory: InventoryInsights;
+  recommendations: string[];
+}
+
 export interface ShopifyAuditData {
   shop: ShopifyShopInfo;
   products: ShopifyProduct[];
@@ -565,6 +645,7 @@ export interface ShopifyAuditData {
   articles: ShopifyArticle[];
   inventoryLevels: ShopifyInventoryLevel[];
   techStack?: TechStackAnalysis;
+  insights?: ShopifyAuditInsights;
   metrics: {
     totalProducts: number;
     activeProducts: number;
@@ -1201,6 +1282,201 @@ export class ShopifyClient {
     };
   }
 
+  computeAuditInsights(
+    products: ShopifyProduct[],
+    orders: ShopifyOrder[],
+    customers: ShopifyCustomer[],
+    pages: ShopifyPage[],
+    articles: ShopifyArticle[],
+    inventoryLevels: ShopifyInventoryLevel[],
+    techStack: TechStackAnalysis
+  ): ShopifyAuditInsights {
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const ninetyDaysAgo = new Date();
+    ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
+
+    // Product Quality Insights
+    const productsWithImages = products.filter(p => p.images && p.images.length > 0).length;
+    const totalImages = products.reduce((sum, p) => sum + (p.images?.length || 0), 0);
+    const productQuality: ProductQualityInsights = {
+      productsWithImages,
+      productsWithoutImages: products.length - productsWithImages,
+      averageImagesPerProduct: products.length > 0 ? totalImages / products.length : 0,
+      productsWithMultipleImages: products.filter(p => (p.images?.length || 0) > 1).length,
+      productsWithAltText: products.filter(p => p.images?.some(img => img.alt && img.alt.length > 0)).length,
+      productsWithShortTitles: products.filter(p => (p.title?.length || 0) < 20).length,
+      productsWithLongDescriptions: products.filter(p => (p.body_html?.length || 0) > 100).length,
+      productsWithVariants: products.filter(p => (p.variants?.length || 0) > 1).length,
+      productsWithTags: products.filter(p => p.tags && p.tags.length > 0).length,
+    };
+
+    // Discount Insights
+    const ordersWithDiscounts = orders.filter(o => 
+      o.discount_codes && o.discount_codes.length > 0
+    );
+    const discountCounts: Record<string, { count: number; revenue: number }> = {};
+    let totalDiscountAmount = 0;
+    
+    for (const order of ordersWithDiscounts) {
+      for (const dc of (order.discount_codes || [])) {
+        const code = dc.code || 'Unknown';
+        if (!discountCounts[code]) {
+          discountCounts[code] = { count: 0, revenue: 0 };
+        }
+        discountCounts[code].count++;
+        discountCounts[code].revenue += parseFloat(order.total_price || '0');
+        totalDiscountAmount += parseFloat(dc.amount || '0');
+      }
+    }
+    
+    const topDiscountCodes = Object.entries(discountCounts)
+      .map(([code, data]) => ({ code, ...data }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
+    const totalOrderValue = orders.reduce((sum, o) => sum + parseFloat(o.total_price || '0'), 0);
+    const discountInsights: DiscountInsights = {
+      ordersWithDiscounts: ordersWithDiscounts.length,
+      discountUsageRate: orders.length > 0 ? (ordersWithDiscounts.length / orders.length) * 100 : 0,
+      averageDiscountAmount: ordersWithDiscounts.length > 0 ? totalDiscountAmount / ordersWithDiscounts.length : 0,
+      averageDiscountPercent: totalOrderValue > 0 ? (totalDiscountAmount / totalOrderValue) * 100 : 0,
+      uniqueDiscountCodes: Object.keys(discountCounts),
+      topDiscountCodes,
+    };
+
+    // Customer Insights
+    const newCustomers = customers.filter(c => (c.orders_count || 0) === 1).length;
+    const returningCustomers = customers.filter(c => (c.orders_count || 0) > 1).length;
+    const vipThreshold = 5000; // R5000 VIP threshold
+    const vipCustomers = customers.filter(c => parseFloat(c.total_spent || '0') > vipThreshold).length;
+    const emailOptIn = customers.filter(c => c.accepts_marketing).length;
+    const verifiedEmails = customers.filter(c => c.verified_email).length;
+    const totalSpent = customers.reduce((sum, c) => sum + parseFloat(c.total_spent || '0'), 0);
+    const totalOrders = customers.reduce((sum, c) => sum + (c.orders_count || 0), 0);
+    
+    const customerInsights: CustomerInsights = {
+      newCustomers,
+      returningCustomers,
+      vipCustomers,
+      atRiskCustomers: 0, // Would need last_order_date to calculate
+      emailMarketingOptIn: emailOptIn,
+      emailMarketingOptInRate: customers.length > 0 ? (emailOptIn / customers.length) * 100 : 0,
+      verifiedEmails,
+      averageOrdersPerCustomer: customers.length > 0 ? totalOrders / customers.length : 0,
+      customerLifetimeValue: customers.length > 0 ? totalSpent / customers.length : 0,
+    };
+
+    // Fulfillment Insights
+    const fulfilledOrders = orders.filter(o => o.fulfillment_status === 'fulfilled').length;
+    const unfulfilledOrders = orders.filter(o => !o.fulfillment_status || o.fulfillment_status === 'unfulfilled').length;
+    const partiallyFulfilled = orders.filter(o => o.fulfillment_status === 'partial').length;
+    const refundedOrders = orders.filter(o => o.financial_status === 'refunded' || o.financial_status === 'partially_refunded').length;
+    const cancelledOrders = orders.filter(o => o.cancelled_at).length;
+    
+    const fulfillmentInsights: FulfillmentInsights = {
+      fulfilledOrders,
+      unfulfilledOrders,
+      partiallyFulfilledOrders: partiallyFulfilled,
+      fulfillmentRate: orders.length > 0 ? (fulfilledOrders / orders.length) * 100 : 0,
+      refundedOrders,
+      refundRate: orders.length > 0 ? (refundedOrders / orders.length) * 100 : 0,
+      cancelledOrders,
+      cancellationRate: orders.length > 0 ? (cancelledOrders / orders.length) * 100 : 0,
+    };
+
+    // Content Insights
+    const pageHandles = pages.map(p => (p.handle || '').toLowerCase());
+    const pageTitles = pages.map(p => (p.title || '').toLowerCase());
+    const allPageText = [...pageHandles, ...pageTitles];
+    
+    const hasPage = (keywords: string[]) => 
+      allPageText.some(text => keywords.some(kw => text.includes(kw)));
+
+    const recentArticles = articles.filter(a => 
+      a.published_at && new Date(a.published_at) >= thirtyDaysAgo
+    ).length;
+    
+    let blogFrequency = 'inactive';
+    if (recentArticles >= 4) blogFrequency = 'weekly';
+    else if (recentArticles >= 1) blogFrequency = 'monthly';
+    else if (articles.length > 0) blogFrequency = 'sporadic';
+
+    const contentInsights: ContentInsights = {
+      totalPages: pages.length,
+      publishedPages: pages.filter(p => p.published_at).length,
+      hasPrivacyPolicy: hasPage(['privacy', 'privacypolicy', 'privacy-policy']),
+      hasTermsOfService: hasPage(['terms', 'tos', 'terms-of-service', 'terms-and-conditions']),
+      hasAboutPage: hasPage(['about', 'about-us']),
+      hasContactPage: hasPage(['contact', 'contact-us']),
+      hasFAQPage: hasPage(['faq', 'faqs', 'frequently-asked']),
+      hasShippingPage: hasPage(['shipping', 'delivery']),
+      hasReturnsPage: hasPage(['return', 'returns', 'refund', 'exchange']),
+      totalBlogPosts: articles.length,
+      recentBlogPosts: recentArticles,
+      blogPostFrequency: blogFrequency,
+    };
+
+    // Inventory Insights
+    const outOfStock = inventoryLevels.filter(i => (i.available || 0) === 0).length;
+    const lowStock = inventoryLevels.filter(i => (i.available || 0) > 0 && (i.available || 0) < 10).length;
+    const overstocked = inventoryLevels.filter(i => (i.available || 0) > 100).length;
+    const healthyStock = inventoryLevels.length - outOfStock - lowStock;
+    
+    const inventoryInsights: InventoryInsights = {
+      outOfStockProducts: outOfStock,
+      lowStockProducts: lowStock,
+      overstockedProducts: overstocked,
+      stockHealthScore: inventoryLevels.length > 0 
+        ? Math.round((healthyStock / inventoryLevels.length) * 100) 
+        : 100,
+    };
+
+    // Generate Recommendations
+    const recommendations: string[] = [];
+    
+    if (productQuality.productsWithoutImages > 0) {
+      recommendations.push(`${productQuality.productsWithoutImages} products missing images - add product photos`);
+    }
+    if (productQuality.averageImagesPerProduct < 3) {
+      recommendations.push('Average images per product is low - aim for 3-5 images per product');
+    }
+    if (!contentInsights.hasPrivacyPolicy) {
+      recommendations.push('Missing Privacy Policy page - required for compliance');
+    }
+    if (!contentInsights.hasReturnsPage) {
+      recommendations.push('Missing Returns/Refund policy page - builds customer trust');
+    }
+    if (customerInsights.emailMarketingOptInRate < 30) {
+      recommendations.push('Low email opt-in rate - consider exit-intent popups or incentives');
+    }
+    if (fulfillmentInsights.refundRate > 5) {
+      recommendations.push('High refund rate - investigate product quality or description accuracy');
+    }
+    if (inventoryInsights.outOfStockProducts > 0) {
+      recommendations.push(`${inventoryInsights.outOfStockProducts} products out of stock - replenish inventory`);
+    }
+    if (techStack.summary.missingCategories.includes('reviews')) {
+      recommendations.push('No review app detected - install Judge.me or Loox for social proof');
+    }
+    if (techStack.summary.missingCategories.includes('email_marketing')) {
+      recommendations.push('No email marketing app detected - install Klaviyo or Omnisend');
+    }
+    if (techStack.summary.missingCategories.includes('upsell_cross_sell')) {
+      recommendations.push('No upsell/cross-sell app detected - install FoxKit or ReConvert');
+    }
+
+    return {
+      productQuality,
+      discounts: discountInsights,
+      customers: customerInsights,
+      fulfillment: fulfillmentInsights,
+      content: contentInsights,
+      inventory: inventoryInsights,
+      recommendations,
+    };
+  }
+
   async getFullAuditData(): Promise<ShopifyAuditData> {
     console.log(`Fetching full audit data for ${this.shopDomain}...`);
     const startTime = Date.now();
@@ -1242,8 +1518,13 @@ export class ShopifyClient {
     const revenueLast30Days = recentOrders.reduce((sum, o) => sum + parseFloat(o.total_price || '0'), 0);
     const returningCustomers = customers.filter(c => (c.orders_count || 0) > 1).length;
     
+    // Compute extended audit insights
+    const insights = this.computeAuditInsights(
+      products, allOrders, customers, pages, articles, inventoryLevels, techStack
+    );
+    
     const elapsed = Date.now() - startTime;
-    console.log(`Audit data fetched in ${elapsed}ms: ${products.length} products, ${allOrders.length} orders (${recentOrders.length} recent), ${customers.length} customers, ${inventoryLevels.length} inventory items`);
+    console.log(`Audit data fetched in ${elapsed}ms: ${products.length} products, ${allOrders.length} orders (${recentOrders.length} recent), ${customers.length} customers, ${inventoryLevels.length} inventory items, ${techStack.detectedApps.length} apps detected`);
     
     return {
       shop,
@@ -1258,6 +1539,7 @@ export class ShopifyClient {
       articles,
       inventoryLevels,
       techStack,
+      insights,
       metrics: {
         totalProducts: products.length,
         activeProducts: activeProducts.length,
