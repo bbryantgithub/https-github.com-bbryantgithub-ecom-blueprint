@@ -3655,7 +3655,7 @@ function AuditsTable() {
     queryFn: async () => {
       const res = await fetch("/api/admin/clients");
       const data = await res.json();
-      return data.clients as Client[];
+      return (data.clients || []) as Client[];
     },
   });
 
@@ -3753,7 +3753,7 @@ function AuditsTable() {
                       <SelectValue placeholder="Select a client" />
                     </SelectTrigger>
                     <SelectContent>
-                      {clients?.map((client) => (
+                      {Array.isArray(clients) && clients.map((client) => (
                         <SelectItem key={client.id} value={client.id.toString()}>
                           {client.name} ({client.company})
                         </SelectItem>
