@@ -5006,6 +5006,8 @@ export async function registerRoutes(
           store?: any;
           verification?: any;
           sampleData?: any;
+          techStack?: any;
+          insights?: any;
           error?: string;
         };
         ga4: {
@@ -5018,6 +5020,7 @@ export async function registerRoutes(
           shopifyDataUsed: boolean;
           ga4DataUsed: boolean;
           details: string[];
+          recommendations?: string[];
         };
       } = {
         client,
@@ -5043,40 +5046,66 @@ export async function registerRoutes(
         };
 
         try {
-          const { getShopInfo, getProductCount, getOrderCount, getThemeInfo, verifyGuestCheckout } = await import("./integrations/shopify");
+          const { ShopifyClient } = await import("./integrations/shopify");
+          const shopifyClient = new ShopifyClient(shopifyStore.shopDomain, shopifyStore.accessToken);
           
-          const [shopInfo, productCount, orderCount, themeInfo, guestCheckout] = await Promise.all([
-            getShopInfo(shopifyStore.shopDomain, shopifyStore.accessToken),
-            getProductCount(shopifyStore.shopDomain, shopifyStore.accessToken),
-            getOrderCount(shopifyStore.shopDomain, shopifyStore.accessToken, 30),
-            getThemeInfo(shopifyStore.shopDomain, shopifyStore.accessToken),
-            verifyGuestCheckout(shopifyStore.shopDomain, shopifyStore.accessToken)
-          ]);
+          // Get full audit data with insights and tech stack
+          const fullAuditData = await shopifyClient.getFullAuditData();
 
           result.shopify.verification = {
-            shopInfo,
-            productCount,
-            orderCount30Days: orderCount,
-            activeTheme: themeInfo,
-            guestCheckoutEnabled: guestCheckout
+            shopInfo: fullAuditData.shop,
+            productCount: fullAuditData.metrics.totalProducts,
+            orderCount30Days: fullAuditData.metrics.ordersLast30Days,
+            activeTheme: fullAuditData.themes.find(t => t.role === 'main'),
+            guestCheckoutEnabled: await shopifyClient.verifyGuestCheckout()
           };
 
           result.shopify.sampleData = {
-            shopName: shopInfo?.name,
-            currency: shopInfo?.currency,
-            plan: shopInfo?.plan_name,
-            productCount,
-            recentOrderCount: orderCount,
-            hasTheme: !!themeInfo
+            shopName: fullAuditData.shop?.name,
+            currency: fullAuditData.shop?.currency,
+            plan: fullAuditData.shop?.plan_name,
+            productCount: fullAuditData.metrics.totalProducts,
+            recentOrderCount: fullAuditData.metrics.ordersLast30Days,
+            hasTheme: fullAuditData.themes.length > 0
           };
+
+          // Add tech stack detection results
+          result.shopify.techStack = {
+            totalAppsDetected: fullAuditData.techStack?.summary.totalAppsDetected || 0,
+            categoriesCovered: fullAuditData.techStack?.summary.categoriesCovered || [],
+            missingCategories: fullAuditData.techStack?.summary.missingCategories || [],
+            detectedApps: fullAuditData.techStack?.detectedApps || []
+          };
+
+          // Add computed insights
+          result.shopify.insights = fullAuditData.insights;
 
           result.auditUsage.shopifyDataUsed = true;
           result.auditUsage.details.push(
-            `Shopify: ${productCount} products available for inventory audit`,
-            `Shopify: ${orderCount} orders (30 days) for revenue analysis`,
-            `Shopify: Guest checkout ${guestCheckout ? 'enabled' : 'disabled'} detected`,
-            `Shopify: Theme "${themeInfo?.name || 'Unknown'}" available for UX audit`
+            `Shopify: ${fullAuditData.metrics.totalProducts} products (${fullAuditData.metrics.activeProducts} active)`,
+            `Shopify: ${fullAuditData.metrics.ordersLast30Days} orders, R${fullAuditData.metrics.revenueLast30Days.toLocaleString()} revenue (30 days)`,
+            `Shopify: ${fullAuditData.metrics.totalCustomers} customers, ${fullAuditData.metrics.returningCustomers} returning`,
+            `Shopify: Guest checkout ${result.shopify.verification.guestCheckoutEnabled?.hasGuestCheckout ? 'enabled' : 'disabled'}`,
+            `Shopify: Theme "${fullAuditData.themes.find(t => t.role === 'main')?.name || 'Unknown'}"`,
+            `Tech Stack: ${fullAuditData.techStack?.summary.totalAppsDetected || 0} apps detected`
           );
+
+          // Add insight-based audit usage details
+          if (fullAuditData.insights) {
+            const ins = fullAuditData.insights;
+            result.auditUsage.details.push(
+              `Product Quality: ${ins.productQuality.productsWithImages}/${fullAuditData.metrics.totalProducts} have images`,
+              `Discounts: ${ins.discounts.discountUsageRate.toFixed(1)}% orders use discount codes`,
+              `Retention: ${ins.customers.emailMarketingOptInRate.toFixed(1)}% email opt-in rate`,
+              `Fulfillment: ${ins.fulfillment.fulfillmentRate.toFixed(1)}% fulfillment rate`,
+              `Content: ${ins.content.hasPrivacyPolicy ? '✓' : '✗'} Privacy, ${ins.content.hasReturnsPage ? '✓' : '✗'} Returns page`
+            );
+
+            // Add auto-generated recommendations
+            if (ins.recommendations.length > 0) {
+              result.auditUsage.recommendations = ins.recommendations;
+            }
+          }
         } catch (error: any) {
           result.shopify.error = error.message || "Failed to fetch Shopify data";
         }
