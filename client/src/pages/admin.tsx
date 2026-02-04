@@ -87,6 +87,10 @@ import {
   Flag,
   Bug,
   UserCheck,
+  Plug,
+  Wifi,
+  WifiOff,
+  RefreshCcw,
   Wallet,
   ShoppingBag,
   X,
@@ -6890,6 +6894,260 @@ type CodeQualityScore = {
   createdAt: string;
 };
 
+function IntegrationsPanel() {
+  const queryClient = useQueryClient();
+  const [testingService, setTestingService] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<Record<string, { success: boolean; message: string }>>({});
+
+  const { data: statusData, isLoading, refetch } = useQuery({
+    queryKey: ["/api/admin/integrations/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/status", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch integration status");
+      return res.json();
+    },
+  });
+
+  const { data: clientSummary } = useQuery({
+    queryKey: ["/api/admin/integrations/verification-summary"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/verification-summary", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch summary");
+      return res.json();
+    },
+  });
+
+  const testConnection = async (service: string) => {
+    setTestingService(service);
+    try {
+      const res = await fetch(`/api/admin/integrations/${service}/test`, {
+        method: "POST",
+        credentials: "include"
+      });
+      const data = await res.json();
+      setTestResult(prev => ({
+        ...prev,
+        [service]: { success: data.success, message: data.message || data.error || "Test completed" }
+      }));
+      refetch();
+    } catch (err: any) {
+      setTestResult(prev => ({
+        ...prev,
+        [service]: { success: false, message: err.message }
+      }));
+    }
+    setTestingService(null);
+  };
+
+  const reconnectGA4 = async () => {
+    try {
+      await fetch("/api/admin/integrations/ga4/reconnect", {
+        method: "POST",
+        credentials: "include"
+      });
+      window.location.href = "/api/auth/google";
+    } catch (err) {
+      console.error("Failed to reconnect GA4:", err);
+    }
+  };
+
+  const services = statusData?.services || {};
+  const summary = statusData?.summary || { total: 0, connected: 0, needsAttention: 0 };
+  const clients = clientSummary?.summary || [];
+
+  const statusIcon = (status: string) => {
+    switch (status) {
+      case "connected":
+        return <Wifi className="w-5 h-5 text-green-500" />;
+      case "auth_required":
+        return <AlertCircle className="w-5 h-5 text-yellow-500" />;
+      case "not_configured":
+        return <WifiOff className="w-5 h-5 text-slate-500" />;
+      case "no_clients":
+        return <Circle className="w-5 h-5 text-slate-500" />;
+      default:
+        return <Circle className="w-5 h-5 text-slate-500" />;
+    }
+  };
+
+  const statusBadge = (status: string) => {
+    switch (status) {
+      case "connected":
+        return <Badge className="bg-green-500/20 text-green-400">Connected</Badge>;
+      case "auth_required":
+        return <Badge className="bg-yellow-500/20 text-yellow-400">Auth Required</Badge>;
+      case "not_configured":
+        return <Badge className="bg-slate-500/20 text-slate-400">Not Configured</Badge>;
+      case "no_clients":
+        return <Badge className="bg-slate-500/20 text-slate-400">No Clients</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <Loader2 className="w-8 h-8 animate-spin text-blue-500" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold">Integration Status</h2>
+          <p className="text-sm text-slate-400">
+            {summary.connected}/{summary.total} services connected
+            {summary.needsAttention > 0 && (
+              <span className="text-yellow-400 ml-2">({summary.needsAttention} needs attention)</span>
+            )}
+          </p>
+        </div>
+        <Button variant="outline" onClick={() => refetch()} data-testid="btn-refresh-integrations">
+          <RefreshCcw className="w-4 h-4 mr-2" />
+          Refresh
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {Object.entries(services).map(([key, service]: [string, any]) => (
+          <Card key={key} className="border-white/10">
+            <CardContent className="p-4">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-3">
+                  {statusIcon(service.status)}
+                  <div>
+                    <h3 className="font-medium">{service.name}</h3>
+                    <p className="text-xs text-slate-400">{service.type}</p>
+                  </div>
+                </div>
+                {statusBadge(service.status)}
+              </div>
+              
+              <p className="text-sm text-slate-400 mb-3">{service.description}</p>
+
+              {service.email && (
+                <p className="text-xs text-slate-500 mb-2">Account: {service.email}</p>
+              )}
+              
+              {service.connectedCount !== undefined && (
+                <p className="text-xs text-slate-500 mb-2">
+                  {service.connectedCount} of {service.totalCount} clients connected
+                </p>
+              )}
+
+              {testResult[key] && (
+                <div className={`text-xs p-2 rounded mb-2 ${testResult[key].success ? 'bg-green-500/10 text-green-400' : 'bg-red-500/10 text-red-400'}`}>
+                  {testResult[key].message}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                {(key === "ga4" || key === "builtwith" || key === "pagespeed") && service.configured && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => testConnection(key)}
+                    disabled={testingService === key}
+                    data-testid={`btn-test-${key}`}
+                  >
+                    {testingService === key ? (
+                      <Loader2 className="w-3 h-3 animate-spin mr-1" />
+                    ) : (
+                      <Zap className="w-3 h-3 mr-1" />
+                    )}
+                    Test
+                  </Button>
+                )}
+                
+                {key === "ga4" && service.status === "auth_required" && (
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={reconnectGA4}
+                    className="bg-blue-600 hover:bg-blue-700"
+                    data-testid="btn-reconnect-ga4"
+                  >
+                    <RefreshCcw className="w-3 h-3 mr-1" />
+                    Reconnect
+                  </Button>
+                )}
+
+                {key === "ga4" && !service.configured && (
+                  <p className="text-xs text-slate-500">
+                    Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to secrets
+                  </p>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <Card className="border-white/10 mt-6">
+        <CardHeader>
+          <CardTitle className="text-lg">Per-Client Integration Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Client</TableHead>
+                <TableHead>Company</TableHead>
+                <TableHead className="text-center">Shopify</TableHead>
+                <TableHead className="text-center">GA4</TableHead>
+                <TableHead>Last Sync</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clients.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center text-slate-500">
+                    No clients found
+                  </TableCell>
+                </TableRow>
+              ) : (
+                clients.map((client: any) => (
+                  <TableRow key={client.clientId}>
+                    <TableCell className="font-medium">{client.clientName}</TableCell>
+                    <TableCell>{client.company}</TableCell>
+                    <TableCell className="text-center">
+                      {client.shopify.connected ? (
+                        <Badge className="bg-green-500/20 text-green-400">
+                          {client.shopify.storeName || "Connected"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-slate-500">Not Connected</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      {client.ga4.connected ? (
+                        <Badge className="bg-green-500/20 text-green-400">
+                          {client.ga4.propertyName || "Connected"}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-slate-500">Not Connected</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-sm text-slate-400">
+                      {client.shopify.lastSync || client.ga4.lastSync
+                        ? new Date(client.shopify.lastSync || client.ga4.lastSync).toLocaleDateString()
+                        : "Never"
+                      }
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function DataVerificationPanel() {
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [verificationData, setVerificationData] = useState<any>(null);
@@ -8387,6 +8645,10 @@ export default function AdminPage() {
               <Database className="w-4 h-4" />
               Data Verify
             </TabsTrigger>
+            <TabsTrigger value="integrations" className="flex items-center gap-2" data-testid="tab-integrations">
+              <Plug className="w-4 h-4" />
+              Integrations
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -8465,6 +8727,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <DataVerificationPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="integrations">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <IntegrationsPanel />
               </CardContent>
             </Card>
           </TabsContent>

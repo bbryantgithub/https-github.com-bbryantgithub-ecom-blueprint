@@ -5219,6 +5219,253 @@ export async function registerRoutes(
     }
   });
 
+  // Master integrations status - shows all services and their health
+  app.get("/api/admin/integrations/status", requireAdmin, async (req, res) => {
+    try {
+      const services: Record<string, any> = {};
+
+      // Check GA4 OAuth status
+      const ga4Email = await getActiveOAuthEmail();
+      let ga4TokenValid = false;
+      if (ga4Email) {
+        const token = await getValidOAuthToken(ga4Email);
+        ga4TokenValid = !!token;
+      }
+      services.ga4 = {
+        name: "Google Analytics 4",
+        type: "oauth",
+        configured: !!process.env.GOOGLE_CLIENT_ID && !!process.env.GOOGLE_CLIENT_SECRET,
+        connected: ga4TokenValid,
+        email: ga4Email,
+        description: "Traffic, conversions, and user behavior analytics",
+        requiredSecrets: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],
+        status: !process.env.GOOGLE_CLIENT_ID ? "not_configured" : ga4TokenValid ? "connected" : "auth_required"
+      };
+
+      // Check BuiltWith API
+      const builtWithKey = process.env.BUILTWITH_API_KEY;
+      services.builtwith = {
+        name: "BuiltWith",
+        type: "api_key",
+        configured: !!builtWithKey,
+        connected: !!builtWithKey,
+        description: "Technology stack detection for websites",
+        requiredSecrets: ["BUILTWITH_API_KEY"],
+        status: builtWithKey ? "connected" : "not_configured"
+      };
+
+      // Check PageSpeed API
+      const pageSpeedKey = process.env.PAGESPEED_API_KEY;
+      services.pagespeed = {
+        name: "Google PageSpeed Insights",
+        type: "api_key",
+        configured: !!pageSpeedKey,
+        connected: !!pageSpeedKey,
+        description: "Page performance and Core Web Vitals",
+        requiredSecrets: ["PAGESPEED_API_KEY"],
+        status: pageSpeedKey ? "connected" : "not_configured"
+      };
+
+      // Check SMTP/Email service
+      const smtpConfigured = process.env.SMTP2GO_USERNAME && process.env.SMTP2GO_PASSWORD;
+      services.email = {
+        name: "SMTP2GO Email",
+        type: "api_key",
+        configured: !!smtpConfigured,
+        connected: !!smtpConfigured,
+        description: "Email notifications and alerts",
+        requiredSecrets: ["SMTP2GO_USERNAME", "SMTP2GO_PASSWORD"],
+        status: smtpConfigured ? "connected" : "not_configured"
+      };
+
+      // Shopify (per-client, show aggregate)
+      const shopifyStores = await storage.getAllShopifyStores();
+      const connectedShopify = shopifyStores.filter(s => s.isConnected).length;
+      services.shopify = {
+        name: "Shopify Admin API",
+        type: "per_client",
+        configured: true,
+        connected: connectedShopify > 0,
+        description: "Product, order, and store data from Shopify",
+        connectedCount: connectedShopify,
+        totalCount: shopifyStores.length,
+        status: connectedShopify > 0 ? "connected" : "no_clients"
+      };
+
+      // AI/OpenAI
+      const openaiConfigured = !!process.env.AI_INTEGRATIONS_OPENAI_API_KEY;
+      services.openai = {
+        name: "OpenAI (Replit AI)",
+        type: "managed",
+        configured: openaiConfigured,
+        connected: openaiConfigured,
+        description: "AI chatbot and analysis features",
+        status: openaiConfigured ? "connected" : "not_configured"
+      };
+
+      res.json({ 
+        success: true, 
+        services,
+        summary: {
+          total: Object.keys(services).length,
+          connected: Object.values(services).filter((s: any) => s.connected).length,
+          needsAttention: Object.values(services).filter((s: any) => !s.connected && s.configured !== false).length
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching integration status:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch status" });
+    }
+  });
+
+  // Test specific integration connectivity
+  app.post("/api/admin/integrations/:service/test", requireAdmin, async (req, res) => {
+    const { service } = req.params;
+    
+    try {
+      switch (service) {
+        case "ga4": {
+          const email = await getActiveOAuthEmail();
+          if (!email) {
+            return res.json({ success: false, error: "No GA4 account connected", needsReauth: true });
+          }
+          const token = await getValidOAuthToken(email);
+          if (!token) {
+            return res.json({ success: false, error: "GA4 token expired or invalid", needsReauth: true });
+          }
+          // Try a simple API call
+          const testResp = await fetch("https://analyticsdata.googleapis.com/v1beta/properties?pageSize=1", {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (!testResp.ok) {
+            return res.json({ success: false, error: `GA4 API error: ${testResp.status}`, needsReauth: testResp.status === 401 });
+          }
+          return res.json({ success: true, message: "GA4 connection verified" });
+        }
+        
+        case "builtwith": {
+          const key = process.env.BUILTWITH_API_KEY;
+          if (!key) {
+            return res.json({ success: false, error: "BuiltWith API key not configured" });
+          }
+          const testResp = await fetch(`https://api.builtwith.com/v21/api.json?KEY=${key}&LOOKUP=google.com`);
+          if (!testResp.ok) {
+            return res.json({ success: false, error: `BuiltWith API error: ${testResp.status}` });
+          }
+          return res.json({ success: true, message: "BuiltWith connection verified" });
+        }
+        
+        case "pagespeed": {
+          const key = process.env.PAGESPEED_API_KEY;
+          if (!key) {
+            return res.json({ success: false, error: "PageSpeed API key not configured" });
+          }
+          const testUrl = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=https://google.com&key=${key}&strategy=mobile`;
+          const testResp = await fetch(testUrl);
+          if (!testResp.ok) {
+            return res.json({ success: false, error: `PageSpeed API error: ${testResp.status}` });
+          }
+          return res.json({ success: true, message: "PageSpeed connection verified" });
+        }
+        
+        default:
+          return res.status(400).json({ success: false, error: "Unknown service" });
+      }
+    } catch (error) {
+      console.error(`Error testing ${service}:`, error);
+      res.status(500).json({ success: false, error: `Test failed: ${(error as Error).message}` });
+    }
+  });
+
+  // Reconnect GA4 OAuth (trigger re-authentication)
+  app.post("/api/admin/integrations/ga4/reconnect", requireAdmin, async (req, res) => {
+    try {
+      // Clear existing tokens
+      const tokens = await storage.getAllGoogleOAuthTokens();
+      for (const token of tokens) {
+        await storage.deleteGoogleOAuthToken(token.email);
+      }
+      res.json({ success: true, message: "GA4 tokens cleared. Please re-authenticate via the Connect button." });
+    } catch (error) {
+      console.error("Error clearing GA4 tokens:", error);
+      res.status(500).json({ success: false, error: "Failed to clear tokens" });
+    }
+  });
+
+  // Get client integration settings
+  app.get("/api/admin/clients/:clientId/integrations", requireAdmin, async (req, res) => {
+    const clientId = parseInt(req.params.clientId);
+    try {
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      const shopifyStore = (await storage.getAllShopifyStores()).find(s => s.clientId === clientId);
+      const ga4Property = (await storage.getAllGa4Properties()).find(p => p.clientId === clientId);
+
+      // Get enabled integrations from client settings
+      const enabledIntegrations = (client as any).enabledIntegrations || {
+        shopify: true,
+        ga4: true,
+        builtwith: true,
+        pagespeed: true
+      };
+
+      res.json({
+        success: true,
+        clientId,
+        integrations: {
+          shopify: {
+            enabled: enabledIntegrations.shopify !== false,
+            connected: !!(shopifyStore?.isConnected),
+            storeId: shopifyStore?.id,
+            storeName: shopifyStore?.shopName
+          },
+          ga4: {
+            enabled: enabledIntegrations.ga4 !== false,
+            connected: !!(ga4Property?.isConnected),
+            propertyId: ga4Property?.id,
+            propertyName: ga4Property?.propertyName
+          },
+          builtwith: {
+            enabled: enabledIntegrations.builtwith !== false,
+            connected: !!process.env.BUILTWITH_API_KEY
+          },
+          pagespeed: {
+            enabled: enabledIntegrations.pagespeed !== false,
+            connected: !!process.env.PAGESPEED_API_KEY
+          }
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching client integrations:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch integrations" });
+    }
+  });
+
+  // Update client integration settings
+  app.patch("/api/admin/clients/:clientId/integrations", requireAdmin, async (req, res) => {
+    const clientId = parseInt(req.params.clientId);
+    const { integrations } = req.body;
+    
+    try {
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      await storage.updateClient(clientId, {
+        enabledIntegrations: integrations
+      } as any);
+
+      res.json({ success: true, message: "Integration settings updated" });
+    } catch (error) {
+      console.error("Error updating client integrations:", error);
+      res.status(500).json({ success: false, error: "Failed to update integrations" });
+    }
+  });
+
   // ========================================
   // GOOGLE OAUTH INTEGRATION ROUTES (GA4)
   // ========================================
@@ -5400,10 +5647,10 @@ export function registerChatbotRoutes(app: Express): void {
     const client = await storage.getClient(clientId);
     if (!client) return "";
 
-    const audits = await storage.getClientAudits(clientId);
+    const audits = await storage.getAuditsByClient(clientId);
     const latestAudit = audits.length > 0 ? audits[0] : null;
 
-    let context = `Client: ${client.name} (${client.company})\nWebsite: ${client.website || 'N/A'}\n`;
+    let context = `Client: ${client.name} (${client.company})\n`;
 
     if (latestAudit) {
       const auditResult = latestAudit.auditResults as any;
