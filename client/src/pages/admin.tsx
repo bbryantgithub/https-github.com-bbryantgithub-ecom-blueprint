@@ -3714,7 +3714,7 @@ function AuditsTable() {
   };
 
   const getClientName = (clientId: number) => {
-    const client = clients?.find((c) => c.id === clientId);
+    const client = Array.isArray(clients) ? clients.find((c) => c.id === clientId) : undefined;
     return client ? `${client.name} (${client.company})` : `Client #${clientId}`;
   };
 
