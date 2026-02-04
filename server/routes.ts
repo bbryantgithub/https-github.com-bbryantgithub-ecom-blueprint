@@ -4742,6 +4742,38 @@ export async function registerRoutes(
   // GA4 Integration Routes
   // ========================================
 
+  // Check GA4 OAuth connection status
+  app.get("/api/admin/integrations/ga4/status", requireAdmin, async (req, res) => {
+    try {
+      const email = await getActiveOAuthEmail();
+      if (email) {
+        const token = await getValidOAuthToken(email);
+        res.json({ connected: !!token, email });
+      } else {
+        res.json({ connected: false, email: null });
+      }
+    } catch (error) {
+      console.error("Error checking GA4 status:", error);
+      res.json({ connected: false, email: null });
+    }
+  });
+
+  // Get available GA4 properties from connected account
+  app.get("/api/admin/integrations/ga4/available-properties", requireAdmin, async (req, res) => {
+    try {
+      const email = await getActiveOAuthEmail();
+      if (!email) {
+        return res.json({ properties: [], error: "No Google account connected" });
+      }
+      
+      const properties = await discoverGA4Properties(email);
+      res.json({ success: true, properties });
+    } catch (error) {
+      console.error("Error discovering GA4 properties:", error);
+      res.status(500).json({ success: false, properties: [], error: "Failed to discover properties" });
+    }
+  });
+
   // Get all GA4 properties
   app.get("/api/admin/integrations/ga4", requireAdmin, async (req, res) => {
     try {

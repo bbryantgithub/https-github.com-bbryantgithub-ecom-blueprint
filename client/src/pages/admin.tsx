@@ -2937,9 +2937,7 @@ function ClientsTable() {
   }
   
   const [ga4ConnectClient, setGa4ConnectClient] = useState<Client | null>(null);
-  const [ga4PropertyId, setGa4PropertyId] = useState("");
-  const [ga4PropertyName, setGa4PropertyName] = useState("");
-  const [ga4ServiceAccountKey, setGa4ServiceAccountKey] = useState("");
+  const [selectedGa4Property, setSelectedGa4Property] = useState("");
   const [ga4Error, setGa4Error] = useState<string | null>(null);
   
   const { data: ga4Properties } = useQuery({
@@ -2951,17 +2949,34 @@ function ClientsTable() {
     },
   });
   
+  const { data: ga4Status } = useQuery({
+    queryKey: ["/api/admin/integrations/ga4/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/ga4/status");
+      return res.json();
+    },
+  });
+  
+  const { data: availableGa4Properties } = useQuery({
+    queryKey: ["/api/admin/integrations/ga4/available-properties"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/ga4/available-properties");
+      const data = await res.json();
+      return data.properties || [];
+    },
+    enabled: ga4Status?.connected === true,
+  });
+  
   const ga4ConnectMutation = useMutation({
-    mutationFn: async ({ clientId, propertyId, propertyName, serviceAccountKey }: { 
+    mutationFn: async ({ clientId, propertyId, propertyName }: { 
       clientId: number; 
       propertyId: string; 
-      propertyName: string; 
-      serviceAccountKey: string;
+      propertyName: string;
     }) => {
       const res = await fetch(`/api/admin/clients/${clientId}/ga4-connect`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ propertyId, propertyName, serviceAccountKey }),
+        body: JSON.stringify({ propertyId, propertyName }),
       });
       return res.json();
     },
@@ -2969,9 +2984,7 @@ function ClientsTable() {
       if (data.success) {
         queryClient.invalidateQueries({ queryKey: ["/api/admin/integrations/ga4"] });
         setGa4ConnectClient(null);
-        setGa4PropertyId("");
-        setGa4PropertyName("");
-        setGa4ServiceAccountKey("");
+        setSelectedGa4Property("");
         setGa4Error(null);
       } else if (data.error) {
         setGa4Error(data.error);
@@ -3475,8 +3488,8 @@ function ClientsTable() {
       </Dialog>
       
       {/* GA4 Connect Dialog */}
-      <Dialog open={!!ga4ConnectClient} onOpenChange={(open) => { if (!open) { setGa4ConnectClient(null); setGa4Error(null); } }}>
-        <DialogContent className="max-w-xl">
+      <Dialog open={!!ga4ConnectClient} onOpenChange={(open) => { if (!open) { setGa4ConnectClient(null); setGa4Error(null); setSelectedGa4Property(""); } }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5" />
@@ -3486,94 +3499,109 @@ function ClientsTable() {
               Connect a GA4 property for {ga4ConnectClient?.company} to enable analytics data in audits.
             </DialogDescription>
           </DialogHeader>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (ga4ConnectClient && ga4PropertyId && ga4ServiceAccountKey) {
-                ga4ConnectMutation.mutate({ 
-                  clientId: ga4ConnectClient.id, 
-                  propertyId: ga4PropertyId,
-                  propertyName: ga4PropertyName || `GA4 Property ${ga4PropertyId}`,
-                  serviceAccountKey: ga4ServiceAccountKey
-                });
-              }
-            }}
-            className="space-y-4"
-          >
-            <div>
-              <Label>GA4 Property ID</Label>
-              <Input
-                value={ga4PropertyId}
-                onChange={(e) => setGa4PropertyId(e.target.value)}
-                placeholder="123456789"
-                required
-                className="mt-1"
-                data-testid="input-ga4-property-id"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Find this in GA4: Admin → Property Settings → Property ID
-              </p>
-            </div>
-            <div>
-              <Label>Property Name (Optional)</Label>
-              <Input
-                value={ga4PropertyName}
-                onChange={(e) => setGa4PropertyName(e.target.value)}
-                placeholder="My Store Analytics"
-                className="mt-1"
-                data-testid="input-ga4-property-name"
-              />
-            </div>
-            <div>
-              <Label>Service Account Key (JSON)</Label>
-              <textarea
-                value={ga4ServiceAccountKey}
-                onChange={(e) => setGa4ServiceAccountKey(e.target.value)}
-                placeholder='{"type": "service_account", "project_id": "...", ...}'
-                required
-                className="mt-1 w-full h-32 bg-background border border-input rounded-md p-2 text-xs font-mono resize-none"
-                data-testid="input-ga4-service-account-key"
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                Paste the full JSON key file contents from Google Cloud Console
-              </p>
-            </div>
-            {ga4Error && (
-              <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-sm">
-                <p className="text-rose-400 flex items-center gap-2">
+          
+          {!ga4Status?.connected ? (
+            <div className="space-y-4">
+              <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-4">
+                <p className="text-amber-400 font-medium flex items-center gap-2">
                   <AlertCircle className="w-4 h-4" />
-                  {ga4Error}
+                  Google Account Not Connected
+                </p>
+                <p className="text-muted-foreground mt-2 text-sm">
+                  First, connect your performance Google account to access GA4 properties.
                 </p>
               </div>
-            )}
-            <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
-              <p className="text-blue-300 font-medium">Setup Instructions</p>
-              <ol className="text-muted-foreground mt-1 text-xs list-decimal list-inside space-y-1">
-                <li>In Google Cloud Console, create a service account</li>
-                <li>Download the JSON key file</li>
-                <li>In GA4 Admin, add the service account email as a Viewer</li>
-                <li>Paste the JSON key above</li>
-              </ol>
+              <Button 
+                className="w-full"
+                onClick={() => window.open("/api/auth/google", "_blank")}
+                data-testid="btn-connect-google"
+              >
+                <ExternalLink className="w-4 h-4 mr-2" />
+                Connect Google Account
+              </Button>
+              <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-3 text-sm">
+                <p className="text-blue-300 font-medium">Setup Requirements</p>
+                <ul className="text-muted-foreground mt-1 text-xs list-disc list-inside space-y-1">
+                  <li>GOOGLE_CLIENT_ID environment variable</li>
+                  <li>GOOGLE_CLIENT_SECRET environment variable</li>
+                  <li>Your performance account needs access to client GA4 properties</li>
+                </ul>
+              </div>
             </div>
-            <Button 
-              type="submit" 
-              className="w-full" 
-              disabled={ga4ConnectMutation.isPending || !ga4PropertyId || !ga4ServiceAccountKey}
-              data-testid="btn-submit-ga4-connect"
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const property = availableGa4Properties?.find((p: any) => p.propertyId === selectedGa4Property);
+                if (ga4ConnectClient && selectedGa4Property && property) {
+                  ga4ConnectMutation.mutate({ 
+                    clientId: ga4ConnectClient.id, 
+                    propertyId: property.propertyId,
+                    propertyName: property.displayName
+                  });
+                }
+              }}
+              className="space-y-4"
             >
-              {ga4ConnectMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Connecting...
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4 mr-2" />
-                  Connect GA4 Property
-                </>
+              <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3">
+                <p className="text-emerald-400 text-sm flex items-center gap-2">
+                  <Check className="w-4 h-4" />
+                  Connected as: {ga4Status.email || "Performance Account"}
+                </p>
+              </div>
+              
+              <div>
+                <Label>Select GA4 Property</Label>
+                <select
+                  value={selectedGa4Property}
+                  onChange={(e) => setSelectedGa4Property(e.target.value)}
+                  className="mt-1 w-full bg-background border border-input rounded-md p-2 text-sm"
+                  data-testid="select-ga4-property"
+                  required
+                >
+                  <option value="">Choose a property...</option>
+                  {availableGa4Properties?.map((property: any) => (
+                    <option key={property.propertyId} value={property.propertyId}>
+                      {property.displayName} ({property.propertyId}) - {property.accountName}
+                    </option>
+                  ))}
+                </select>
+                {availableGa4Properties?.length === 0 && (
+                  <p className="text-xs text-amber-400 mt-1">
+                    No properties found. Make sure your account has access to GA4 properties.
+                  </p>
+                )}
+              </div>
+              
+              {ga4Error && (
+                <div className="bg-rose-500/10 border border-rose-500/30 rounded-lg p-3 text-sm">
+                  <p className="text-rose-400 flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4" />
+                    {ga4Error}
+                  </p>
+                </div>
               )}
-            </Button>
-          </form>
+              
+              <Button 
+                type="submit" 
+                className="w-full" 
+                disabled={ga4ConnectMutation.isPending || !selectedGa4Property}
+                data-testid="btn-submit-ga4-connect"
+              >
+                {ga4ConnectMutation.isPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Connecting...
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4 mr-2" />
+                    Connect GA4 Property
+                  </>
+                )}
+              </Button>
+            </form>
+          )}
         </DialogContent>
       </Dialog>
     </div>
