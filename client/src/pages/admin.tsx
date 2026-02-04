@@ -7,6 +7,7 @@ import {
   accessIssueStatuses as SHARED_ACCESS_ISSUE_STATUSES, 
   actualResultStatuses as SHARED_ACTUAL_RESULT_STATUSES 
 } from "@shared/schema";
+import { Chatbot } from "@/components/Chatbot";
 import { motion } from "framer-motion";
 import { 
   RadarChart, 
@@ -8469,6 +8470,7 @@ export default function AdminPage() {
           </TabsContent>
         </Tabs>
       </main>
+      <Chatbot />
     </div>
   );
 }

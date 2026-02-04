@@ -1,7 +1,8 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages } from "@shared/schema";
+import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
 import bcrypt from "bcryptjs";
@@ -16,6 +17,7 @@ import { analyzeCodeDirectory, analyzeCodeContent, type AnalysisResult, type Cod
 import passport from "passport";
 import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconnectGoogleOAuth } from "./oauth";
 import { discoverGA4Properties } from "./adminApi";
+import OpenAI from "openai";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -634,6 +636,9 @@ export async function registerRoutes(
 
   // Register object storage routes for file uploads
   registerObjectStorageRoutes(app);
+  
+  // Register chatbot routes
+  registerChatbotRoutes(app);
 
   // ========================
   // PUBLIC ENDPOINTS
@@ -5377,4 +5382,225 @@ function getCostCategory(zar: number): "minimal" | "low" | "medium" | "high" | "
   if (zar <= 10000) return "medium";
   if (zar <= 50000) return "high";
   return "enterprise";
+}
+
+// ========================
+// CHATBOT API (Audit Support)
+// ========================
+
+const openaiClient = new OpenAI({
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+});
+
+export function registerChatbotRoutes(app: Express): void {
+
+  // Get audit context for a client
+  async function getAuditContext(clientId: number): Promise<string> {
+    const client = await storage.getClient(clientId);
+    if (!client) return "";
+
+    const audits = await storage.getClientAudits(clientId);
+    const latestAudit = audits.length > 0 ? audits[0] : null;
+
+    let context = `Client: ${client.name} (${client.company})\nWebsite: ${client.website || 'N/A'}\n`;
+
+    if (latestAudit) {
+      const auditResult = latestAudit.auditResults as any;
+      context += `\nLatest Audit (${latestAudit.status}):\n`;
+      context += `- Overall Score: ${auditResult?.overall_score || 'N/A'}\n`;
+      context += `- Grade: ${auditResult?.grade || 'N/A'}\n`;
+
+      if (auditResult?.sector_scores) {
+        context += `- Sector Scores:\n`;
+        for (const [sector, score] of Object.entries(auditResult.sector_scores || {})) {
+          context += `  - ${sector}: ${score}%\n`;
+        }
+      }
+
+      if (auditResult?.top_recommendations) {
+        context += `- Top Recommendations:\n`;
+        const recs = auditResult.top_recommendations.slice(0, 5);
+        for (const rec of recs) {
+          context += `  - ${rec.title} (${rec.impact} impact, ${rec.sector})\n`;
+        }
+      }
+    }
+
+    return context;
+  }
+
+  // System prompt for audit support chatbot
+  const SYSTEM_PROMPT = `You are an e-commerce audit expert assistant for Econ Blueprint.AI. You help clients understand their audit findings and how to improve their e-commerce performance.
+
+Your expertise includes:
+- E-commerce best practices across 32 audit sectors
+- Conversion rate optimization
+- Technical SEO and performance
+- Customer experience and UX
+- Payment and checkout optimization
+- Analytics and tracking
+- Security and compliance
+
+When answering:
+- Be concise and actionable
+- Reference specific audit findings when available
+- Provide practical implementation steps
+- Suggest tools and apps that can help
+- Prioritize recommendations by impact
+
+If the user asks about something not covered by their audit data, provide general best practice advice based on your e-commerce expertise.`;
+
+  // Create a new chat conversation
+  app.post("/api/chat/conversations", async (req: Request, res: Response) => {
+    try {
+      const { clientId, title } = req.body;
+      const [conversation] = await db.insert(conversations).values({
+        title: title || "New Chat",
+        clientId: clientId || null,
+      }).returning();
+      res.status(201).json({ success: true, conversation });
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ success: false, error: "Failed to create conversation" });
+    }
+  });
+
+  // Get conversations (optionally filtered by client)
+  app.get("/api/chat/conversations", async (req: Request, res: Response) => {
+    try {
+      const { clientId } = req.query;
+      let query = db.select().from(conversations).orderBy(desc(conversations.createdAt));
+      if (clientId) {
+        const allConvos = await query;
+        const filtered = allConvos.filter(c => c.clientId === parseInt(clientId as string));
+        return res.json({ success: true, conversations: filtered });
+      }
+      const allConvos = await query;
+      res.json({ success: true, conversations: allConvos });
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch conversations" });
+    }
+  });
+
+  // Get single conversation with messages
+  app.get("/api/chat/conversations/:id", async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId));
+      if (!conversation) {
+        return res.status(404).json({ success: false, error: "Conversation not found" });
+      }
+      const msgs = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
+      res.json({ success: true, conversation, messages: msgs });
+    } catch (error) {
+      console.error("Error fetching conversation:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch conversation" });
+    }
+  });
+
+  // Delete conversation
+  app.delete("/api/chat/conversations/:id", async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      await db.delete(messages).where(eq(messages.conversationId, conversationId));
+      await db.delete(conversations).where(eq(conversations.id, conversationId));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
+      res.status(500).json({ success: false, error: "Failed to delete conversation" });
+    }
+  });
+
+  // Send message and get streaming AI response
+  app.post("/api/chat/conversations/:id/messages", async (req: Request, res: Response) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const { content } = req.body;
+
+      if (!content) {
+        return res.status(400).json({ success: false, error: "Message content is required" });
+      }
+
+      // Get conversation
+      const [conversation] = await db.select().from(conversations).where(eq(conversations.id, conversationId));
+      if (!conversation) {
+        return res.status(404).json({ success: false, error: "Conversation not found" });
+      }
+
+      // Save user message
+      await db.insert(messages).values({
+        conversationId,
+        role: "user",
+        content,
+      });
+
+      // Get conversation history
+      const history = await db.select().from(messages).where(eq(messages.conversationId, conversationId)).orderBy(messages.createdAt);
+      const chatMessages: Array<{ role: "user" | "assistant" | "system"; content: string }> = [
+        { role: "system", content: SYSTEM_PROMPT },
+      ];
+
+      // Add audit context if client is linked
+      if (conversation.clientId) {
+        const auditContext = await getAuditContext(conversation.clientId);
+        if (auditContext) {
+          chatMessages.push({
+            role: "system",
+            content: `Current audit context:\n${auditContext}`,
+          });
+        }
+      }
+
+      // Add conversation history
+      for (const msg of history) {
+        chatMessages.push({
+          role: msg.role as "user" | "assistant",
+          content: msg.content,
+        });
+      }
+
+      // Set up SSE
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+
+      // Stream response from OpenAI
+      const stream = await openaiClient.chat.completions.create({
+        model: "gpt-4o",
+        messages: chatMessages,
+        stream: true,
+        max_tokens: 2048,
+      });
+
+      let fullResponse = "";
+
+      for await (const chunk of stream) {
+        const text = chunk.choices?.[0]?.delta?.content || "";
+        if (text) {
+          fullResponse += text;
+          res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+        }
+      }
+
+      // Save assistant message
+      await db.insert(messages).values({
+        conversationId,
+        role: "assistant",
+        content: fullResponse,
+      });
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error sending message:", error);
+      if (res.headersSent) {
+        res.write(`data: ${JSON.stringify({ error: "Failed to process message" })}\n\n`);
+        res.end();
+      } else {
+        res.status(500).json({ success: false, error: "Failed to send message" });
+      }
+    }
+  });
 }
