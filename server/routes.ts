@@ -4774,11 +4774,42 @@ export async function registerRoutes(
     }
   });
 
-  // Get all GA4 properties
+  // Get all GA4 properties with OAuth status
   app.get("/api/admin/integrations/ga4", requireAdmin, async (req, res) => {
     try {
       const properties = await storage.getAllGa4Properties();
-      res.json({ success: true, properties });
+      
+      // Check OAuth status for each property
+      const propertiesWithStatus = await Promise.all(properties.map(async (prop) => {
+        let oauthValid = false;
+        let oauthError: string | null = null;
+        
+        try {
+          const metadata = prop.metadata as { connectedEmail?: string } | null;
+          const email = metadata?.connectedEmail || prop.serviceAccountEmail;
+          
+          if (email) {
+            const token = await getValidOAuthToken(email);
+            oauthValid = !!token;
+            if (!token) {
+              oauthError = "OAuth token expired - reconnect Google account";
+            }
+          } else {
+            oauthError = "No OAuth email configured";
+          }
+        } catch (err: any) {
+          oauthError = err.message || "OAuth check failed";
+        }
+        
+        return {
+          ...prop,
+          oauthValid,
+          oauthError,
+          needsReconnection: !oauthValid
+        };
+      }));
+      
+      res.json({ success: true, properties: propertiesWithStatus });
     } catch (error) {
       console.error("Error fetching GA4 properties:", error);
       res.status(500).json({ success: false, error: "Failed to fetch GA4 properties" });

@@ -2935,6 +2935,9 @@ function ClientsTable() {
     isConnected: number | null;
     lastSyncAt: string | null;
     createdAt: string;
+    oauthValid?: boolean;
+    oauthError?: string | null;
+    needsReconnection?: boolean;
   }
   
   const [ga4ConnectClient, setGa4ConnectClient] = useState<Client | null>(null);
@@ -3285,7 +3288,11 @@ function ClientsTable() {
                           <span className="text-muted-foreground ml-2">({property.propertyId})</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          {property.isConnected === 1 ? (
+                          {property.needsReconnection ? (
+                            <Badge className="bg-rose-500/20 text-rose-400" title={property.oauthError || "Needs reconnection"}>
+                              Needs Reconnection
+                            </Badge>
+                          ) : property.isConnected === 1 ? (
                             <Badge className="bg-emerald-500/20 text-emerald-400">Connected</Badge>
                           ) : (
                             <Badge className="bg-amber-500/20 text-amber-400">Pending</Badge>
