@@ -6894,6 +6894,325 @@ type CodeQualityScore = {
   createdAt: string;
 };
 
+interface AutoScoreResult {
+  featureId: string;
+  score: number;
+  maxScore: number;
+  confidence: 'high' | 'medium' | 'low';
+  source: 'shopify' | 'ga4' | 'combined';
+  evidence: string;
+  autoScored: boolean;
+}
+
+interface AutoScoringReport {
+  clientId: number;
+  generatedAt: string;
+  shopifyConnected: boolean;
+  ga4Connected: boolean;
+  totalFeaturesScored: number;
+  scores: AutoScoreResult[];
+  summary: {
+    shopifyScored: number;
+    ga4Scored: number;
+    combinedScored: number;
+    avgConfidence: string;
+  };
+  message?: string;
+}
+
+function AutoScoringPanel() {
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
+  const [scoringData, setScoringData] = useState<AutoScoringReport | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const { data: clientsData } = useQuery({
+    queryKey: ["/api/admin/clients"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/clients", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch clients");
+      return res.json();
+    },
+  });
+
+  const { data: summaryData, isLoading: summaryLoading } = useQuery({
+    queryKey: ["/api/admin/integrations/verification-summary"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/integrations/verification-summary", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch summary");
+      return res.json();
+    },
+  });
+
+  const clients = clientsData?.clients || [];
+  const summary = summaryData?.summary || [];
+
+  const runAutoScoring = async () => {
+    if (!selectedClientId) return;
+    
+    setIsLoading(true);
+    setError(null);
+    setScoringData(null);
+    
+    try {
+      const res = await fetch(`/api/admin/clients/${selectedClientId}/auto-scores`, {
+        credentials: "include"
+      });
+      const data = await res.json();
+      
+      if (!res.ok || !data.success) {
+        setError(data.error || "Auto-scoring failed");
+      } else {
+        setScoringData(data.data);
+      }
+    } catch (err: any) {
+      setError(err.message || "Failed to run auto-scoring");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const getScoreColor = (score: number, max: number) => {
+    const pct = (score / max) * 100;
+    if (pct >= 75) return "text-green-400";
+    if (pct >= 50) return "text-yellow-400";
+    return "text-red-400";
+  };
+
+  const getConfidenceBadge = (confidence: string) => {
+    switch (confidence) {
+      case 'high':
+        return <Badge className="bg-green-500/20 text-green-400">High</Badge>;
+      case 'medium':
+        return <Badge className="bg-yellow-500/20 text-yellow-400">Medium</Badge>;
+      case 'low':
+        return <Badge className="bg-orange-500/20 text-orange-400">Low</Badge>;
+      default:
+        return <Badge variant="outline">{confidence}</Badge>;
+    }
+  };
+
+  const getSourceBadge = (source: string) => {
+    switch (source) {
+      case 'shopify':
+        return <Badge className="bg-purple-500/20 text-purple-400">Shopify</Badge>;
+      case 'ga4':
+        return <Badge className="bg-blue-500/20 text-blue-400">GA4</Badge>;
+      case 'combined':
+        return <Badge className="bg-cyan-500/20 text-cyan-400">Combined</Badge>;
+      default:
+        return <Badge variant="outline">{source}</Badge>;
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-white">Integration-Based Auto-Scoring</h2>
+          <p className="text-gray-400 text-sm mt-1">
+            Automatically score audit features using Shopify and GA4 data
+          </p>
+        </div>
+      </div>
+
+      {/* Client Integration Status */}
+      <Card className="bg-gray-900/50 border-gray-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-white text-lg flex items-center gap-2">
+            <Zap className="w-5 h-5 text-yellow-400" />
+            Clients with Integration Data
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {summaryLoading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-gray-800">
+                  <TableHead className="text-gray-400">Client</TableHead>
+                  <TableHead className="text-gray-400">Company</TableHead>
+                  <TableHead className="text-gray-400">Shopify</TableHead>
+                  <TableHead className="text-gray-400">GA4</TableHead>
+                  <TableHead className="text-gray-400">Auto-Score</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {summary.filter((item: any) => item.shopify.connected || item.ga4.connected).map((item: any) => (
+                  <TableRow key={item.clientId} className="border-gray-800">
+                    <TableCell className="text-white font-medium">{item.clientName}</TableCell>
+                    <TableCell className="text-gray-300">{item.company}</TableCell>
+                    <TableCell>
+                      {item.shopify.connected ? (
+                        <CheckCircle className="w-4 h-4 text-green-500" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-gray-500" />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {item.ga4.connected ? (
+                        <CheckCircle className="w-4 h-4 text-green-500" />
+                      ) : (
+                        <XCircle className="w-4 h-4 text-gray-500" />
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setSelectedClientId(String(item.clientId));
+                          setTimeout(runAutoScoring, 100);
+                        }}
+                        className="bg-yellow-600 hover:bg-yellow-700 text-white"
+                        data-testid={`btn-auto-score-${item.clientId}`}
+                      >
+                        <Zap className="w-3 h-3 mr-1" />
+                        Run
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Manual Client Selection */}
+      <Card className="bg-gray-900/50 border-gray-800">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-white text-lg">Run Auto-Scoring</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex gap-4">
+            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+              <SelectTrigger className="w-64 bg-gray-800 border-gray-700 text-white">
+                <SelectValue placeholder="Select a client" />
+              </SelectTrigger>
+              <SelectContent className="bg-gray-800 border-gray-700">
+                {clients.map((client: any) => (
+                  <SelectItem key={client.id} value={String(client.id)} className="text-white">
+                    {client.name} - {client.company}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button 
+              onClick={runAutoScoring} 
+              disabled={!selectedClientId || isLoading}
+              className="bg-yellow-600 hover:bg-yellow-700"
+              data-testid="btn-run-auto-scoring"
+            >
+              {isLoading ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Zap className="w-4 h-4 mr-2" />
+              )}
+              Generate Auto-Scores
+            </Button>
+          </div>
+
+          {error && (
+            <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
+              {error}
+            </div>
+          )}
+
+          {scoringData && (
+            <div className="space-y-4 mt-4">
+              {/* Summary Cards */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <Card className="bg-gray-800/50 border-gray-700">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-white">{scoringData.totalFeaturesScored}</div>
+                    <div className="text-sm text-gray-400">Features Scored</div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-purple-900/30 border-purple-700/50">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-purple-400">{scoringData.summary.shopifyScored}</div>
+                    <div className="text-sm text-gray-400">From Shopify</div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-blue-900/30 border-blue-700/50">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-blue-400">{scoringData.summary.ga4Scored}</div>
+                    <div className="text-sm text-gray-400">From GA4</div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-green-900/30 border-green-700/50">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-green-400 capitalize">{scoringData.summary.avgConfidence}</div>
+                    <div className="text-sm text-gray-400">Avg Confidence</div>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Connection Status */}
+              <div className="flex gap-4">
+                <Badge className={scoringData.shopifyConnected ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                  {scoringData.shopifyConnected ? "✓ Shopify Connected" : "✗ Shopify Not Connected"}
+                </Badge>
+                <Badge className={scoringData.ga4Connected ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
+                  {scoringData.ga4Connected ? "✓ GA4 Connected" : "✗ GA4 Not Connected"}
+                </Badge>
+              </div>
+
+              {/* Detailed Scores Table */}
+              {scoringData.scores.length > 0 && (
+                <Card className="bg-gray-800/50 border-gray-700">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-white text-base">Individual Feature Scores</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="border-gray-700">
+                          <TableHead className="text-gray-400">Feature ID</TableHead>
+                          <TableHead className="text-gray-400">Score</TableHead>
+                          <TableHead className="text-gray-400">Source</TableHead>
+                          <TableHead className="text-gray-400">Confidence</TableHead>
+                          <TableHead className="text-gray-400">Evidence</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {scoringData.scores.map((score: AutoScoreResult) => (
+                          <TableRow key={score.featureId} className="border-gray-700">
+                            <TableCell className="font-mono text-white">{score.featureId}</TableCell>
+                            <TableCell>
+                              <span className={`font-bold ${getScoreColor(score.score, score.maxScore)}`}>
+                                {score.score}/{score.maxScore}
+                              </span>
+                            </TableCell>
+                            <TableCell>{getSourceBadge(score.source)}</TableCell>
+                            <TableCell>{getConfidenceBadge(score.confidence)}</TableCell>
+                            <TableCell className="text-gray-300 text-sm max-w-md truncate" title={score.evidence}>
+                              {score.evidence}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              )}
+
+              {scoringData.message && (
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 text-yellow-400">
+                  {scoringData.message}
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 function IntegrationsPanel() {
   const queryClient = useQueryClient();
   const [testingService, setTestingService] = useState<string | null>(null);
@@ -8645,6 +8964,10 @@ export default function AdminPage() {
               <Database className="w-4 h-4" />
               Data Verify
             </TabsTrigger>
+            <TabsTrigger value="auto-scoring" className="flex items-center gap-2" data-testid="tab-auto-scoring">
+              <Zap className="w-4 h-4" />
+              Auto-Scoring
+            </TabsTrigger>
             <TabsTrigger value="integrations" className="flex items-center gap-2" data-testid="tab-integrations">
               <Plug className="w-4 h-4" />
               Integrations
@@ -8727,6 +9050,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <DataVerificationPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="auto-scoring">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <AutoScoringPanel />
               </CardContent>
             </Card>
           </TabsContent>

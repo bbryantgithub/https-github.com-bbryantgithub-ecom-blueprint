@@ -2,6 +2,36 @@ import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { ShopifyClient, ShopifyAuditData } from "./shopify";
 import { getClientAnalytics, getConversionFunnel, getDeviceAnalytics, ClientAnalytics } from "./ga4/analytics";
 
+function safeGet<T>(obj: any, path: string, defaultValue: T): T {
+  try {
+    const keys = path.split('.');
+    let result = obj;
+    for (const key of keys) {
+      if (result === null || result === undefined) return defaultValue;
+      result = result[key];
+    }
+    return result ?? defaultValue;
+  } catch {
+    return defaultValue;
+  }
+}
+
+function safeScorer(featureId: string, source: 'shopify' | 'ga4', scorer: () => AutoScoreResult): AutoScoreResult {
+  try {
+    return scorer();
+  } catch (err: any) {
+    return {
+      featureId,
+      score: 0,
+      maxScore: 4,
+      confidence: 'low',
+      source,
+      evidence: `Unable to auto-score: ${err.message || 'data unavailable'}`,
+      autoScored: false
+    };
+  }
+}
+
 export interface AutoScoreResult {
   featureId: string;
   score: number;
@@ -193,6 +223,168 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         source: 'shopify',
         evidence: `Shopify tracking: ${data.metrics.lifetimeOrders.toLocaleString()} orders, R${data.metrics.lifetimeRevenue.toLocaleString()} revenue`,
         rawData: { orders: data.metrics.lifetimeOrders, revenue: data.metrics.lifetimeRevenue },
+        autoScored: true
+      };
+    }
+  },
+  'MER-002': {
+    scorer: (data) => {
+      const products = data.products || [];
+      const withVariants = products.filter(p => p.variants && p.variants.length > 1).length;
+      const total = products.length || 1;
+      const variantRate = (withVariants / total) * 100;
+      const score = variantRate > 50 ? 4 : variantRate > 30 ? 3 : variantRate > 10 ? 2 : 1;
+      return {
+        featureId: 'MER-002',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `${withVariants}/${total} products (${variantRate.toFixed(1)}%) have multiple variants (size/color options)`,
+        rawData: { withVariants, total, variantRate },
+        autoScored: true
+      };
+    }
+  },
+  'MER-003': {
+    scorer: (data) => {
+      const products = data.products || [];
+      const withDesc = products.filter(p => p.body_html && p.body_html.length > 100).length;
+      const total = products.length || 1;
+      const descRate = (withDesc / total) * 100;
+      const score = descRate > 90 ? 4 : descRate > 70 ? 3 : descRate > 40 ? 2 : 1;
+      return {
+        featureId: 'MER-003',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `${withDesc}/${total} products (${descRate.toFixed(1)}%) have detailed descriptions (100+ chars)`,
+        rawData: { withDesc, total, descRate },
+        autoScored: true
+      };
+    }
+  },
+  'RET-014': {
+    scorer: (data) => {
+      const customers = data.customers || [];
+      const withAccounts = customers.filter(c => c.verified_email).length;
+      const total = customers.length || 1;
+      const accountRate = (withAccounts / total) * 100;
+      const score = accountRate > 80 ? 4 : accountRate > 50 ? 3 : accountRate > 20 ? 2 : 1;
+      return {
+        featureId: 'RET-014',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `${withAccounts}/${total} customers (${accountRate.toFixed(1)}%) have verified accounts`,
+        rawData: { withAccounts, total, accountRate },
+        autoScored: true
+      };
+    }
+  },
+  'RET-002': {
+    scorer: (data) => {
+      const returning = data.metrics.returningCustomers || 0;
+      const total = data.metrics.totalCustomers || 1;
+      const returnRate = (returning / total) * 100;
+      const score = returnRate > 30 ? 4 : returnRate > 20 ? 3 : returnRate > 10 ? 2 : 1;
+      return {
+        featureId: 'RET-002',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `${returning}/${total} customers (${returnRate.toFixed(1)}%) are repeat purchasers. Industry avg: 20-30%`,
+        rawData: { returning, total, returnRate },
+        autoScored: true
+      };
+    }
+  },
+  'DEL-001': {
+    scorer: (data) => {
+      const locations = data.locations || [];
+      const activeLocations = locations.filter(l => l.active);
+      const hasMultiple = activeLocations.length > 1;
+      return {
+        featureId: 'DEL-001',
+        score: activeLocations.length > 0 ? (hasMultiple ? 4 : 3) : 0,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `${activeLocations.length} active fulfillment location(s): ${activeLocations.map(l => l.name).join(', ')}`,
+        rawData: { locations: activeLocations.map(l => ({ name: l.name, active: l.active })) },
+        autoScored: true
+      };
+    }
+  },
+  'CON-001': {
+    scorer: (data) => {
+      const pages = data.pages || [];
+      const blogs = data.blogs || [];
+      const articles = data.articles || [];
+      const hasContent = pages.length > 3 || articles.length > 5;
+      const score = pages.length > 5 && articles.length > 10 ? 4 : hasContent ? 3 : pages.length > 0 ? 2 : 1;
+      return {
+        featureId: 'CON-001',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `Content: ${pages.length} pages, ${blogs.length} blogs, ${articles.length} articles`,
+        rawData: { pagesCount: pages.length, blogsCount: blogs.length, articlesCount: articles.length },
+        autoScored: true
+      };
+    }
+  },
+  'INV-001': {
+    scorer: (data) => {
+      const inventory = data.inventoryLevels || [];
+      const totalItems = data.metrics.totalInventoryItems || 0;
+      const hasInventory = inventory.length > 0 || totalItems > 0;
+      return {
+        featureId: 'INV-001',
+        score: hasInventory ? 4 : 0,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `Inventory tracking active: ${totalItems} items tracked across ${data.locations?.length || 1} location(s)`,
+        rawData: { totalItems, locations: data.locations?.length || 1 },
+        autoScored: true
+      };
+    }
+  },
+  'CHK-009': {
+    scorer: (data) => {
+      const aov = data.metrics.averageOrderValue || 0;
+      const formattedAov = aov.toLocaleString('en-ZA', { style: 'currency', currency: 'ZAR' });
+      const score = aov > 1500 ? 4 : aov > 800 ? 3 : aov > 400 ? 2 : 1;
+      return {
+        featureId: 'CHK-009',
+        score,
+        maxScore: 4,
+        confidence: 'high',
+        source: 'shopify',
+        evidence: `Average Order Value: ${formattedAov}. Higher AOV indicates successful upselling/cross-selling.`,
+        rawData: { aov },
+        autoScored: true
+      };
+    }
+  },
+  'PRF-001': {
+    scorer: (data) => {
+      const themes = data.themes || [];
+      const activeTheme = themes.find(t => t.role === 'main');
+      const isModern = activeTheme?.name?.includes('2.0') || activeTheme?.name?.includes('Dawn') || activeTheme?.name?.includes('Sense');
+      return {
+        featureId: 'PRF-001',
+        score: isModern ? 4 : 2,
+        maxScore: 4,
+        confidence: 'medium',
+        source: 'shopify',
+        evidence: `Active theme: "${activeTheme?.name || 'Unknown'}". ${isModern ? 'Modern OS 2.0 theme detected.' : 'Consider upgrading to OS 2.0 theme for better performance.'}`,
+        rawData: { themeName: activeTheme?.name, isModern },
         autoScored: true
       };
     }
@@ -389,12 +581,10 @@ export async function generateAutoScores(
 
   if (shopifyData) {
     for (const [featureId, mapping] of Object.entries(SHOPIFY_FEATURE_MAPPINGS)) {
-      try {
-        const result = mapping.scorer(shopifyData);
-        scores.push(result);
+      const result = safeScorer(featureId, 'shopify', () => mapping.scorer(shopifyData));
+      scores.push(result);
+      if (result.autoScored !== false) {
         report.summary.shopifyScored++;
-      } catch (err) {
-        console.warn(`Auto-score failed for ${featureId}:`, err);
       }
     }
   }
@@ -421,12 +611,10 @@ export async function generateAutoScores(
       const ga4Input: GA4ScorerInput = { analytics, funnel, devices };
 
       for (const [featureId, mapping] of Object.entries(GA4_FEATURE_MAPPINGS)) {
-        try {
-          const result = mapping.scorer(ga4Input);
-          scores.push(result);
+        const result = safeScorer(featureId, 'ga4', () => mapping.scorer(ga4Input));
+        scores.push(result);
+        if (result.autoScored !== false) {
           report.summary.ga4Scored++;
-        } catch (err) {
-          console.warn(`Auto-score failed for ${featureId}:`, err);
         }
       }
     } catch (err) {
@@ -434,12 +622,15 @@ export async function generateAutoScores(
     }
   }
 
-  const highConfidence = scores.filter(s => s.confidence === 'high').length;
-  const totalScored = scores.length;
+  const successfulScores = scores.filter(s => s.autoScored !== false);
+  const highConfidence = successfulScores.filter(s => s.confidence === 'high').length;
+  const totalScored = successfulScores.length;
   
   report.scores = scores;
   report.totalFeaturesScored = totalScored;
-  report.summary.avgConfidence = highConfidence / totalScored > 0.7 ? 'high' : highConfidence / totalScored > 0.4 ? 'medium' : 'low';
+  report.summary.avgConfidence = totalScored === 0 ? 'none' : 
+    highConfidence / totalScored > 0.7 ? 'high' : 
+    highConfidence / totalScored > 0.4 ? 'medium' : 'low';
 
   return report;
 }

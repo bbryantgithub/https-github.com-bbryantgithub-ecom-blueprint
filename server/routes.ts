@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties } from "@shared/schema";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
@@ -18,6 +18,9 @@ import passport from "passport";
 import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconnectGoogleOAuth } from "./oauth";
 import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
+import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
+import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
+import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
 
 // Session store
 const MemoryStoreSession = MemoryStore(session);
@@ -5516,6 +5519,98 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error updating client integrations:", error);
       res.status(500).json({ success: false, error: "Failed to update integrations" });
+    }
+  });
+
+  // ========================================
+  // AUTO-SCORING ENGINE ROUTES
+  // ========================================
+
+  app.get("/api/admin/clients/:clientId/auto-scores", requireAdmin, async (req, res) => {
+    const clientId = parseInt(req.params.clientId);
+    
+    try {
+      const client = await storage.getClient(clientId);
+      if (!client) {
+        return res.status(404).json({ success: false, error: "Client not found" });
+      }
+
+      let shopifyData: ShopifyAuditData | null = null;
+      let ga4Client = null;
+      let ga4PropertyId: string | null = null;
+
+      // Fetch Shopify data if connected
+      const shopifyStore = await db.query.clientShopifyStores.findFirst({
+        where: eq(clientShopifyStores.clientId, clientId)
+      });
+
+      if (shopifyStore && shopifyStore.accessToken) {
+        try {
+          const shopifyClient = new ShopifyClient(shopifyStore.shopDomain, shopifyStore.accessToken);
+          shopifyData = await shopifyClient.getFullAuditData();
+          console.log(`[Auto-Score] Shopify data loaded for client ${clientId}: ${shopifyData.metrics.totalProducts} products`);
+        } catch (err) {
+          console.warn(`[Auto-Score] Shopify data fetch failed:`, err);
+        }
+      }
+
+      // Fetch GA4 data if connected
+      const ga4Connection = await db.query.clientGa4Properties.findFirst({
+        where: eq(clientGa4Properties.clientId, clientId)
+      });
+
+      if (ga4Connection && ga4Connection.propertyId) {
+        try {
+          const oauthEmail = await getActiveOAuthEmail();
+          if (oauthEmail) {
+            ga4Client = await getGA4ClientWithOAuth(oauthEmail);
+            ga4PropertyId = ga4Connection.propertyId;
+            console.log(`[Auto-Score] GA4 connected for client ${clientId}: property ${ga4PropertyId}`);
+          }
+        } catch (err) {
+          console.warn(`[Auto-Score] GA4 client init failed:`, err);
+        }
+      }
+
+      if (!shopifyData && !ga4Client) {
+        return res.json({
+          success: true,
+          data: {
+            clientId,
+            generatedAt: new Date().toISOString(),
+            shopifyConnected: false,
+            ga4Connected: false,
+            totalFeaturesScored: 0,
+            scores: [],
+            summary: { shopifyScored: 0, ga4Scored: 0, combinedScored: 0, avgConfidence: 'none' },
+            message: "No integrations connected. Connect Shopify or GA4 to enable auto-scoring."
+          }
+        });
+      }
+
+      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId);
+      
+      res.json({
+        success: true,
+        data: report
+      });
+    } catch (error) {
+      console.error("Error generating auto-scores:", error);
+      res.status(500).json({ success: false, error: "Failed to generate auto-scores" });
+    }
+  });
+
+  app.get("/api/admin/auto-scores/features", requireAdmin, async (req, res) => {
+    try {
+      const features = getAutoScoreableFeatures();
+      res.json({
+        success: true,
+        features,
+        count: features.length
+      });
+    } catch (error) {
+      console.error("Error fetching auto-scoreable features:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch features" });
     }
   });
 
