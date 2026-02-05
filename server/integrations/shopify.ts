@@ -1505,9 +1505,15 @@ export class ShopifyClient {
     );
     
     const locationIds = locations.map(l => l.id);
-    const inventoryLevels = locationIds.length > 0 
-      ? await this.getInventoryLevels(locationIds)
-      : [];
+    let inventoryLevels: ShopifyInventoryLevel[] = [];
+    try {
+      if (locationIds.length > 0) {
+        inventoryLevels = await this.getInventoryLevels(locationIds);
+      }
+    } catch (err: any) {
+      console.warn(`Inventory fetch failed (non-critical): ${err.message}`);
+      // Continue without inventory data - it's non-critical for most audits
+    }
     
     const activeProducts = products.filter(p => p.status === 'active');
     const draftProducts = products.filter(p => p.status === 'draft');
