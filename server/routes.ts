@@ -4702,6 +4702,59 @@ export async function registerRoutes(
       res.status(500).json({ success: false, error: "Failed to disconnect store" });
     }
   });
+
+  // Refresh/Update Shopify store access token
+  app.patch("/api/admin/integrations/shopify/:storeId/refresh", requireAdmin, async (req, res) => {
+    try {
+      const storeId = parseInt(req.params.storeId);
+      const { clientCredentialId, clientCredentialSecret } = req.body;
+      
+      if (!clientCredentialId || !clientCredentialSecret) {
+        return res.status(400).json({ success: false, error: "Client ID and Client Secret are required" });
+      }
+
+      const store = await storage.getShopifyStore(storeId);
+      if (!store) {
+        return res.status(404).json({ success: false, error: "Store not found" });
+      }
+
+      const { ShopifyClient, getAccessTokenFromClientCredentials } = await import("./integrations/shopify");
+      
+      const tokenResult = await getAccessTokenFromClientCredentials(
+        store.shopDomain, 
+        clientCredentialId.trim(), 
+        clientCredentialSecret.trim()
+      );
+      
+      if ('error' in tokenResult) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Failed to authenticate: ${tokenResult.error}` 
+        });
+      }
+
+      const shopifyClient = new ShopifyClient(store.shopDomain, tokenResult.accessToken);
+      const isConnected = await shopifyClient.testConnection();
+      
+      if (!isConnected) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Could not verify connection with new token" 
+        });
+      }
+
+      await storage.updateShopifyStore(storeId, {
+        accessToken: tokenResult.accessToken,
+        isConnected: true,
+        lastSyncAt: new Date()
+      });
+
+      res.json({ success: true, message: "Shopify token refreshed successfully" });
+    } catch (error) {
+      console.error("Error refreshing Shopify token:", error);
+      res.status(500).json({ success: false, error: "Failed to refresh token" });
+    }
+  });
   
   // Verify Shopify store connection and get data
   app.get("/api/admin/integrations/shopify/:storeId/verify", requireAdmin, async (req, res) => {
