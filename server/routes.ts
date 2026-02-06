@@ -20,6 +20,7 @@ import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
 import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
+import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
 
 // Session store
@@ -5616,6 +5617,65 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching auto-scoreable features:", error);
       res.status(500).json({ success: false, error: "Failed to fetch features" });
+    }
+  });
+
+  app.get("/api/admin/coverage-analysis", requireAdmin, async (req, res) => {
+    try {
+      const staticAnalysis = getFullCoverageAnalysis();
+      const dbFeatures = await db.execute<{ feature_id: string; feature_name: string; sector_name: string }>(
+        `SELECT f.feature_id, f.name as feature_name, s.name as sector_name 
+         FROM master_features f 
+         JOIN master_sectors s ON f.sector_id = s.id 
+         WHERE f.is_active = 1 
+         ORDER BY f.feature_id`
+      );
+      const staticMap = new Map(staticAnalysis.features.map(f => [f.featureId, f]));
+      const dbRows = dbFeatures.rows || dbFeatures;
+      const mergedFeatures = (dbRows as any[]).map((row: any) => {
+        const existing = staticMap.get(row.feature_id);
+        if (existing) {
+          return { ...existing, featureName: row.feature_name, sectorName: row.sector_name };
+        }
+        const prefix = row.feature_id.split('-')[0];
+        const sectorDefaults: Record<string, { shopifyReason: string; ga4Reason: string; alt: string }> = {
+          'A11Y': { shopifyReason: 'Requires frontend HTML/DOM inspection - not available via Shopify Admin API', ga4Reason: 'GA4 does not track accessibility features', alt: 'Frontend crawl / Accessibility audit tool' },
+          'CQ': { shopifyReason: 'Requires source code analysis - uses Code Scanner', ga4Reason: 'GA4 does not analyze code quality', alt: 'Code scanner' },
+          'CWV': { shopifyReason: 'Requires live performance measurement', ga4Reason: 'GA4 does not measure Core Web Vitals directly', alt: 'PageSpeed API' },
+          'MOB': { shopifyReason: 'Requires frontend rendering test', ga4Reason: 'GA4 shows mobile traffic but not mobile UI quality', alt: 'PageSpeed API / Frontend crawl' },
+          'UX': { shopifyReason: 'Requires visual inspection of frontend UI', ga4Reason: 'GA4 does not assess UX design quality', alt: 'Frontend crawl / Visual inspection' },
+          'VOC': { shopifyReason: 'Voice commerce requires external platform integration', ga4Reason: 'GA4 does not track voice commerce', alt: 'Manual review' },
+        };
+        const defaults = sectorDefaults[prefix] || { shopifyReason: 'No Shopify Admin API data maps to this feature', ga4Reason: 'No GA4 data maps to this feature', alt: 'Manual review' };
+        return {
+          featureId: row.feature_id,
+          featureName: row.feature_name,
+          sectorName: row.sector_name,
+          shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: defaults.shopifyReason, confidence: 'n/a' as const },
+          ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: defaults.ga4Reason, confidence: 'n/a' as const },
+          alternativeMethod: defaults.alt
+        };
+      });
+      const shopifyCanScore = mergedFeatures.filter(f => f.shopify.canAutoScore).length;
+      const shopifyCurrently = mergedFeatures.filter(f => f.shopify.currentlyScored).length;
+      const ga4CanScore = mergedFeatures.filter(f => f.ga4.canAutoScore).length;
+      const ga4Currently = mergedFeatures.filter(f => f.ga4.currentlyScored).length;
+      res.json({
+        success: true,
+        data: {
+          totalFeatures: mergedFeatures.length,
+          shopify: { canAutoScore: shopifyCanScore, currentlyScored: shopifyCurrently, couldAdd: shopifyCanScore - shopifyCurrently },
+          ga4: { canAutoScore: ga4CanScore, currentlyScored: ga4Currently, couldAdd: ga4CanScore - ga4Currently },
+          codeScanner: mergedFeatures.filter(f => f.alternativeMethod.toLowerCase().includes('code scanner')).length,
+          pageSpeedApi: mergedFeatures.filter(f => f.alternativeMethod.toLowerCase().includes('pagespeed')).length,
+          frontendCrawl: mergedFeatures.filter(f => f.alternativeMethod.toLowerCase().includes('frontend crawl')).length,
+          manualOnly: mergedFeatures.filter(f => !f.shopify.canAutoScore && !f.ga4.canAutoScore && f.alternativeMethod.toLowerCase().includes('manual')).length,
+          features: mergedFeatures
+        }
+      });
+    } catch (error) {
+      console.error("Error generating coverage analysis:", error);
+      res.status(500).json({ success: false, error: "Failed to generate coverage analysis" });
     }
   });
 
