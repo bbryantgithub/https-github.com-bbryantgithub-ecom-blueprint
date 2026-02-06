@@ -9249,6 +9249,25 @@ function CoverageAnalysisPanel() {
                                 )}
                               </div>
                             </div>
+                            {!f.shopify?.canAutoScore && !f.ga4?.canAutoScore && f.alternativeMethod && (
+                              <div className="col-span-2 mt-2 space-y-2">
+                                <p className="text-xs font-medium text-amber-400 flex items-center gap-1">
+                                  <Activity className="w-3.5 h-3.5" /> Alternative Detection Source
+                                </p>
+                                <div className="bg-black/20 rounded p-3 text-xs">
+                                  <div className="flex justify-between items-center">
+                                    <span className="text-muted-foreground">Detection Method:</span>
+                                    <Badge className={
+                                      f.alternativeMethod.toLowerCase().includes("code scanner") || f.alternativeMethod.toLowerCase().includes("code_scanner") ? "bg-cyan-500/20 text-cyan-400" :
+                                      f.alternativeMethod.toLowerCase().includes("pagespeed") ? "bg-violet-500/20 text-violet-400" :
+                                      f.alternativeMethod.toLowerCase().includes("frontend crawl") || f.alternativeMethod.toLowerCase().includes("frontend_crawl") ? "bg-sky-500/20 text-sky-400" :
+                                      "bg-orange-500/20 text-orange-400"
+                                    }>{f.alternativeMethod}</Badge>
+                                  </div>
+                                  <p className="mt-2 text-white/70">This feature cannot be auto-scored via Shopify Admin API or GA4 Data API. It requires <span className="text-white font-medium">{f.alternativeMethod}</span> for detection and scoring.</p>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
