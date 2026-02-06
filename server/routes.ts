@@ -19,6 +19,10 @@ import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconn
 import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
+import { runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./integrations/lighthouse";
+import { fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./integrations/builtwith";
+import { crawlSite, scoreFeaturesFromCrawl, getCrawlScoreableFeatures } from "./integrations/frontend-crawler";
+import { validateExternalUrl } from "./integrations/url-validator";
 import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
 import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
@@ -5592,7 +5596,9 @@ export async function registerRoutes(
         }
       }
 
-      if (!shopifyData && !ga4Client) {
+      const targetUrl = (req.query.url as string) || (client as any).websiteUrl || (shopifyStore?.shopDomain ? `https://${shopifyStore.shopDomain}` : null);
+
+      if (!shopifyData && !ga4Client && !targetUrl) {
         return res.json({
           success: true,
           data: {
@@ -5600,15 +5606,18 @@ export async function registerRoutes(
             generatedAt: new Date().toISOString(),
             shopifyConnected: false,
             ga4Connected: false,
+            lighthouseRan: false,
+            builtWithRan: false,
+            crawlRan: false,
             totalFeaturesScored: 0,
             scores: [],
-            summary: { shopifyScored: 0, ga4Scored: 0, combinedScored: 0, avgConfidence: 'none' },
-            message: "No integrations connected. Connect Shopify or GA4 to enable auto-scoring."
+            summary: { shopifyScored: 0, ga4Scored: 0, combinedScored: 0, lighthouseScored: 0, builtWithScored: 0, crawlScored: 0, avgConfidence: 'none' },
+            message: "No integrations connected and no website URL available. Connect Shopify, GA4, or provide a website URL to enable auto-scoring."
           }
         });
       }
 
-      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId);
+      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, targetUrl);
       
       res.json({
         success: true,
@@ -5631,6 +5640,111 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error fetching auto-scoreable features:", error);
       res.status(500).json({ success: false, error: "Failed to fetch features" });
+    }
+  });
+
+  app.get("/api/admin/lighthouse-test", requireAdmin, async (req, res) => {
+    try {
+      const url = req.query.url as string;
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL parameter required" });
+      }
+      const urlCheck = validateExternalUrl(url);
+      if (!urlCheck.valid) {
+        return res.status(400).json({ success: false, error: urlCheck.error });
+      }
+      const strategy = (req.query.strategy as 'mobile' | 'desktop') || 'mobile';
+      const data = await runLighthouseAnalysis(urlCheck.sanitized!, strategy);
+      if (!data) {
+        return res.status(500).json({ success: false, error: "Lighthouse analysis failed. Check PAGESPEED_API_KEY." });
+      }
+      const scores = scoreFeaturesFromLighthouse(data);
+      const scored = scores.filter(s => s.autoScored);
+      res.json({
+        success: true,
+        data: {
+          categories: {
+            performance: data.performance,
+            accessibility: data.accessibility,
+            seo: data.seo,
+            bestPractices: data.bestPractices,
+          },
+          coreWebVitals: data.coreWebVitals,
+          diagnostics: data.diagnostics,
+          featuresScored: scored.length,
+          totalFeaturesCoverable: getLighthouseScoreableFeatures().length,
+          scores: scored,
+        }
+      });
+    } catch (error) {
+      console.error("Lighthouse test error:", error);
+      res.status(500).json({ success: false, error: "Lighthouse test failed" });
+    }
+  });
+
+  app.get("/api/admin/builtwith-test", requireAdmin, async (req, res) => {
+    try {
+      const url = req.query.url as string;
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL parameter required" });
+      }
+      const urlCheck = validateExternalUrl(url);
+      if (!urlCheck.valid) {
+        return res.status(400).json({ success: false, error: urlCheck.error });
+      }
+      const data = await fetchBuiltWithData(urlCheck.sanitized!);
+      if (!data) {
+        return res.status(500).json({ success: false, error: "BuiltWith fetch failed. Check BUILTWITH_API_KEY." });
+      }
+      const scores = scoreFeaturesFromBuiltWith(data);
+      const scored = scores.filter(s => s.autoScored);
+      res.json({
+        success: true,
+        data: {
+          totalTechnologies: data.technologies.length,
+          technologies: data.technologies.map(t => ({ name: t.name, categories: t.categories })),
+          summary: data.summary,
+          featuresScored: scored.length,
+          totalFeaturesCoverable: getBuiltWithScoreableFeatures().length,
+          scores: scored,
+        }
+      });
+    } catch (error) {
+      console.error("BuiltWith test error:", error);
+      res.status(500).json({ success: false, error: "BuiltWith test failed" });
+    }
+  });
+
+  app.get("/api/admin/crawl-test", requireAdmin, async (req, res) => {
+    try {
+      const url = req.query.url as string;
+      if (!url) {
+        return res.status(400).json({ success: false, error: "URL parameter required" });
+      }
+      const urlCheck = validateExternalUrl(url);
+      if (!urlCheck.valid) {
+        return res.status(400).json({ success: false, error: urlCheck.error });
+      }
+      const data = await crawlSite(urlCheck.sanitized!);
+      if (!data) {
+        return res.status(500).json({ success: false, error: "Site crawl failed" });
+      }
+      const scores = scoreFeaturesFromCrawl(data);
+      const scored = scores.filter(s => s.autoScored);
+      res.json({
+        success: true,
+        data: {
+          pagesCrawled: data.pages.length,
+          pages: data.pages.map(p => ({ url: p.url, pageType: p.pageType, statusCode: p.statusCode, title: p.title })),
+          siteWide: data.siteWide,
+          featuresScored: scored.length,
+          totalFeaturesCoverable: getCrawlScoreableFeatures().length,
+          scores: scored,
+        }
+      });
+    } catch (error) {
+      console.error("Crawl test error:", error);
+      res.status(500).json({ success: false, error: "Site crawl test failed" });
     }
   });
 

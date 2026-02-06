@@ -1,6 +1,10 @@
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
 import { ShopifyClient, ShopifyAuditData } from "./shopify";
 import { getClientAnalytics, getConversionFunnel, getDeviceAnalytics, ClientAnalytics } from "./ga4/analytics";
+import { LighthouseData, runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./lighthouse";
+import { BuiltWithData, fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./builtwith";
+import { CrawlData, crawlSite, scoreFeaturesFromCrawl, getCrawlScoreableFeatures } from "./frontend-crawler";
+import { validateExternalUrl } from "./url-validator";
 
 function safeGet<T>(obj: any, path: string, defaultValue: T): T {
   try {
@@ -37,7 +41,7 @@ export interface AutoScoreResult {
   score: number;
   maxScore: number;
   confidence: 'high' | 'medium' | 'low';
-  source: 'shopify' | 'ga4' | 'combined';
+  source: 'shopify' | 'ga4' | 'combined' | 'lighthouse' | 'builtwith' | 'frontend_crawl';
   evidence: string;
   rawData?: Record<string, any>;
   autoScored: boolean;
@@ -48,12 +52,18 @@ export interface AutoScoringReport {
   generatedAt: string;
   shopifyConnected: boolean;
   ga4Connected: boolean;
+  lighthouseRan: boolean;
+  builtWithRan: boolean;
+  crawlRan: boolean;
   totalFeaturesScored: number;
   scores: AutoScoreResult[];
   summary: {
     shopifyScored: number;
     ga4Scored: number;
     combinedScored: number;
+    lighthouseScored: number;
+    builtWithScored: number;
+    crawlScored: number;
     avgConfidence: string;
   };
 }
@@ -2153,20 +2163,28 @@ export async function generateAutoScores(
   clientId: number,
   shopifyData: ShopifyAuditData | null,
   ga4Client: BetaAnalyticsDataClient | null,
-  ga4PropertyId: string | null
+  ga4PropertyId: string | null,
+  targetUrl?: string | null
 ): Promise<AutoScoringReport> {
   const scores: AutoScoreResult[] = [];
+  const scoredFeatureIds = new Set<string>();
   const report: AutoScoringReport = {
     clientId,
     generatedAt: new Date().toISOString(),
     shopifyConnected: !!shopifyData,
     ga4Connected: !!ga4Client && !!ga4PropertyId,
+    lighthouseRan: false,
+    builtWithRan: false,
+    crawlRan: false,
     totalFeaturesScored: 0,
     scores: [],
     summary: {
       shopifyScored: 0,
       ga4Scored: 0,
       combinedScored: 0,
+      lighthouseScored: 0,
+      builtWithScored: 0,
+      crawlScored: 0,
       avgConfidence: 'medium'
     }
   };
@@ -2177,6 +2195,7 @@ export async function generateAutoScores(
       scores.push(result);
       if (result.autoScored !== false) {
         report.summary.shopifyScored++;
+        scoredFeatureIds.add(featureId);
       }
     }
   }
@@ -2207,10 +2226,65 @@ export async function generateAutoScores(
         scores.push(result);
         if (result.autoScored !== false) {
           report.summary.ga4Scored++;
+          scoredFeatureIds.add(featureId);
         }
       }
     } catch (err) {
       console.error('GA4 analytics fetch failed:', err);
+    }
+  }
+
+  const rawUrl = targetUrl || (shopifyData?.shop?.domain ? `https://${shopifyData.shop.domain}` : null);
+  const urlValidation = rawUrl ? validateExternalUrl(rawUrl) : null;
+  const urlToAnalyze = urlValidation?.valid ? urlValidation.sanitized! : null;
+
+  if (urlToAnalyze) {
+    const [lighthouseData, builtWithData, crawlData] = await Promise.allSettled([
+      runLighthouseAnalysis(urlToAnalyze, 'mobile'),
+      fetchBuiltWithData(urlToAnalyze),
+      crawlSite(urlToAnalyze),
+    ]);
+
+    if (lighthouseData.status === 'fulfilled' && lighthouseData.value) {
+      report.lighthouseRan = true;
+      const lhScores = scoreFeaturesFromLighthouse(lighthouseData.value);
+      for (const result of lhScores) {
+        if (!scoredFeatureIds.has(result.featureId)) {
+          scores.push(result as AutoScoreResult);
+          if (result.autoScored) {
+            report.summary.lighthouseScored++;
+            scoredFeatureIds.add(result.featureId);
+          }
+        }
+      }
+    }
+
+    if (builtWithData.status === 'fulfilled' && builtWithData.value) {
+      report.builtWithRan = true;
+      const bwScores = scoreFeaturesFromBuiltWith(builtWithData.value);
+      for (const result of bwScores) {
+        if (!scoredFeatureIds.has(result.featureId)) {
+          scores.push(result as AutoScoreResult);
+          if (result.autoScored) {
+            report.summary.builtWithScored++;
+            scoredFeatureIds.add(result.featureId);
+          }
+        }
+      }
+    }
+
+    if (crawlData.status === 'fulfilled' && crawlData.value) {
+      report.crawlRan = true;
+      const crawlScores = scoreFeaturesFromCrawl(crawlData.value);
+      for (const result of crawlScores) {
+        if (!scoredFeatureIds.has(result.featureId)) {
+          scores.push(result as AutoScoreResult);
+          if (result.autoScored) {
+            report.summary.crawlScored++;
+            scoredFeatureIds.add(result.featureId);
+          }
+        }
+      }
     }
   }
 
@@ -2229,8 +2303,13 @@ export async function generateAutoScores(
 
 export function getAutoScoreableFeatures(): string[] {
   return [
-    ...Object.keys(SHOPIFY_FEATURE_MAPPINGS),
-    ...Object.keys(GA4_FEATURE_MAPPINGS)
+    ...new Set([
+      ...Object.keys(SHOPIFY_FEATURE_MAPPINGS),
+      ...Object.keys(GA4_FEATURE_MAPPINGS),
+      ...getLighthouseScoreableFeatures(),
+      ...getBuiltWithScoreableFeatures(),
+      ...getCrawlScoreableFeatures(),
+    ])
   ];
 }
 

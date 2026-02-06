@@ -61,6 +61,13 @@ The system implements session-based authentication using `express-session` and `
     - OAuth tokens stored in `google_oauth_tokens` table with expiry tracking
     - Required environment variables: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
 
+### Auto-Scoring Integrations
+
+-   **Google Lighthouse / PageSpeed Insights API:** Automated performance, accessibility, SEO, and best practices scoring. Covers 27 features including all 12 Core Web Vitals, performance diagnostics (DOM size, unused CSS/JS, text compression), SEO checks (meta description, canonical, structured data), and accessibility scoring. Uses `PAGESPEED_API_KEY`.
+-   **BuiltWith API:** Automated tech stack detection for scoring 18 features including analytics tools, CDN, payment processors, email marketing, CRM, heatmaps, A/B testing, live chat, reviews, social proof, push notifications, personalization, affiliate marketing, retargeting, SMS, loyalty programs. Uses `BUILTWITH_API_KEY`.
+-   **Frontend Crawler:** HTTP-based HTML analysis (no browser required) that crawls home page + up to 4 internal pages, scoring 50 features through DOM pattern matching including navigation, sticky headers, breadcrumbs, search, filters, product pages, reviews, trust badges, social sharing, SEO tags, lazy loading, responsive images, and more.
+-   **URL Validator:** SSRF protection module (`server/integrations/url-validator.ts`) validates all external URLs before server-side fetching, blocking private IPs, internal domains, and non-HTTP schemes.
+
 ### Third-Party Services
 
 The project includes planned or partial integrations with:

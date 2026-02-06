@@ -31,6 +31,18 @@ export interface CoverageAnalysis {
     currentlyScored: number;
     couldAdd: number;
   };
+  lighthouse: {
+    totalFeatures: number;
+    implemented: boolean;
+  };
+  builtWith: {
+    totalFeatures: number;
+    implemented: boolean;
+  };
+  frontendCrawler: {
+    totalFeatures: number;
+    implemented: boolean;
+  };
   codeScanner: number;
   pageSpeedApi: number;
   frontendCrawl: number;
@@ -2888,6 +2900,18 @@ export function getFullCoverageAnalysis(): CoverageAnalysis {
       canAutoScore: ga4CanScore,
       currentlyScored: ga4CurrentlyScored,
       couldAdd: ga4CanScore - ga4CurrentlyScored,
+    },
+    lighthouse: {
+      totalFeatures: 27,
+      implemented: true,
+    },
+    builtWith: {
+      totalFeatures: 18,
+      implemented: true,
+    },
+    frontendCrawler: {
+      totalFeatures: 50,
+      implemented: true,
     },
     codeScanner: codeScannerCount,
     pageSpeedApi: pageSpeedCount,

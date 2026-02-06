@@ -95,7 +95,8 @@ import {
   ShoppingBag,
   X,
   BarChart3,
-  Check
+  Check,
+  Search
 } from "lucide-react";
 
 type Lead = {
@@ -8872,6 +8873,178 @@ function SectorWizardPanel() {
   );
 }
 
+function IntegrationTestingPanel() {
+  const [testUrl, setTestUrl] = useState("");
+  const [activeTest, setActiveTest] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, any>>({});
+
+  const runTest = async (integration: string) => {
+    if (!testUrl) return;
+    setActiveTest(integration);
+    try {
+      const endpoint = integration === 'lighthouse' ? '/api/admin/lighthouse-test' :
+                       integration === 'builtwith' ? '/api/admin/builtwith-test' :
+                       '/api/admin/crawl-test';
+      const res = await fetch(`${endpoint}?url=${encodeURIComponent(testUrl)}`, { credentials: "include" });
+      const data = await res.json();
+      setResults(prev => ({ ...prev, [integration]: data }));
+    } catch (err: any) {
+      setResults(prev => ({ ...prev, [integration]: { success: false, error: err.message } }));
+    }
+    setActiveTest(null);
+  };
+
+  const runAll = async () => {
+    if (!testUrl) return;
+    setActiveTest('all');
+    await Promise.all([runTest('lighthouse'), runTest('builtwith'), runTest('crawl')]);
+    setActiveTest(null);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col md:flex-row gap-4 items-end">
+        <div className="flex-1">
+          <label className="text-sm font-medium text-muted-foreground mb-1 block">Target URL</label>
+          <input
+            data-testid="input-test-url"
+            type="text"
+            value={testUrl}
+            onChange={(e) => setTestUrl(e.target.value)}
+            placeholder="https://example.com"
+            className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg text-sm text-white"
+          />
+        </div>
+        <div className="flex gap-2">
+          <button data-testid="button-test-lighthouse" onClick={() => runTest('lighthouse')} disabled={!testUrl || !!activeTest}
+            className="px-4 py-2 bg-amber-600/80 hover:bg-amber-600 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors">
+            {activeTest === 'lighthouse' ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}Lighthouse
+          </button>
+          <button data-testid="button-test-builtwith" onClick={() => runTest('builtwith')} disabled={!testUrl || !!activeTest}
+            className="px-4 py-2 bg-blue-600/80 hover:bg-blue-600 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors">
+            {activeTest === 'builtwith' ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}BuiltWith
+          </button>
+          <button data-testid="button-test-crawl" onClick={() => runTest('crawl')} disabled={!testUrl || !!activeTest}
+            className="px-4 py-2 bg-emerald-600/80 hover:bg-emerald-600 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors">
+            {activeTest === 'crawl' ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}Crawl
+          </button>
+          <button data-testid="button-test-all" onClick={runAll} disabled={!testUrl || !!activeTest}
+            className="px-4 py-2 bg-purple-600/80 hover:bg-purple-600 rounded-lg text-sm font-medium disabled:opacity-50 transition-colors">
+            {activeTest === 'all' ? <Loader2 className="w-4 h-4 animate-spin inline mr-1" /> : null}Run All
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {results.lighthouse && (
+          <div className="bg-black/20 border border-amber-500/20 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-amber-400 text-sm">Lighthouse / PageSpeed</h4>
+              <span className={`text-xs px-2 py-0.5 rounded ${results.lighthouse.success ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                {results.lighthouse.success ? 'OK' : 'Error'}
+              </span>
+            </div>
+            {results.lighthouse.success && results.lighthouse.data && (
+              <>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  {Object.entries(results.lighthouse.data.categories || {}).map(([key, cat]: [string, any]) => (
+                    <div key={key} className="bg-black/30 rounded p-2 text-center">
+                      <div className="text-lg font-bold" style={{color: (cat.score ?? 0) >= 0.9 ? '#4ade80' : (cat.score ?? 0) >= 0.5 ? '#fbbf24' : '#f87171'}}>
+                        {cat.score !== null ? Math.round(cat.score * 100) : 'N/A'}
+                      </div>
+                      <div className="text-muted-foreground capitalize">{key.replace(/([A-Z])/g, ' $1')}</div>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Features auto-scored: <span className="text-white font-medium">{results.lighthouse.data.featuresScored}</span> / {results.lighthouse.data.totalFeaturesCoverable}
+                </p>
+                <div className="max-h-48 overflow-y-auto space-y-1">
+                  {(results.lighthouse.data.scores || []).map((s: any) => (
+                    <div key={s.featureId} className="flex justify-between text-xs bg-black/20 rounded px-2 py-1">
+                      <span className="text-muted-foreground">{s.featureId}</span>
+                      <span className={s.score >= 3 ? 'text-green-400' : s.score >= 2 ? 'text-amber-400' : 'text-red-400'}>{s.score}/4</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {!results.lighthouse.success && <p className="text-xs text-red-400">{results.lighthouse.error}</p>}
+          </div>
+        )}
+
+        {results.builtwith && (
+          <div className="bg-black/20 border border-blue-500/20 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-blue-400 text-sm">BuiltWith</h4>
+              <span className={`text-xs px-2 py-0.5 rounded ${results.builtwith.success ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                {results.builtwith.success ? 'OK' : 'Error'}
+              </span>
+            </div>
+            {results.builtwith.success && results.builtwith.data && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Technologies detected: <span className="text-white font-medium">{results.builtwith.data.totalTechnologies}</span>
+                </p>
+                <div className="grid grid-cols-2 gap-1 text-xs">
+                  {Object.entries(results.builtwith.data.summary || {}).filter(([k]) => k.startsWith('has')).map(([key, val]: [string, any]) => (
+                    <div key={key} className="flex items-center gap-1">
+                      <span className={val ? 'text-green-400' : 'text-red-400/60'}>{val ? '✓' : '✗'}</span>
+                      <span className="text-muted-foreground">{key.replace('has', '').replace(/([A-Z])/g, ' $1').trim()}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Features scored: <span className="text-white font-medium">{results.builtwith.data.featuresScored}</span> / {results.builtwith.data.totalFeaturesCoverable}
+                </p>
+              </>
+            )}
+            {!results.builtwith.success && <p className="text-xs text-red-400">{results.builtwith.error}</p>}
+          </div>
+        )}
+
+        {results.crawl && (
+          <div className="bg-black/20 border border-emerald-500/20 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-semibold text-emerald-400 text-sm">Frontend Crawler</h4>
+              <span className={`text-xs px-2 py-0.5 rounded ${results.crawl.success ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+                {results.crawl.success ? 'OK' : 'Error'}
+              </span>
+            </div>
+            {results.crawl.success && results.crawl.data && (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  Pages crawled: <span className="text-white font-medium">{results.crawl.data.pagesCrawled}</span>
+                </p>
+                <div className="space-y-1">
+                  {(results.crawl.data.pages || []).map((p: any, i: number) => (
+                    <div key={i} className="text-xs bg-black/20 rounded px-2 py-1 flex justify-between">
+                      <span className="text-muted-foreground truncate max-w-[180px]">{p.url}</span>
+                      <span className="text-emerald-400">{p.pageType}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-1 text-xs">
+                  {Object.entries(results.crawl.data.siteWide || {}).filter(([k, v]) => typeof v === 'boolean').slice(0, 16).map(([key, val]: [string, any]) => (
+                    <div key={key} className="flex items-center gap-1">
+                      <span className={val ? 'text-green-400' : 'text-red-400/60'}>{val ? '✓' : '✗'}</span>
+                      <span className="text-muted-foreground">{key.replace('has', '').replace(/([A-Z])/g, ' $1').trim()}</span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Features scored: <span className="text-white font-medium">{results.crawl.data.featuresScored}</span> / {results.crawl.data.totalFeaturesCoverable}
+                </p>
+              </>
+            )}
+            {!results.crawl.success && <p className="text-xs text-red-400">{results.crawl.error}</p>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function CoverageAnalysisPanel() {
   const [search, setSearch] = useState("");
   const [sectorFilter, setSectorFilter] = useState("all");
@@ -9017,18 +9190,18 @@ function CoverageAnalysisPanel() {
         <Card className="border-white/10">
           <CardContent className="pt-4">
             <div className="flex flex-col gap-1.5">
-              <p className="text-xs text-muted-foreground mb-1">Other Methods</p>
+              <p className="text-xs text-muted-foreground mb-1">New Integrations (Implemented)</p>
               <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5"><Code className="w-3.5 h-3.5 text-cyan-400" /> Code Scanner</span>
-                <Badge className="bg-cyan-500/20 text-cyan-400" data-testid="text-code-scanner">{analysis.codeScanner}</Badge>
+                <span className="flex items-center gap-1.5"><Zap className="w-3.5 h-3.5 text-amber-400" /> Lighthouse</span>
+                <Badge className="bg-amber-500/20 text-amber-400" data-testid="text-lighthouse">{analysis.lighthouse?.totalFeatures ?? 27} features</Badge>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5"><Globe className="w-3.5 h-3.5 text-violet-400" /> PageSpeed</span>
-                <Badge className="bg-violet-500/20 text-violet-400" data-testid="text-pagespeed">{analysis.pageSpeedApi}</Badge>
+                <span className="flex items-center gap-1.5"><Database className="w-3.5 h-3.5 text-blue-400" /> BuiltWith</span>
+                <Badge className="bg-blue-500/20 text-blue-400" data-testid="text-builtwith">{analysis.builtWith?.totalFeatures ?? 18} features</Badge>
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-sky-400" /> Frontend Crawl</span>
-                <Badge className="bg-sky-500/20 text-sky-400" data-testid="text-frontend-crawl">{analysis.frontendCrawl}</Badge>
+                <span className="flex items-center gap-1.5"><Eye className="w-3.5 h-3.5 text-emerald-400" /> Frontend Crawler</span>
+                <Badge className="bg-emerald-500/20 text-emerald-400" data-testid="text-crawler">{analysis.frontendCrawler?.totalFeatures ?? 50} features</Badge>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="flex items-center gap-1.5"><Pencil className="w-3.5 h-3.5 text-orange-400" /> Manual Only</span>
@@ -9252,7 +9425,7 @@ function CoverageAnalysisPanel() {
                             {!f.shopify?.canAutoScore && !f.ga4?.canAutoScore && f.alternativeMethod && (
                               <div className="col-span-2 mt-2 space-y-2">
                                 <p className="text-xs font-medium text-amber-400 flex items-center gap-1">
-                                  <Activity className="w-3.5 h-3.5" /> Alternative Detection Source
+                                  <AlertCircle className="w-3.5 h-3.5" /> Alternative Detection Source
                                 </p>
                                 <div className="bg-black/20 rounded p-3 text-xs">
                                   <div className="flex justify-between items-center">
@@ -9436,6 +9609,10 @@ export default function AdminPage() {
               <BarChart3 className="w-4 h-4" />
               Coverage
             </TabsTrigger>
+            <TabsTrigger value="testing" className="flex items-center gap-2" data-testid="tab-testing">
+              <Search className="w-4 h-4" />
+              Integration Testing
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -9538,6 +9715,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <CoverageAnalysisPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="testing">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <IntegrationTestingPanel />
               </CardContent>
             </Card>
           </TabsContent>
