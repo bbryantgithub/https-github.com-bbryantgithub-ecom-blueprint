@@ -5563,9 +5563,14 @@ export async function registerRoutes(
         try {
           const oauthEmail = await getActiveOAuthEmail();
           if (oauthEmail) {
-            ga4Client = await getGA4ClientWithOAuth(oauthEmail);
-            ga4PropertyId = ga4Connection.propertyId;
-            console.log(`[Auto-Score] GA4 connected for client ${clientId}: property ${ga4PropertyId}`);
+            const accessToken = await getValidOAuthToken(oauthEmail);
+            if (accessToken) {
+              ga4Client = await getGA4ClientWithOAuth(accessToken);
+              ga4PropertyId = ga4Connection.propertyId;
+              console.log(`[Auto-Score] GA4 connected for client ${clientId}: property ${ga4PropertyId}`);
+            } else {
+              console.warn(`[Auto-Score] GA4 OAuth token expired/invalid for ${oauthEmail}`);
+            }
           }
         } catch (err) {
           console.warn(`[Auto-Score] GA4 client init failed:`, err);
