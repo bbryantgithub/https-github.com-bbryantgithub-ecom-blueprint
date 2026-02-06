@@ -5390,14 +5390,28 @@ export async function registerRoutes(
           if (!token) {
             return res.json({ success: false, error: "GA4 token expired or invalid", needsReauth: true });
           }
-          // Try a simple API call
-          const testResp = await fetch("https://analyticsdata.googleapis.com/v1beta/properties?pageSize=1", {
+          const testResp = await fetch("https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=5", {
             headers: { Authorization: `Bearer ${token}` }
           });
           if (!testResp.ok) {
+            if (testResp.status === 403) {
+              const connectedProps = await db.select().from(clientGa4Properties).where(eq(clientGa4Properties.isConnected, 1)).limit(1);
+              if (connectedProps.length > 0) {
+                try {
+                  const dataTestResp = await fetch(`https://analyticsdata.googleapis.com/v1beta/properties/${connectedProps[0].propertyId}/metadata`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                  });
+                  if (dataTestResp.ok) {
+                    return res.json({ success: true, message: `GA4 Data API verified for property ${connectedProps[0].propertyName || connectedProps[0].propertyId}` });
+                  }
+                } catch {}
+              }
+            }
             return res.json({ success: false, error: `GA4 API error: ${testResp.status}`, needsReauth: testResp.status === 401 });
           }
-          return res.json({ success: true, message: "GA4 connection verified" });
+          const data = await testResp.json();
+          const propCount = data.accountSummaries?.reduce((acc: number, a: any) => acc + (a.propertySummaries?.length || 0), 0) || 0;
+          return res.json({ success: true, message: `GA4 connection verified. ${propCount} properties accessible.` });
         }
         
         case "builtwith": {
