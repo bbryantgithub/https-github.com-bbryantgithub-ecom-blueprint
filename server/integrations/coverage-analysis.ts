@@ -1218,15 +1218,15 @@ function buildAllFeatures(): FeatureCoverageItem[] {
     // ============================================================
     ...([
       { name: 'Headless Commerce Ready', canShopify: false, ds: '', reason: 'Headless commerce requires frontend architecture inspection. Admin API cannot determine storefront rendering approach.' },
-      { name: 'ERP Integration', canShopify: false, ds: '', reason: 'ERP integrations are backend systems not detectable via Shopify Admin API.' },
+      { name: 'ERP Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect ERP apps (Brightpearl, NetSuite, SAP, Microsoft Dynamics) via installed app detection.' },
       { name: 'Inventory Management Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect inventory management apps (Stocky, Inventory Planner, TradeGecko).' },
       { name: 'Accounting Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect accounting integrations (QuickBooks, Xero, FreshBooks) via app detection.' },
       { name: 'Shipping Integration', canShopify: true, ds: 'techStack.appsByCategory.shipping', reason: 'Directly detectable via shipping app category in tech stack.' },
       { name: 'Marketing Automation Integration', canShopify: true, ds: 'techStack.appsByCategory.email_marketing', reason: 'Detectable via marketing automation apps (Klaviyo, Omnisend, HubSpot).' },
       { name: 'CRM Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect CRM integrations (HubSpot, Salesforce) via tech stack detection.' },
-      { name: 'PIM Integration', canShopify: false, ds: '', reason: 'PIM (Product Information Management) systems are backend tools not detectable via Admin API.' },
-      { name: 'Webhook Support', canShopify: false, ds: '', reason: 'Webhook configuration requires Admin API access beyond read-only audit scope.' },
-      { name: 'Zapier/Make Integration', canShopify: false, ds: '', reason: 'Zapier/Make integrations are backend automation tools not detectable via Admin API.' },
+      { name: 'PIM Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect PIM apps (Sales Layer, Akeneo, Plytix, Katana, Jasper PIM) via installed app detection.' },
+      { name: 'Webhook Support', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect webhook/automation apps (Flow, Mechanic, Alloy) and custom apps that use webhooks.' },
+      { name: 'Zapier/Make Integration', canShopify: true, ds: 'techStack.detectedApps', reason: 'Can detect Zapier, Make (Integromat), or other automation platform apps via installed app detection.' },
     ] as const).map((f, i) => ({
       featureId: `API-${String(i + 1).padStart(3, '0')}`, featureName: f.name, sectorName: 'API & Integrations',
       shopify: { canAutoScore: f.canShopify, currentlyScored: false, dataSource: f.ds, reason: f.reason, confidence: (f.canShopify ? 'medium' : 'n/a') as 'high' | 'medium' | 'low' | 'n/a' },
