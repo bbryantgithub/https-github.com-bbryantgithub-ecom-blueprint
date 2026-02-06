@@ -42,7 +42,7 @@ export default function Login() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
-      toast({ title: "Missing fields", description: "Please enter email and password", variant: "destructive" });
+      toast({ title: "Missing fields", description: "Please enter your email/username and password", variant: "destructive" });
       return;
     }
     loginMutation.mutate();
@@ -78,11 +78,11 @@ export default function Login() {
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">Email or Username</Label>
                 <Input
                   id="email"
-                  type="email"
-                  placeholder="you@company.com"
+                  type="text"
+                  placeholder="you@company.com or username"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="bg-background/50 border-border"
