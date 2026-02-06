@@ -5547,7 +5547,7 @@ export async function registerRoutes(
       if (shopifyStore && shopifyStore.accessToken) {
         try {
           const shopifyClient = new ShopifyClient(shopifyStore.shopDomain, shopifyStore.accessToken);
-          shopifyData = await shopifyClient.getFullAuditData();
+          shopifyData = await shopifyClient.getAutoScoreData();
           console.log(`[Auto-Score] Shopify data loaded for client ${clientId}: ${shopifyData.metrics.totalProducts} products`);
         } catch (err) {
           console.warn(`[Auto-Score] Shopify data fetch failed:`, err);

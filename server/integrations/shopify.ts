@@ -1477,6 +1477,82 @@ export class ShopifyClient {
     };
   }
 
+  async getAutoScoreData(): Promise<ShopifyAuditData> {
+    console.log(`Fetching lightweight auto-score data for ${this.shopDomain}...`);
+    const startTime = Date.now();
+
+    const [shop, products, locations, themes, pages, blogs, techStack, articles] = await Promise.all([
+      this.getShop(),
+      this.getAllProducts(),
+      this.getLocations(),
+      this.getThemes(),
+      this.getPages(),
+      this.getBlogs(),
+      this.analyzeTechStack(),
+      this.getAllArticles(),
+    ]);
+
+    const [orderCount, recentOrderCount, customerCount] = await Promise.all([
+      this.getOrderCount(365 * 10),
+      this.getOrderCount(30),
+      this.request<{ count: number }>('/customers/count.json').then(d => d.count).catch(() => 0),
+    ]);
+
+    const locationIds = locations.map(l => l.id);
+    let inventoryLevels: ShopifyInventoryLevel[] = [];
+    try {
+      if (locationIds.length > 0) {
+        inventoryLevels = await this.getInventoryLevels(locationIds);
+      }
+    } catch (err: any) {
+      console.warn(`Inventory fetch failed (non-critical): ${err.message}`);
+    }
+
+    const activeProducts = products.filter(p => p.status === 'active');
+    const draftProducts = products.filter(p => p.status === 'draft');
+    const archivedProducts = products.filter(p => p.status === 'archived');
+    const totalVariants = products.reduce((sum, p) => sum + (p.variants?.length || 0), 0);
+
+    const insights = this.computeAuditInsights(
+      products, [], [], pages, articles, inventoryLevels, techStack
+    );
+
+    const elapsed = Date.now() - startTime;
+    console.log(`Auto-score data fetched in ${elapsed}ms: ${products.length} products, ${orderCount} orders (count), ${customerCount} customers (count)`);
+
+    return {
+      shop,
+      products,
+      allOrders: [],
+      recentOrders: [],
+      customers: [],
+      locations,
+      themes,
+      pages,
+      blogs,
+      articles,
+      inventoryLevels,
+      techStack,
+      insights,
+      metrics: {
+        totalProducts: products.length,
+        activeProducts: activeProducts.length,
+        draftProducts: draftProducts.length,
+        archivedProducts: archivedProducts.length,
+        totalVariants,
+        lifetimeOrders: orderCount,
+        lifetimeRevenue: 0,
+        ordersLast30Days: recentOrderCount,
+        revenueLast30Days: 0,
+        averageOrderValue: 0,
+        totalCustomers: customerCount,
+        returningCustomers: 0,
+        totalInventoryItems: inventoryLevels.length,
+      },
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+
   async getFullAuditData(): Promise<ShopifyAuditData> {
     console.log(`Fetching full audit data for ${this.shopDomain}...`);
     const startTime = Date.now();

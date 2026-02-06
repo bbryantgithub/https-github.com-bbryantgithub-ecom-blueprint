@@ -268,6 +268,19 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
   'RET-014': {
     scorer: (data) => {
       const customers = data.customers || [];
+      const totalCustomers = data.metrics?.totalCustomers || customers.length || 0;
+      if (customers.length === 0 && totalCustomers > 0) {
+        return {
+          featureId: 'RET-014',
+          score: 2,
+          maxScore: 4,
+          confidence: 'low',
+          source: 'shopify',
+          evidence: `${totalCustomers.toLocaleString()} total customers found. Detailed account verification requires full data fetch.`,
+          rawData: { totalCustomers },
+          autoScored: true
+        };
+      }
       const withAccounts = customers.filter(c => c.verified_email).length;
       const total = customers.length || 1;
       const accountRate = (withAccounts / total) * 100;
@@ -286,8 +299,20 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
   },
   'RET-002': {
     scorer: (data) => {
-      const returning = data.metrics.returningCustomers || 0;
-      const total = data.metrics.totalCustomers || 1;
+      const returning = data.metrics?.returningCustomers || 0;
+      const total = data.metrics?.totalCustomers || 1;
+      if (returning === 0 && total > 1) {
+        return {
+          featureId: 'RET-002',
+          score: 2,
+          maxScore: 4,
+          confidence: 'low',
+          source: 'shopify',
+          evidence: `${total.toLocaleString()} total customers. Repeat purchase rate requires full data analysis.`,
+          rawData: { returning, total },
+          autoScored: true
+        };
+      }
       const returnRate = (returning / total) * 100;
       const score = returnRate > 30 ? 4 : returnRate > 20 ? 3 : returnRate > 10 ? 2 : 1;
       return {
@@ -296,7 +321,7 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         maxScore: 4,
         confidence: 'high',
         source: 'shopify',
-        evidence: `${returning}/${total} customers (${returnRate.toFixed(1)}%) are repeat purchasers. Industry avg: 20-30%`,
+        evidence: `${returning.toLocaleString()}/${total.toLocaleString()} customers (${returnRate.toFixed(1)}%) are repeat purchasers. Industry avg: 20-30%`,
         rawData: { returning, total, returnRate },
         autoScored: true
       };
