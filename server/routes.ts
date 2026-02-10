@@ -1256,6 +1256,128 @@ export async function registerRoutes(
     }
   });
 
+  // Quick Insights - AI-generated summary of audit findings
+  app.get("/api/admin/audits/:id/quick-insights", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      
+      if (findings.length === 0) {
+        return res.status(400).json({ success: false, error: "No findings available for this audit" });
+      }
+
+      const client = audit.clientId ? await storage.getClient(audit.clientId) : null;
+
+      const sectorMap = new Map<string, { passed: number; failed: number; avgScore: number; scores: number[]; critical: string[] }>();
+      for (const f of findings) {
+        const isPassed = f.passed === 1 || f.passed === true;
+        if (!sectorMap.has(f.sector)) {
+          sectorMap.set(f.sector, { passed: 0, failed: 0, avgScore: 0, scores: [], critical: [] });
+        }
+        const s = sectorMap.get(f.sector)!;
+        if (isPassed) s.passed++;
+        else s.failed++;
+        if (f.score !== null && f.score !== undefined) s.scores.push(f.score);
+        if (f.impact === 'critical' && !isPassed) {
+          s.critical.push(f.featureName);
+        }
+      }
+
+      for (const [, s] of sectorMap) {
+        s.avgScore = s.scores.length > 0 ? Math.round(s.scores.reduce((a, b) => a + b, 0) / s.scores.length) : 0;
+      }
+
+      const totalPassed = findings.filter(f => f.passed === 1 || f.passed === true).length;
+      const totalFailed = findings.filter(f => f.passed !== 1 && f.passed !== true).length;
+      const criticalIssues = findings.filter(f => f.impact === 'critical' && f.passed !== 1 && f.passed !== true);
+      const highImpactIssues = findings.filter(f => f.impact === 'high' && f.passed !== 1 && f.passed !== true);
+
+      const sectorSummary = Array.from(sectorMap.entries())
+        .map(([name, data]) => `- ${name}: ${data.passed}/${data.passed + data.failed} passed (avg score: ${data.avgScore}/4)${data.critical.length > 0 ? ` | Critical gaps: ${data.critical.join(', ')}` : ''}`)
+        .join('\n');
+
+      const topCritical = criticalIssues.slice(0, 10).map(f => `- [${f.featureId}] ${f.featureName} (${f.sector}): ${f.details || f.recommendation || 'No details'}`).join('\n');
+      const topHigh = highImpactIssues.slice(0, 10).map(f => `- [${f.featureId}] ${f.featureName} (${f.sector}): ${f.details || f.recommendation || 'No details'}`).join('\n');
+
+      const prompt = `You are an expert e-commerce auditor. Analyze these audit findings for ${client ? `${client.name} (${client.company})` : 'a client'} and provide actionable Quick Insights.
+
+AUDIT OVERVIEW:
+- Website: ${audit.targetUrl}
+- Overall Score: ${audit.overallScore || 'N/A'}% (Grade: ${audit.grade || 'N/A'})
+- Platform: ${audit.platform || 'Unknown'}
+- Total Findings: ${findings.length} (${totalPassed} passed, ${totalFailed} failed)
+- Critical Issues: ${criticalIssues.length}
+- High Impact Issues: ${highImpactIssues.length}
+
+SECTOR BREAKDOWN:
+${sectorSummary}
+
+TOP CRITICAL ISSUES:
+${topCritical || 'None'}
+
+TOP HIGH-IMPACT ISSUES:
+${topHigh || 'None'}
+
+Provide your analysis in this exact format using markdown:
+
+## Executive Summary
+2-3 sentences summarizing the overall audit health and the most important takeaway.
+
+## Top 5 Priority Actions
+Numbered list of the 5 most impactful improvements they should make immediately, with expected business impact for each.
+
+## Strengths
+3-5 bullet points highlighting what the site does well based on passed findings.
+
+## Risk Areas
+3-5 bullet points identifying the highest-risk gaps that could be costing revenue or customers.
+
+## Revenue Impact Estimate
+Brief estimate of potential revenue uplift if the top priority actions are implemented, based on industry benchmarks.
+
+## Quick Wins
+3-5 changes that can be implemented within a week with minimal effort but meaningful impact.
+
+Keep the tone professional but accessible. Use specific numbers and percentages where possible. Reference specific feature IDs in brackets like [CHK-001] when mentioning findings.`;
+
+      res.setHeader('Content-Type', 'text/event-stream');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.setHeader('Connection', 'keep-alive');
+
+      const stream = await openaiClient.chat.completions.create({
+        model: 'gpt-4o',
+        messages: [{ role: 'user', content: prompt }],
+        stream: true,
+        temperature: 0.7,
+        max_tokens: 2000,
+      });
+
+      for await (const chunk of stream) {
+        const content = chunk.choices[0]?.delta?.content;
+        if (content) {
+          res.write(`data: ${JSON.stringify({ content })}\n\n`);
+        }
+      }
+
+      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
+      res.end();
+    } catch (error) {
+      console.error("Error generating quick insights:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ success: false, error: "Failed to generate insights" });
+      } else {
+        res.write(`data: ${JSON.stringify({ error: "Failed to generate insights" })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
   // Generate client report for an audit
   app.get("/api/admin/audits/:id/report", requireAdmin, async (req, res) => {
     try {

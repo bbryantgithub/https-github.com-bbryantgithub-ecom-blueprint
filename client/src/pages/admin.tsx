@@ -96,7 +96,8 @@ import {
   X,
   BarChart3,
   Check,
-  Search
+  Search,
+  Sparkles
 } from "lucide-react";
 
 type Lead = {
@@ -3622,11 +3623,138 @@ function ClientsTable() {
   );
 }
 
+function formatMarkdown(text: string): string {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+  return escaped
+    .replace(/## (.*?)(\n|$)/g, '<h2 class="text-lg font-semibold mt-6 mb-2 text-white">$1</h2>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong class="text-white">$1</strong>')
+    .replace(/\[([\w-]+)\]/g, '<code class="text-xs bg-white/10 px-1.5 py-0.5 rounded text-primary">$1</code>')
+    .replace(/^(\d+)\. (.*?)$/gm, '<div class="flex gap-2 mb-1"><span class="text-primary font-bold">$1.</span><span>$2</span></div>')
+    .replace(/^- (.*?)$/gm, '<div class="flex gap-2 mb-1"><span class="text-primary">•</span><span>$1</span></div>')
+    .replace(/\n\n/g, '<br/><br/>')
+    .replace(/\n/g, '<br/>');
+}
+
+function QuickInsightsDialog({ auditId, audit, onClose }: { auditId: number; audit: Audit; onClose: () => void }) {
+  const [insights, setInsights] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const abortController = new AbortController();
+    
+    async function fetchInsights() {
+      try {
+        const response = await fetch(`/api/admin/audits/${auditId}/quick-insights`, {
+          signal: abortController.signal,
+        });
+        
+        if (!response.ok) {
+          const errorData = await response.json();
+          throw new Error(errorData.error || 'Failed to generate insights');
+        }
+
+        const reader = response.body?.getReader();
+        const decoder = new TextDecoder();
+        
+        if (!reader) throw new Error('No response stream');
+        
+        let buffer = '';
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+          
+          for (const line of lines) {
+            if (line.startsWith('data: ')) {
+              try {
+                const data = JSON.parse(line.slice(6));
+                if (data.done) {
+                  setIsLoading(false);
+                  return;
+                }
+                if (data.error) {
+                  throw new Error(data.error);
+                }
+                if (data.content && !abortController.signal.aborted) {
+                  setInsights(prev => prev + data.content);
+                }
+              } catch (e) {
+                if (e instanceof SyntaxError) continue;
+                throw e;
+              }
+            }
+          }
+        }
+        setIsLoading(false);
+      } catch (err: any) {
+        if (err.name === 'AbortError') return;
+        if (!abortController.signal.aborted) {
+          setError(err.message || 'Failed to generate insights');
+          setIsLoading(false);
+        }
+      }
+    }
+    
+    fetchInsights();
+    return () => { abortController.abort(); };
+  }, [auditId]);
+
+  return (
+    <Dialog open onOpenChange={() => onClose()}>
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-yellow-400" />
+            Quick Insights
+          </DialogTitle>
+          <DialogDescription>
+            AI-generated analysis for {audit.targetUrl} {audit.grade ? `(Grade: ${audit.grade})` : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="flex-1 pr-4">
+          {error ? (
+            <div className="flex items-center gap-2 text-rose-400 p-4">
+              <AlertCircle className="w-5 h-5" />
+              <span>{error}</span>
+            </div>
+          ) : (
+            <div className="prose prose-invert prose-sm max-w-none">
+              {isLoading && !insights && (
+                <div className="flex items-center gap-3 py-8 justify-center text-muted-foreground">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Analyzing {audit.targetUrl} findings...</span>
+                </div>
+              )}
+              <div 
+                className="whitespace-pre-wrap"
+                data-testid="text-quick-insights-content"
+                dangerouslySetInnerHTML={{ __html: formatMarkdown(insights) }}
+              />
+              {isLoading && insights && (
+                <span className="inline-block w-2 h-4 bg-primary animate-pulse ml-1" />
+              )}
+            </div>
+          )}
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function AuditsTable() {
   const queryClient = useQueryClient();
   const [isRunOpen, setIsRunOpen] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState<Audit | null>(null);
   const [findingsAuditId, setFindingsAuditId] = useState<number | null>(null);
+  const [insightsAudit, setInsightsAudit] = useState<Audit | null>(null);
   const [progressAuditId, setProgressAuditId] = useState<number | null>(null);
   const [auditForm, setAuditForm] = useState({
     clientId: "",
@@ -3889,6 +4017,18 @@ function AuditsTable() {
                         <Eye className="w-4 h-4" />
                       </Button>
                     )}
+                    {audit.status === "completed" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setInsightsAudit(audit)}
+                        className="text-yellow-400 hover:text-yellow-300"
+                        data-testid={`button-insights-audit-${audit.id}`}
+                        title="Quick AI Insights"
+                      >
+                        <Sparkles className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -4115,6 +4255,14 @@ function AuditsTable() {
           </div>
         </DialogContent>
       </Dialog>
+
+      {insightsAudit && (
+        <QuickInsightsDialog 
+          auditId={insightsAudit.id} 
+          audit={insightsAudit} 
+          onClose={() => setInsightsAudit(null)} 
+        />
+      )}
     </div>
   );
 }
