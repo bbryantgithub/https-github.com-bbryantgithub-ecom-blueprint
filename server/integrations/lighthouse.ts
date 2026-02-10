@@ -434,6 +434,202 @@ const LIGHTHOUSE_FEATURE_SCORERS: Record<string, (data: LighthouseData) => Light
     evidence: data.accessibility.score !== null ? `Accessibility score: ${Math.round(data.accessibility.score * 100)}/100` : 'Accessibility score unavailable',
     rawData: { accessibilityScore: data.accessibility.score }, autoScored: data.accessibility.score !== null
   }),
+
+  'PRF-002': (data) => ({
+    featureId: 'PRF-002', score: scoreFromMetric(data.coreWebVitals.fcp, 1800, 3000),
+    maxScore: 4, confidence: 'high', source: 'lighthouse',
+    evidence: data.coreWebVitals.fcp !== null ? `First Contentful Paint: ${(data.coreWebVitals.fcp / 1000).toFixed(2)}s (Good: ≤1.8s)` : 'FCP data unavailable',
+    rawData: { fcp: data.coreWebVitals.fcp }, autoScored: data.coreWebVitals.fcp !== null
+  }),
+
+  'PRF-003': (data) => ({
+    featureId: 'PRF-003', score: scoreFromMetric(data.coreWebVitals.lcp, 2500, 4000),
+    maxScore: 4, confidence: 'high', source: 'lighthouse',
+    evidence: data.coreWebVitals.lcp !== null ? `Largest Contentful Paint: ${(data.coreWebVitals.lcp / 1000).toFixed(2)}s (Good: ≤2.5s)` : 'LCP data unavailable',
+    rawData: { lcp: data.coreWebVitals.lcp }, autoScored: data.coreWebVitals.lcp !== null
+  }),
+
+  'PRF-005': (data) => {
+    const imgOpt = data.diagnostics.imageOptimization;
+    const score = imgOpt === 0 ? 4 : imgOpt <= 2 ? 3 : imgOpt <= 5 ? 2 : imgOpt <= 10 ? 1 : 0;
+    return {
+      featureId: 'PRF-005', score, maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: `${imgOpt} unoptimized images detected (format, size, responsiveness). ${imgOpt === 0 ? 'All images optimized.' : 'Consider compressing and using modern formats.'}`,
+      rawData: { imageOptimization: imgOpt }, autoScored: true
+    };
+  },
+
+  'PRF-006': (data) => {
+    const audit = data.audits['uses-responsive-images'];
+    const offscreenAudit = data.audits['lcp-lazy-loaded'];
+    const imgCount = audit?.details?.items?.length ?? 0;
+    const score = imgCount === 0 ? 4 : imgCount <= 2 ? 3 : imgCount <= 5 ? 2 : 1;
+    return {
+      featureId: 'PRF-006', score, maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: imgCount === 0
+        ? 'All images properly sized and lazy loaded.'
+        : `${imgCount} images could benefit from lazy loading or responsive sizing.`,
+      rawData: { imgCount }, autoScored: true
+    };
+  },
+
+  'PRF-007': (data) => {
+    const unusedCss = data.diagnostics.unusedCss;
+    const unusedJs = data.diagnostics.unusedJavascript;
+    const total = unusedCss + unusedJs;
+    const score = total === 0 ? 4 : total <= 2 ? 3 : total <= 5 ? 2 : total <= 10 ? 1 : 0;
+    return {
+      featureId: 'PRF-007', score, maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: `${unusedCss} unused CSS and ${unusedJs} unused JS resources detected. ${total === 0 ? 'CSS/JS well minified.' : 'Minification and tree-shaking recommended.'}`,
+      rawData: { unusedCss, unusedJs }, autoScored: true
+    };
+  },
+
+  'PRF-008': (data) => {
+    const audit = data.audits['uses-text-compression'];
+    return {
+      featureId: 'PRF-008', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Text compression (gzip/brotli): ${audit.score !== null && audit.score >= 0.5 ? 'enabled' : 'not fully enabled'}. ${audit.displayValue || ''}`
+        : 'Text compression audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'SEO-001': (data) => {
+    const audit = data.audits['document-title'];
+    return {
+      featureId: 'SEO-001', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Meta title: ${audit.score !== null && audit.score >= 0.5 ? 'present and valid' : 'missing or inadequate'}`
+        : 'Meta title check unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'SEO-002': (data) => {
+    const audit = data.audits['meta-description'];
+    return {
+      featureId: 'SEO-002', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Meta description: ${audit.score !== null && audit.score >= 0.5 ? 'present and descriptive' : 'missing or too short/long'}`
+        : 'Meta description check unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'SEO-004': (data) => {
+    const audit = data.audits['canonical'];
+    return {
+      featureId: 'SEO-004', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Canonical tag: ${audit.score !== null && audit.score >= 0.5 ? 'properly configured' : 'missing or misconfigured'}`
+        : 'Canonical tag check unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'SEO-013': (data) => {
+    const linkAudit = data.audits['link-text'];
+    const crawlableAudit = data.audits['crawlable-anchors'];
+    const linkScore = auditPassScore(linkAudit);
+    const crawlScore = auditPassScore(crawlableAudit);
+    const score = Math.round((linkScore + crawlScore) / 2);
+    return {
+      featureId: 'SEO-013', score, maxScore: 4, confidence: 'medium', source: 'lighthouse',
+      evidence: `Internal linking: Link text ${linkAudit?.score !== null && linkAudit?.score >= 0.5 ? 'descriptive' : 'needs improvement'}. Crawlable anchors ${crawlableAudit?.score !== null && crawlableAudit?.score >= 0.5 ? 'valid' : 'issues found'}.`,
+      rawData: { linkAudit, crawlableAudit }, autoScored: !!(linkAudit || crawlableAudit)
+    };
+  },
+
+  'A11Y-001': (data) => {
+    const audit = data.audits['image-alt'];
+    return {
+      featureId: 'A11Y-001', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Alt text on images: ${audit.score !== null && audit.score >= 0.5 ? 'all images have alt attributes' : 'some images missing alt text'}`
+        : 'Image alt text audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'A11Y-003': (data) => {
+    const audit = data.audits['color-contrast'];
+    return {
+      featureId: 'A11Y-003', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Color contrast: ${audit.score !== null && audit.score >= 0.5 ? 'sufficient contrast ratios' : 'insufficient contrast detected'}`
+        : 'Color contrast audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'A11Y-005': (data) => {
+    const audit = data.audits['label'];
+    return {
+      featureId: 'A11Y-005', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Form labels: ${audit.score !== null && audit.score >= 0.5 ? 'all form elements properly labeled' : 'some form elements missing labels'}`
+        : 'Form labels audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'A11Y-008': (data) => {
+    const audit = data.audits['heading-order'];
+    return {
+      featureId: 'A11Y-008', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Heading hierarchy: ${audit.score !== null && audit.score >= 0.5 ? 'headings in correct sequential order' : 'heading levels skipped or out of order'}`
+        : 'Heading order audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'A11Y-010': (data) => {
+    const audit = data.audits['html-has-lang'];
+    return {
+      featureId: 'A11Y-010', score: auditPassScore(audit), maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `Language attribute: ${audit.score !== null && audit.score >= 0.5 ? 'html lang attribute present' : 'html lang attribute missing'}`
+        : 'Language attribute audit unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
+
+  'A11Y-011': (data) => {
+    const ariaRoles = data.audits['aria-roles'];
+    const buttonName = data.audits['button-name'];
+    const ariaScore = auditPassScore(ariaRoles);
+    const btnScore = auditPassScore(buttonName);
+    const score = Math.round((ariaScore + btnScore) / 2);
+    return {
+      featureId: 'A11Y-011', score, maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: `ARIA labels: Roles ${ariaRoles?.score !== null && ariaRoles?.score >= 0.5 ? 'valid' : 'issues found'}. Button names ${buttonName?.score !== null && buttonName?.score >= 0.5 ? 'accessible' : 'missing names'}.`,
+      rawData: { ariaRoles, buttonName }, autoScored: !!(ariaRoles || buttonName)
+    };
+  },
+
+  'MOB-002': (data) => ({
+    featureId: 'MOB-002', score: scoreFromLighthouseCategory(data.performance.score),
+    maxScore: 4, confidence: 'high', source: 'lighthouse',
+    evidence: data.performance.score !== null
+      ? `Mobile page speed score: ${Math.round(data.performance.score * 100)}/100 (Lighthouse runs mobile by default)`
+      : 'Mobile performance score unavailable',
+    rawData: { performanceScore: data.performance.score }, autoScored: data.performance.score !== null
+  }),
+
+  'SEC-001': (data) => {
+    const audit = data.audits['is-on-https'];
+    return {
+      featureId: 'SEC-001', score: audit && audit.score !== null && audit.score >= 0.5 ? 4 : 0,
+      maxScore: 4, confidence: 'high', source: 'lighthouse',
+      evidence: audit
+        ? `SSL/HTTPS: ${audit.score !== null && audit.score >= 0.5 ? 'site fully served over HTTPS' : 'mixed content or HTTP detected'}`
+        : 'HTTPS check unavailable.',
+      rawData: { audit }, autoScored: !!audit
+    };
+  },
 };
 
 export function scoreFeaturesFromLighthouse(data: LighthouseData): LighthouseAutoScoreResult[] {

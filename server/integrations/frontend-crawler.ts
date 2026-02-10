@@ -2,6 +2,8 @@ export interface CrawlData {
   url: string;
   crawledAt: string;
   pages: CrawlPageData[];
+  homeHtml?: string;
+  allPagesHtml?: string;
   siteWide: {
     hasNavigation: boolean;
     hasStickyHeader: boolean;
@@ -278,6 +280,8 @@ export async function crawlSite(baseUrl: string): Promise<CrawlData | null> {
       elements: homeElements,
     }];
 
+    const allHtmlParts: string[] = [homeResult.html];
+
     const internalLinks = extractInternalLinks(homeResult.html, normalizedUrl);
     const pagesToCrawl = selectKeyPages(internalLinks, normalizedUrl);
 
@@ -285,6 +289,7 @@ export async function crawlSite(baseUrl: string): Promise<CrawlData | null> {
       try {
         const pageResult = await fetchPageHTML(pageUrl);
         if (pageResult) {
+          allHtmlParts.push(pageResult.html);
           const pageElements = analyzePageElements(pageResult.html);
           const pageType = guessPageType(pageUrl, pageResult.html);
           const title = (pageResult.html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1] || '').trim();
@@ -319,6 +324,8 @@ export async function crawlSite(baseUrl: string): Promise<CrawlData | null> {
       url: normalizedUrl,
       crawledAt: new Date().toISOString(),
       pages,
+      homeHtml: homeResult.html,
+      allPagesHtml: allHtmlParts.join('\n'),
       siteWide,
     };
   } catch (err: any) {
@@ -382,6 +389,23 @@ function productPage(data: CrawlData): CrawlPageData | undefined {
 
 function collectionPage(data: CrawlData): CrawlPageData | undefined {
   return data.pages.find(p => p.pageType === 'collection');
+}
+
+function getAllHtml(data: CrawlData): string {
+  return data.allPagesHtml || '';
+}
+
+function getHomeHtml(data: CrawlData): string {
+  return data.homeHtml || '';
+}
+
+function htmlHas(html: string, patterns: (string | RegExp)[]): boolean {
+  return detectElement(html, patterns);
+}
+
+function makeScore(featureId: string, detected: boolean, label: string, confidence: 'high' | 'medium' | 'low' = 'medium'): FrontendCrawlAutoScoreResult {
+  const { score, evidence } = boolScore(detected, label);
+  return { featureId, score, maxScore: 4, confidence, source: 'frontend_crawl', evidence, autoScored: true };
 }
 
 const CRAWL_FEATURE_SCORERS: Record<string, (data: CrawlData) => FrontendCrawlAutoScoreResult> = {
@@ -736,6 +760,703 @@ const CRAWL_FEATURE_SCORERS: Record<string, (data: CrawlData) => FrontendCrawlAu
     const has = anyPageHas(data, 'hasShareButtons');
     const { score, evidence } = boolScore(has, 'Social sharing buttons');
     return { featureId: 'SOC-002', score, maxScore: 4, confidence: 'high', source: 'frontend_crawl', evidence, autoScored: true };
+  },
+
+  // ========== Accessibility (WCAG 2.1 AA) ==========
+
+  'A11Y-001': (data) => {
+    const total = data.siteWide.imageCount;
+    const withAlt = data.siteWide.imagesWithAlt;
+    const ratio = total > 0 ? withAlt / total : 0;
+    const score = ratio >= 0.9 ? 4 : ratio >= 0.7 ? 3 : ratio >= 0.5 ? 2 : ratio > 0 ? 1 : 0;
+    return {
+      featureId: 'A11Y-001', score, maxScore: 4, confidence: 'high', source: 'frontend_crawl',
+      evidence: `Alt text coverage: ${withAlt}/${total} images (${Math.round(ratio * 100)}%)`,
+      autoScored: true
+    };
+  },
+
+  'A11Y-002': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasTabindex = htmlHas(allHtml, ['tabindex', /tabindex=["']\d+["']/i]);
+    const hasSkip = htmlHas(allHtml, ['skip-to-content', 'skip-nav', 'skip-link', 'skip-to-main', 'skip-navigation']);
+    const detected = hasTabindex || hasSkip;
+    return makeScore('A11Y-002', detected, 'Keyboard navigation support (tabindex/skip links)', 'medium');
+  },
+
+  'A11Y-003': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasColorDecl = htmlHas(allHtml, [/color\s*:/i, /background-color\s*:/i]);
+    return makeScore('A11Y-003', hasColorDecl, 'Color/background-color CSS declarations present (basic contrast check)', 'low');
+  },
+
+  'A11Y-004': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasFocus = htmlHas(allHtml, [':focus', 'focus-visible', /outline\s*:/i, ':focus-within']);
+    return makeScore('A11Y-004', hasFocus, 'Focus indicator CSS rules', 'medium');
+  },
+
+  'A11Y-005': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasLabels = htmlHas(allHtml, [/<label/i, /aria-labelledby/i, /aria-label/i]);
+    const hasInputs = htmlHas(allHtml, [/<input/i, /<select/i, /<textarea/i]);
+    const detected = hasLabels && hasInputs;
+    return makeScore('A11Y-005', detected, 'Form labels associated with inputs', 'medium');
+  },
+
+  'A11Y-007': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['skip-to-content', 'skip-navigation', 'skip-nav', 'skip-to-main', 'skip-link', /class=["'][^"']*skip/i]);
+    return makeScore('A11Y-007', detected, 'Skip navigation links', 'high');
+  },
+
+  'A11Y-008': (data) => {
+    const h = data.siteWide.headingStructure;
+    const hasH1 = h.h1 > 0;
+    const properOrder = hasH1 && (h.h2 === 0 || h.h2 > 0) && (h.h3 === 0 || h.h2 > 0);
+    const score = hasH1 && h.h1 === 1 && h.h2 > 0 ? 4 : hasH1 ? 2 : 0;
+    return {
+      featureId: 'A11Y-008', score, maxScore: 4, confidence: 'high', source: 'frontend_crawl',
+      evidence: `Heading hierarchy: H1=${h.h1}, H2=${h.h2}, H3=${h.h3}${hasH1 && h.h1 === 1 ? ' (proper structure)' : ' (needs improvement)'}`,
+      autoScored: true
+    };
+  },
+
+  'A11Y-010': (data) => {
+    const homeHtml = getHomeHtml(data);
+    const hasLang = htmlHas(homeHtml, [/<html[^>]*lang=["'][a-z]/i]);
+    return makeScore('A11Y-010', hasLang, 'HTML lang attribute', 'high');
+  },
+
+  'A11Y-011': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasAria = htmlHas(allHtml, [/aria-label=["']/i, /aria-labelledby=["']/i, /role=["']/i, /aria-describedby=["']/i]);
+    return makeScore('A11Y-011', hasAria, 'ARIA labels and roles', 'medium');
+  },
+
+  'A11Y-012': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/<track[^>]*kind=["']captions["']/i, /<track[^>]*kind=["']subtitles["']/i]);
+    return makeScore('A11Y-012', detected, 'Video captions (track kind=captions)', 'medium');
+  },
+
+  'A11Y-013': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/<track[^>]*kind=["']descriptions["']/i]);
+    return makeScore('A11Y-013', detected, 'Audio descriptions (track kind=descriptions)', 'low');
+  },
+
+  'A11Y-014': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasRelative = htmlHas(allHtml, [/:\s*[\d.]+rem/i, /:\s*[\d.]+em[;\s}]/i, /font-size\s*:\s*[\d.]+%/i]);
+    const hasFixed = htmlHas(allHtml, [/font-size\s*:\s*\d+px/i]);
+    const score = hasRelative && !hasFixed ? 4 : hasRelative ? 2 : 0;
+    return {
+      featureId: 'A11Y-014', score, maxScore: 4, confidence: 'low', source: 'frontend_crawl',
+      evidence: `Text resize: ${hasRelative ? 'relative units found' : 'no relative units'}${hasFixed ? ', fixed px sizes also present' : ''}`,
+      autoScored: true
+    };
+  },
+
+  'A11Y-015': (data) => {
+    const pagesWithNav = data.pages.filter(p => {
+      const pageHtml = data.allPagesHtml || '';
+      return true;
+    });
+    const detected = data.siteWide.hasNavigation && data.pages.length > 1;
+    return makeScore('A11Y-015', detected, 'Consistent navigation across pages', 'medium');
+  },
+
+  'A11Y-016': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasAutoplay = htmlHas(allHtml, [/autoplay/i, /<video[^>]*autoplay/i, /<audio[^>]*autoplay/i]);
+    const score = hasAutoplay ? 0 : 4;
+    return {
+      featureId: 'A11Y-016', score, maxScore: 4, confidence: 'medium', source: 'frontend_crawl',
+      evidence: hasAutoplay ? 'Auto-play media detected (accessibility concern)' : 'No auto-play media detected',
+      autoScored: true
+    };
+  },
+
+  'A11Y-018': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['userway', 'accessibe', 'audioeye', 'accessibilitywidget', 'ada-widget', 'accessibility-widget']);
+    return makeScore('A11Y-018', detected, 'Accessibility widget (UserWay/accessiBe/AudioEye)', 'high');
+  },
+
+  // ========== Checkout Process ==========
+
+  'CHK-003': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['checkout-step', 'checkout-progress', 'step-indicator', 'progress-indicator', 'checkout-breadcrumb', /class=["'][^"']*step.*\d/i, 'multi-step']);
+    return makeScore('CHK-003', detected, 'Checkout progress indicator', 'medium');
+  },
+
+  'CHK-008': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['order-summary', 'cart-summary', 'checkout-summary', 'order-total', 'cart-totals', 'summary-section']);
+    return makeScore('CHK-008', detected, 'Order summary visible', 'medium');
+  },
+
+  'CHK-011': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['maps.googleapis.com', 'places.googleapis.com', 'google-maps', 'address-autocomplete', 'pac-container', 'google.maps.places']);
+    return makeScore('CHK-011', detected, 'Google Address autocomplete', 'high');
+  },
+
+  'CHK-012': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['shipping-options', 'delivery-method', 'shipping-method', 'shipping-rate', 'delivery-options', 'shipping-selector']);
+    return makeScore('CHK-012', detected, 'Shipping options displayed', 'medium');
+  },
+
+  'CHK-014': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['estimated-delivery', 'delivery-date', 'delivery-estimate', 'est-delivery', 'expected-delivery', 'arrives-by']);
+    return makeScore('CHK-014', detected, 'Delivery date estimate', 'medium');
+  },
+
+  'CHK-019': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/type=["']email["']/i, /input.*email/i, 'email-input']);
+    return makeScore('CHK-019', detected, 'Email field with validation', 'medium');
+  },
+
+  'CHK-020': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/type=["']tel["']/i, 'phone-input', 'telephone', /inputmode=["']tel["']/i]);
+    return makeScore('CHK-020', detected, 'Phone number field (tel input)', 'medium');
+  },
+
+  'CHK-022': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['tax-total', 'tax-line', 'tax-amount', 'vat-total', 'tax-display', 'tax-calculation']);
+    return makeScore('CHK-022', detected, 'Tax calculation display', 'low');
+  },
+
+  'CHK-023': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['return-policy', 'returns-policy', 'refund-policy', /href=["'][^"']*return/i]);
+    return makeScore('CHK-023', detected, 'Return policy link', 'medium');
+  },
+
+  'CHK-024': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['shipping-policy', 'delivery-policy', /href=["'][^"']*shipping-policy/i, /href=["'][^"']*delivery-policy/i]);
+    return makeScore('CHK-024', detected, 'Shipping policy link', 'medium');
+  },
+
+  'CHK-025': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['edit-cart', 'change-cart', 'modify-cart', 'back-to-cart', /href=["'][^"']*\/cart["']/i]);
+    return makeScore('CHK-025', detected, 'Edit cart from checkout', 'low');
+  },
+
+  'CHK-028': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['error-message', 'form-error', 'field-error', 'validation-error', 'alert-danger', 'error-container', /class=["'][^"']*error/i]);
+    return makeScore('CHK-028', detected, 'Error handling/message containers', 'medium');
+  },
+
+  'CHK-035': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['vat-id', 'tax-id', 'company-number', 'vat-number', 'tax-number', 'business-number', 'ein-number']);
+    return makeScore('CHK-035', detected, 'VAT/Tax ID field', 'low');
+  },
+
+  'CHK-038': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['saved-address', 'address-book', 'stored-address', 'select-address', 'address-list']);
+    return makeScore('CHK-038', detected, 'Saved addresses', 'low');
+  },
+
+  'CHK-042': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['tracking-promise', 'order-tracking', 'track-order', 'delivery-promise', 'tracking-info']);
+    return makeScore('CHK-042', detected, 'Order tracking promise', 'low');
+  },
+
+  // ========== UX & Design (new IDs only) ==========
+
+  'UX-012': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['sticky-header', 'fixed-header', 'sticky-cart', /position:\s*sticky/i, /position:\s*fixed/i, 'header--sticky']);
+    return makeScore('UX-012', detected, 'Sticky header/cart', 'medium');
+  },
+
+  'UX-013': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['mega-menu', 'megamenu', 'mega_menu', 'mega-nav', /class=["'][^"']*mega/i]);
+    return makeScore('UX-013', detected, 'Mega menu', 'medium');
+  },
+
+  'UX-014': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasFooter = htmlHas(allHtml, ['<footer', 'site-footer']);
+    const hasFooterNav = htmlHas(allHtml, ['footer-nav', 'footer-menu', 'footer-links', 'footer-column']);
+    return makeScore('UX-014', hasFooter && hasFooterNav, 'Footer with navigation links', 'high');
+  },
+
+  'UX-015': (data) => {
+    const detected = data.siteWide.hasBreadcrumbs || anyPageHas(data, 'hasProgressBar');
+    return makeScore('UX-015', data.siteWide.hasBreadcrumbs, 'Breadcrumb navigation', 'high');
+  },
+
+  'UX-016': (data) => {
+    return makeScore('UX-016', data.siteWide.hasBackToTop, 'Back to top button', 'high');
+  },
+
+  'UX-017': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['skeleton', 'placeholder-loading', 'shimmer', 'skeleton-loading', /class=["'][^"']*skeleton/i, /class=["'][^"']*shimmer/i]);
+    return makeScore('UX-017', detected, 'Skeleton/placeholder loading patterns', 'medium');
+  },
+
+  'UX-018': (data) => {
+    const hasPagination = anyPageHas(data, 'hasPagination');
+    const allHtml = getAllHtml(data);
+    const hasInfinite = htmlHas(allHtml, ['infinite-scroll', 'infinite-loading', 'load-more']);
+    return makeScore('UX-018', hasPagination || hasInfinite, 'Pagination or infinite scroll', 'high');
+  },
+
+  'UX-020': (data) => {
+    const detected = anyPageHas(data, 'hasPromoBanner');
+    const allHtml = getAllHtml(data);
+    const hasBar = htmlHas(allHtml, ['announcement-bar', 'top-bar', 'announcement-banner', 'promo-bar', 'notification-bar']);
+    return makeScore('UX-020', detected || hasBar, 'Announcement bar', 'high');
+  },
+
+  // ========== Mobile Optimization ==========
+
+  'MOB-003': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/min-height:\s*4[4-8]px/i, /min-width:\s*4[4-8]px/i, /padding:\s*1[2-6]px/i, 'tap-target', 'touch-target']);
+    return makeScore('MOB-003', detected, 'Touch-friendly element sizes', 'low');
+  },
+
+  'MOB-004': (data) => {
+    return makeScore('MOB-004', data.siteWide.hasMobileMenu, 'Mobile navigation (hamburger/menu)', 'high');
+  },
+
+  'MOB-005': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['mobile-search', 'responsive-search', 'search-toggle', 'search-icon']) || data.siteWide.hasSearchBar;
+    return makeScore('MOB-005', detected, 'Mobile search functionality', 'medium');
+  },
+
+  'MOB-007': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['mobile-checkout', 'mobile-optimized', /inputmode=["']/i, /autocomplete=["']/i]);
+    return makeScore('MOB-007', detected, 'Mobile-optimized checkout', 'low');
+  },
+
+  'MOB-008': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasInputMode = htmlHas(allHtml, [/inputmode=["']/i]);
+    const hasAutocomplete = htmlHas(allHtml, [/autocomplete=["'](name|email|tel|address|cc-)/i]);
+    return makeScore('MOB-008', hasInputMode || hasAutocomplete, 'Mobile form usability (inputmode/autocomplete)', 'medium');
+  },
+
+  'MOB-010': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['popup-close', 'modal-close', 'close-button', 'dismiss-popup', /class=["'][^"']*close/i]);
+    return makeScore('MOB-010', detected, 'Mobile-friendly popup dismiss', 'low');
+  },
+
+  'MOB-011': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['smart-banner', 'app-banner', /name=["']apple-itunes-app["']/i, /name=["']google-play-app["']/i, 'smartbanner']);
+    return makeScore('MOB-011', detected, 'App install banner/smart banner', 'medium');
+  },
+
+  'MOB-012': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasManifest = htmlHas(allHtml, [/rel=["']manifest["']/i, 'manifest.json', 'manifest.webmanifest']);
+    const hasSW = htmlHas(allHtml, ['serviceWorker', 'service-worker', 'sw.js']);
+    return makeScore('MOB-012', hasManifest || hasSW, 'PWA features (manifest/service worker)', 'medium');
+  },
+
+  'MOB-014': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/rel=["']amphtml["']/i, 'amp-html', '⚡', /class=["']amp-/i]);
+    return makeScore('MOB-014', detected, 'AMP pages', 'high');
+  },
+
+  'MOB-015': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/min-width\s*:/i, /@media\s*\(/i, /max-width\s*:\s*\d+px/i]);
+    return makeScore('MOB-015', detected, 'Mobile-first responsive design (media queries)', 'low');
+  },
+
+  // ========== CRO (Conversion Rate Optimization) ==========
+
+  'CRO-001': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['optimizely', 'vwo', 'google-optimize', 'googleoptimize', 'abtesting', 'ab-test', 'split-test', 'kameleoon', 'convert.com']);
+    return makeScore('CRO-001', detected, 'A/B testing platform', 'high');
+  },
+
+  'CRO-002': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['hotjar', 'clarity.ms', 'luckyorange', 'lucky-orange', 'mouseflow', 'fullstory', 'logrocket', 'smartlook']);
+    return makeScore('CRO-002', detected, 'Heatmap/analytics tool', 'high');
+  },
+
+  'CRO-003': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['hotjar', 'clarity.ms', 'luckyorange', 'mouseflow', 'fullstory', 'logrocket', 'smartlook', 'session-recording']);
+    return makeScore('CRO-003', detected, 'Session recording tool', 'high');
+  },
+
+  'CRO-006': (data) => {
+    const has = anyPageHas(data, 'hasExitPopup');
+    const allHtml = getAllHtml(data);
+    const detected = has || htmlHas(allHtml, ['exit-intent', 'exit-popup', 'exit-overlay', 'wheelio', 'privy', 'justuno', 'optinmonster', 'sumo']);
+    return makeScore('CRO-006', detected, 'Exit intent popups', 'medium');
+  },
+
+  'CRO-007': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['countdown', 'timer', 'limited-stock', 'low-stock', 'hurry', 'selling-fast', 'only-left', 'scarcity']);
+    return makeScore('CRO-007', detected, 'Urgency/scarcity elements', 'medium');
+  },
+
+  'CRO-008': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['sales-notification', 'social-proof', 'fomo', 'proof-notification', 'recent-purchase', 'sales-pop', 'nudgify']);
+    return makeScore('CRO-008', detected, 'Social proof notifications', 'medium');
+  },
+
+  'CRO-009': (data) => {
+    const detected = anyPageHas(data, 'hasPromoBanner');
+    const allHtml = getAllHtml(data);
+    const hasBar = htmlHas(allHtml, ['announcement-bar', 'announcement-banner', 'top-bar', 'promo-strip', 'notification-bar']);
+    return makeScore('CRO-009', detected || hasBar, 'Announcement bar', 'high');
+  },
+
+  'CRO-010': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['sticky-cart', 'sticky-add', 'sticky-atc', 'fixed-add-to-cart', 'sticky-buy', 'floating-add-to-cart']);
+    return makeScore('CRO-010', detected, 'Sticky add-to-cart', 'medium');
+  },
+
+  'CRO-011': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['cart-drawer', 'slide-cart', 'ajax-cart', 'cart-slider', 'mini-cart-drawer', 'drawer-cart', 'side-cart']);
+    return makeScore('CRO-011', detected, 'Cart drawer/slide-out', 'medium');
+  },
+
+  'CRO-012': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['free-shipping-bar', 'shipping-progress', 'free-shipping-threshold', 'shipping-meter', 'free-shipping-goal']);
+    return makeScore('CRO-012', detected, 'Free shipping progress bar', 'medium');
+  },
+
+  'CRO-013': (data) => {
+    const detected = anyPageHas(data, 'hasTrustBadges');
+    return makeScore('CRO-013', detected, 'Trust badges placement', 'medium');
+  },
+
+  'CRO-015': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['cta-button', 'btn-primary', 'button-primary', 'main-cta', /class=["'][^"']*cta/i, 'add-to-cart', 'buy-now']);
+    return makeScore('CRO-015', detected, 'Prominent CTA buttons', 'medium');
+  },
+
+  // ========== Customer Experience (new IDs only) ==========
+
+  'CX-010': (data) => {
+    const has = anyPageHas(data, 'hasCompareButton');
+    const allHtml = getAllHtml(data);
+    const detected = has || htmlHas(allHtml, ['product-compare', 'compare-products', 'comparison-table', 'compare-list']);
+    return makeScore('CX-010', detected, 'Product comparison', 'medium');
+  },
+
+  'CX-011': (data) => {
+    const has = anyPageHas(data, 'hasRecentlyViewed');
+    return makeScore('CX-011', has, 'Recently viewed products', 'medium');
+  },
+
+  'CX-012': (data) => {
+    const has = anyPageHas(data, 'hasQuickView');
+    const allHtml = getAllHtml(data);
+    const detected = has || htmlHas(allHtml, ['quick-view', 'quick-add', 'quick-shop', 'quickview', 'quickadd']);
+    return makeScore('CX-012', detected, 'Quick view/quick add', 'medium');
+  },
+
+  'CX-013': (data) => {
+    const pp = productPage(data);
+    const has = pp?.elements.hasImageZoom ?? false;
+    const allHtml = getAllHtml(data);
+    const detected = has || htmlHas(allHtml, ['zoom', 'magnify', 'panzoom', 'image-zoom', 'drift-zoom', 'zoomable']);
+    return makeScore('CX-013', detected, 'Product image zoom', 'medium');
+  },
+
+  'CX-014': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['product-video', /<video[^>]*product/i, 'video-player']) || data.siteWide.videoCount > 0;
+    return makeScore('CX-014', detected, 'Product video', 'medium');
+  },
+
+  'CX-017': (data) => {
+    return makeScore('CX-017', data.siteWide.hasBreadcrumbs, 'Breadcrumb navigation', 'high');
+  },
+
+  'CX-018': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['sticky-add', 'floating-cart', 'sticky-cart', 'fixed-add-to-cart', 'sticky-atc']);
+    return makeScore('CX-018', detected, 'Sticky add to cart', 'medium');
+  },
+
+  'CX-020': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = data.siteWide.hasLoginLink || htmlHas(allHtml, ['/account', '/register', 'create-account', 'sign-up', 'my-account']);
+    return makeScore('CX-020', detected, 'Customer account/login/register', 'high');
+  },
+
+  'CX-023': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/aria-label/i, /aria-labelledby/i, /role=["']/i, /aria-live/i, /aria-expanded/i]);
+    return makeScore('CX-023', detected, 'Accessibility ARIA attributes', 'medium');
+  },
+
+  // ========== Merchandising (new IDs only) ==========
+
+  'MER-024': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['per-page', 'show-count', 'items-per-page', 'page-size', 'products-per-page', 'results-per-page']);
+    return makeScore('MER-024', detected, 'Products per page options', 'medium');
+  },
+
+  'MER-025': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['grid-view', 'list-view', 'view-toggle', 'grid-list', 'view-mode', 'display-toggle']);
+    return makeScore('MER-025', detected, 'Grid/list view toggle', 'medium');
+  },
+
+  'MER-029': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['360-view', '360-spin', 'product-spin', 'spin-viewer', 'rotate-product', 'magic360', 'sirv']);
+    return makeScore('MER-029', detected, '360° product view', 'medium');
+  },
+
+  'MER-030': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['augmented-reality', 'ar-viewer', 'try-on', 'virtual-try', 'ar-button', 'model-viewer', '3d-viewer']);
+    return makeScore('MER-030', detected, 'AR/Virtual try-on', 'medium');
+  },
+
+  // ========== Delivery & Returns (new IDs only) ==========
+
+  'DEL-002': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['free-shipping', 'shipping-threshold', 'free-delivery', 'free-shipping-bar', 'shipping-offer', /free\s+shipping/i]);
+    return makeScore('DEL-002', detected, 'Free shipping threshold visible', 'medium');
+  },
+
+  'DEL-004': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['delivery-date', 'estimated-delivery', 'delivery-estimate', 'est-delivery', 'arrives-by', 'expected-delivery']);
+    return makeScore('DEL-004', detected, 'Delivery date estimates', 'medium');
+  },
+
+  'DEL-013': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['express-shipping', 'standard-shipping', 'overnight', 'next-day', 'delivery-speed', 'shipping-speed', 'express-delivery']);
+    return makeScore('DEL-013', detected, 'Delivery speed options', 'low');
+  },
+
+  'DEL-024': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['gift-wrap', 'gift-wrapping', 'gift-box', 'gift-option', 'gift-message']);
+    return makeScore('DEL-024', detected, 'Gift wrapping service', 'medium');
+  },
+
+  'DEL-027': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['shipping-rates', 'shipping-calculator', 'shipping-cost', 'delivery-cost', 'calculate-shipping', 'shipping-estimator']);
+    return makeScore('DEL-027', detected, 'Shipping rate transparency', 'medium');
+  },
+
+  // ========== Customer Support ==========
+
+  'SUP-001': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['intercom', 'zendesk', 'drift', 'tidio', 'tawk', 'crisp', 'gorgias', 'freshchat', 'olark', 'live-chat', 'livechat', 'chat-widget']);
+    return makeScore('SUP-001', detected, 'Live chat widget', 'high');
+  },
+
+  'SUP-002': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/href=["']mailto:/i]);
+    return makeScore('SUP-002', detected, 'Support email (mailto link)', 'high');
+  },
+
+  'SUP-003': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/href=["']tel:/i]);
+    return makeScore('SUP-003', detected, 'Phone support (tel link)', 'high');
+  },
+
+  'SUP-005': (data) => {
+    const allHtml = getAllHtml(data);
+    const hasContactPage = data.pages.some(p => p.pageType === 'contact');
+    const hasContactForm = htmlHas(allHtml, ['contact-form', 'contact-us', /action=["'][^"']*contact/i, 'enquiry-form', 'inquiry-form']);
+    return makeScore('SUP-005', hasContactPage || hasContactForm, 'Contact form', 'medium');
+  },
+
+  'SUP-006': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['support-hours', 'business-hours', 'opening-hours', 'office-hours', 'working-hours', 'hours-of-operation']);
+    return makeScore('SUP-006', detected, 'Support/business hours displayed', 'medium');
+  },
+
+  // ========== Legal & Compliance ==========
+
+  'LEG-001': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['privacy-policy', 'privacy_policy', /href=["'][^"']*privacy/i, 'data-protection']);
+    return makeScore('LEG-001', detected, 'Privacy policy link', 'high');
+  },
+
+  'LEG-002': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['terms-of-service', 'terms-and-conditions', 'terms_of_service', /href=["'][^"']*terms/i, 'terms-conditions']);
+    return makeScore('LEG-002', detected, 'Terms of service link', 'high');
+  },
+
+  'LEG-003': (data) => {
+    return makeScore('LEG-003', data.siteWide.hasCookieConsent, 'Cookie consent banner', 'high');
+  },
+
+  'LEG-008': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['age-verification', 'age-gate', 'age-check', 'verify-age', 'age-restrict', 'over-18', 'over-21']);
+    return makeScore('LEG-008', detected, 'Age verification', 'medium');
+  },
+
+  'LEG-010': (data) => {
+    const detected = data.url.startsWith('https');
+    return makeScore('LEG-010', detected, 'SSL/HTTPS certificate', 'high');
+  },
+
+  // ========== SEO (new IDs only) ==========
+
+  'SEO-022': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/application\/ld\+json[^>]*>[^<]*FAQPage/i, /"@type"\s*:\s*"FAQPage"/i]);
+    return makeScore('SEO-022', detected, 'FAQ Schema (FAQPage)', 'high');
+  },
+
+  'SEO-023': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/AggregateRating/i, /"@type"\s*:\s*"AggregateRating"/i, 'aggregaterating']);
+    return makeScore('SEO-023', detected, 'Review Aggregate Schema (AggregateRating)', 'high');
+  },
+
+  'SEO-025': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/LocalBusiness/i, /"@type"\s*:\s*"LocalBusiness"/i, 'localbusiness']);
+    return makeScore('SEO-025', detected, 'Local Business Schema', 'high');
+  },
+
+  // ========== Website Search ==========
+
+  'SRC-005': (data) => {
+    const hasSearch = data.siteWide.hasSearchBar;
+    const hasSearchPage = data.pages.some(p => p.pageType === 'search');
+    return makeScore('SRC-005', hasSearch || hasSearchPage, 'Search form and results', 'medium');
+  },
+
+  'SRC-007': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['search-filter', 'search-facet', 'faceted-search', 'refine-search', 'filter-results']);
+    return makeScore('SRC-007', detected, 'Search filters/faceted navigation', 'medium');
+  },
+
+  // ========== Website Performance (new IDs only) ==========
+
+  'PRF-005': (data) => {
+    const hasSrcset = data.siteWide.hasResponsiveImages;
+    const hasWebP = data.siteWide.hasWebPImages;
+    const detected = hasSrcset || hasWebP;
+    return makeScore('PRF-005', detected, 'Image optimization (srcset/WebP)', 'high');
+  },
+
+  'PRF-006': (data) => {
+    return makeScore('PRF-006', data.siteWide.hasLazyLoading, 'Lazy loading images', 'high');
+  },
+
+  'PRF-007': (data) => {
+    return makeScore('PRF-007', data.siteWide.hasMinifiedAssets, 'Minified CSS/JS assets', 'low');
+  },
+
+  // ========== Internationalization ==========
+
+  'I18-002': (data) => {
+    const detected = data.siteWide.hasLanguageSelector;
+    const allHtml = getAllHtml(data);
+    const hasLangSwitch = htmlHas(allHtml, ['language-switcher', 'lang-switcher', 'locale-picker', 'language-dropdown', 'weglot', 'langify']);
+    return makeScore('I18-002', detected || hasLangSwitch, 'Multi-language support', 'medium');
+  },
+
+  'I18-006': (data) => {
+    return makeScore('I18-006', data.siteWide.hasHreflangTags, 'Hreflang tags', 'high');
+  },
+
+  'I18-009': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = data.siteWide.hasHreflangTags || htmlHas(allHtml, [/hreflang=["']/i, /alternate.*hreflang/i]);
+    return makeScore('I18-009', detected, 'International SEO (hreflang)', 'high');
+  },
+
+  // ========== Social & Community (new IDs only) ==========
+
+  'SOC-005': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [
+      'facebook.com', 'twitter.com', 'x.com', 'instagram.com', 'linkedin.com',
+      'youtube.com', 'tiktok.com', 'pinterest.com'
+    ]);
+    return makeScore('SOC-005', detected, 'Social media links', 'high');
+  },
+
+  'SOC-007': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/property=["']og:pin/i, /name=["']pinterest/i, 'pinterest-rich-pin', /data-pin/i, 'pinit.js']);
+    return makeScore('SOC-007', detected, 'Pinterest Rich Pins meta', 'medium');
+  },
+
+  // ========== Trust & Credibility ==========
+
+  'TRU-005': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['payment-icons', 'payment-methods', 'secure-payment', 'payment-badges', 'accepted-payments', 'credit-card-icons', 'visa', 'mastercard', 'paypal']);
+    return makeScore('TRU-005', detected, 'Secure payment icons', 'medium');
+  },
+
+  'TRU-008': (data) => {
+    return makeScore('TRU-008', data.siteWide.hasSocialLinks, 'Social media presence links', 'high');
+  },
+
+  // ========== Product Information ==========
+
+  'PI-010': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = data.siteWide.videoCount > 0 || htmlHas(allHtml, ['product-video', 'video-gallery', /<video/i]);
+    return makeScore('PI-010', detected, 'Product videos', 'medium');
+  },
+
+  'PI-013': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, ['product-faq', 'faq-section', 'product-questions', 'product-qa', 'ask-question']);
+    return makeScore('PI-013', detected, 'Product FAQ section', 'medium');
+  },
+
+  'PI-015': (data) => {
+    const allHtml = getAllHtml(data);
+    const detected = htmlHas(allHtml, [/"@type"\s*:\s*"Product"/i, /application\/ld\+json[^>]*>[^<]*Product/i]);
+    return makeScore('PI-015', detected, 'Product Schema markup (LD+JSON)', 'high');
   },
 };
 
