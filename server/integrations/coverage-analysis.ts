@@ -2830,6 +2830,1156 @@ function buildAllFeatures(): FeatureCoverageItem[] {
     },
 
     // ============================================================
+    // ACCESSIBILITY (WCAG 2.1 AA) (A11Y-001 to A11Y-018) - 18 features
+    // ============================================================
+    {
+      featureId: 'A11Y-001', featureName: 'Alt Text on Images', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Alt text on images is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect alt text on images.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-002', featureName: 'Keyboard Navigation', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-003', featureName: 'Color Contrast Ratio', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Color contrast ratio is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect color contrast ratio.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-004', featureName: 'Focus Indicators', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-005', featureName: 'Form Labels', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Form labels is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect form labels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-006', featureName: 'Error Identification', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-007', featureName: 'Skip Links', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Skip links is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect skip links.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-008', featureName: 'Heading Hierarchy', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Heading hierarchy is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect heading hierarchy.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-009', featureName: 'Link Purpose Clear', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-010', featureName: 'Language Attribute', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Language attribute is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect language attribute.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-011', featureName: 'ARIA Labels', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'ARIA labels is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect aria labels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-012', featureName: 'Video Captions', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-013', featureName: 'Audio Descriptions', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-014', featureName: 'Text Resize Support', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-015', featureName: 'Consistent Navigation', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Consistent navigation is an HTML/accessibility attribute. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect consistent navigation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'A11Y-016', featureName: 'No Auto-Play Media', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-017', featureName: 'Accessibility Statement', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'A11Y-018', featureName: 'Accessibility Widget', sectorName: 'Accessibility (WCAG 2.1 AA)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Accessibility compliance requires specialized testing tools.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess accessibility compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // AI & MACHINE LEARNING (AI-001 to AI-018) - 18 features
+    // ============================================================
+    {
+      featureId: 'AI-001', featureName: 'AI Product Recommendations', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI product recommendations can sometimes be detected via app/script detection but requires frontend analysis.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect ai product recommendations implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'AI-002', featureName: 'AI-Powered Search', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI-powered search can sometimes be detected via app/script detection but requires frontend analysis.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect ai-powered search implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'AI-003', featureName: 'Personalized Content', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-004', featureName: 'AI Chatbot', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI chatbot can be detected via frontend script/widget detection.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect AI chatbot presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'AI-005', featureName: 'Predictive Analytics', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-006', featureName: 'Dynamic Pricing', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-007', featureName: 'Visual Search', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-008', featureName: 'Size Recommendation AI', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-009', featureName: 'Fraud Detection AI', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-010', featureName: 'Email Send Time Optimization', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-011', featureName: 'AI-Generated Product Descriptions', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-012', featureName: 'Sentiment Analysis (Reviews)', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-013', featureName: 'Churn Prediction', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-014', featureName: 'Customer Segmentation AI', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-015', featureName: 'Automated Merchandising', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-016', featureName: 'Voice Commerce Ready', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-017', featureName: 'AR/Virtual Try-On', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'AI-018', featureName: 'AI Image Tagging', sectorName: 'AI & Machine Learning',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'AI/ML capabilities require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess AI/ML feature implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // API & INTEGRATIONS (API-001 to API-010) - 10 features
+    // ============================================================
+    {
+      featureId: 'API-001', featureName: 'Headless Commerce Ready', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.plan_name, storefront_api', reason: 'Headless commerce readiness can be inferred from Shopify plan level and Storefront API availability.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot determine headless commerce capability.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'API-002', featureName: 'ERP Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-003', featureName: 'Inventory Management Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-004', featureName: 'Accounting Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-005', featureName: 'Shipping Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'techStack.appsByCategory.shipping', reason: 'Shipping integrations detectable via installed shipping apps and carrier services.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect shipping integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'API-006', featureName: 'Marketing Automation Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-007', featureName: 'CRM Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-008', featureName: 'PIM Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'API-009', featureName: 'Webhook Support', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'webhooks', reason: 'Webhook subscriptions can be listed via Shopify Admin API webhooks endpoint.', confidence: 'high' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect webhook configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'API-010', featureName: 'Zapier/Make Integration', sectorName: 'API & Integrations',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Integration configuration requires manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect system integration configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // BI & REPORTING (BI-001 to BI-013) - 13 features
+    // ============================================================
+    {
+      featureId: 'BI-001', featureName: 'Daily Sales Dashboard', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'Daily sales data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 provides limited daily sales data without ecommerce setup.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-002', featureName: 'Revenue Tracking', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'Revenue data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 provides limited revenue data without ecommerce setup.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-003', featureName: 'AOV Tracking', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'AOV data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 provides limited aov data without ecommerce setup.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-004', featureName: 'Conversion Rate Tracking', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'Conversion rate data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: true, currentlyScored: false, dataSource: 'analytics_reports', reason: 'Conversion rate tracking available via GA4 reports.', confidence: 'medium' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-005', featureName: 'Traffic Source Analysis', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'Traffic sources data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: true, currentlyScored: false, dataSource: 'analytics_reports', reason: 'Traffic sources tracking available via GA4 reports.', confidence: 'medium' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-006', featureName: 'Product Performance', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.analytics, orders', reason: 'Product performance data available via Shopify analytics and order data.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 provides limited product performance data without ecommerce setup.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'BI-007', featureName: 'Customer LTV Reporting', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'BI-008', featureName: 'Cohort Analysis', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'BI-009', featureName: 'Margin Reporting', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'BI-010', featureName: 'Inventory Reporting', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'BI-011', featureName: 'Google Looker Studio', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Looker Studio integration requires BuiltWith/frontend detection.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect Looker Studio integration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'BI-012', featureName: 'Custom Reporting', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'BI-013', featureName: 'Automated Reports', sectorName: 'BI & Reporting',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced reporting features require manual platform assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess reporting tool configuration.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // CONVERSION RATE OPTIMIZATION (CRO-001 to CRO-020) - 20 features
+    // ============================================================
+    {
+      featureId: 'CRO-001', featureName: 'A/B Testing Platform', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'A/B testing platform detectable via BuiltWith technology analysis. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect CRO tool installations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-002', featureName: 'Heatmap Analysis', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Heatmap tool detectable via BuiltWith technology analysis. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect CRO tool installations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-003', featureName: 'Session Recordings', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Session recording tool detectable via BuiltWith technology analysis. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect CRO tool installations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-004', featureName: 'Funnel Analysis', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Funnel analysis requires analytics platform review.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: true, currentlyScored: false, dataSource: 'funnel_exploration', reason: 'GA4 funnel exploration reports can provide funnel analysis data.', confidence: 'medium' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'CRO-005', featureName: 'Form Analytics', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-006', featureName: 'Exit Intent Popups', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Exit intent popups is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-007', featureName: 'Urgency/Scarcity Elements', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Urgency/scarcity elements is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-008', featureName: 'Social Proof Notifications', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social proof notifications is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-009', featureName: 'Announcement Bar', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Announcement bar is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-010', featureName: 'Sticky Add-to-Cart', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sticky add-to-cart is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-011', featureName: 'Cart Drawer/Slide-Out', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Cart drawer/slide-out is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-012', featureName: 'Progress Bar to Free Shipping', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Progress bar to free shipping is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-013', featureName: 'Trust Badges Placement', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Trust badges placement is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-014', featureName: 'Value Proposition Clear', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-015', featureName: 'CTA Button Optimization', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CTA button optimization is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect frontend CRO elements.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'CRO-016', featureName: 'Above-the-Fold Optimization', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-017', featureName: 'Mobile Conversion Focus', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-018', featureName: 'Checkout Optimization', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-019', featureName: 'Error Recovery UX', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRO-020', featureName: 'CRO Roadmap/Process', sectorName: 'Conversion Rate Optimization',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CRO strategy requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRO implementation quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // CORE WEB VITALS (CWV-001 to CWV-012) - 12 features
+    // ============================================================
+    {
+      featureId: 'CWV-001', featureName: 'LCP (Largest Contentful Paint)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-002', featureName: 'INP (Interaction to Next Paint)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-003', featureName: 'CLS (Cumulative Layout Shift)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-004', featureName: 'TTFB (Time to First Byte)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-005', featureName: 'FCP (First Contentful Paint)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-006', featureName: 'TBT (Total Blocking Time)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-007', featureName: 'Speed Index', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-008', featureName: 'Mobile CWV Pass Rate', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-009', featureName: 'Desktop CWV Pass Rate', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-010', featureName: 'Real User Metrics (CrUX)', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-011', featureName: 'Performance Monitoring Active', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'CWV-012', featureName: 'Performance Budget Defined', sectorName: 'Core Web Vitals',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Core Web Vitals require real browser measurement. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure Core Web Vitals metrics.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+
+    // ============================================================
+    // CRM & EMAIL MARKETING (CRM-004 to CRM-008) - 5 features
+    // ============================================================
+    {
+      featureId: 'CRM-004', featureName: 'Customer Segmentation', sectorName: 'CRM & Email Marketing',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced CRM features require manual review of CRM platform configuration.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRM platform capabilities.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRM-005', featureName: 'RFM Analysis', sectorName: 'CRM & Email Marketing',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced CRM features require manual review of CRM platform configuration.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRM platform capabilities.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRM-006', featureName: 'Customer LTV Tracking', sectorName: 'CRM & Email Marketing',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced CRM features require manual review of CRM platform configuration.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRM platform capabilities.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRM-007', featureName: 'Churn Prediction', sectorName: 'CRM & Email Marketing',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced CRM features require manual review of CRM platform configuration.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRM platform capabilities.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'CRM-008', featureName: 'Omnichannel Profiles', sectorName: 'CRM & Email Marketing',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced CRM features require manual review of CRM platform configuration.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess CRM platform capabilities.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // INTERNATIONALIZATION (I18N) (I18-001 to I18-009) - 9 features
+    // ============================================================
+    {
+      featureId: 'I18-001', featureName: 'Multi-Currency Support', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.enabled_presentment_currencies', reason: 'Multi-currency support directly available from shop API enabled_presentment_currencies field.', confidence: 'high' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot determine currency configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'I18-002', featureName: 'Multi-Language Support', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Multi-language support requires frontend detection of language selector and hreflang tags.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect multi-language implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'I18-003', featureName: 'Local Payment Methods', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'techStack.appsByCategory.payments', reason: 'Local payment methods detectable via payment apps and Shopify Payments configuration.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect payment method availability.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'I18-004', featureName: 'Geo-IP Detection', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Internationalization feature requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess internationalization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'I18-005', featureName: 'Country/Region Selector', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Internationalization feature requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess internationalization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'I18-006', featureName: 'Hreflang Tags', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Hreflang tags are HTML meta elements detectable via frontend crawl.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect hreflang tag implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'I18-007', featureName: 'Localized Content', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Internationalization feature requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess internationalization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'I18-008', featureName: 'International Shipping', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Internationalization feature requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess internationalization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'I18-009', featureName: 'Duties & Taxes Calculator', sectorName: 'Internationalization (i18n)',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Internationalization feature requires manual assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess internationalization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // INVENTORY MANAGEMENT (INV-004 to INV-005) - 2 features
+    // ============================================================
+    {
+      featureId: 'INV-004', featureName: 'Pre-Order Capability', sectorName: 'Inventory Management',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'products[].variants', reason: 'Pre-order capability can be inferred from product templates and inventory policy settings.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect pre-order configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'INV-005', featureName: 'Backorder Handling', sectorName: 'Inventory Management',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'products[].variants.inventory_policy', reason: 'Backorder handling detectable via variant inventory_policy setting (continue vs deny).', confidence: 'high' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect inventory management settings.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+
+    // ============================================================
+    // LEGAL & COMPLIANCE (LEG-001 to LEG-010) - 10 features
+    // ============================================================
+    {
+      featureId: 'LEG-001', featureName: 'Privacy Policy', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Privacy policy page presence detectable via frontend crawl of footer links.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect privacy policy page presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'LEG-002', featureName: 'Terms of Service', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Terms of service page presence detectable via frontend crawl of footer links.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect terms of service page presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'LEG-003', featureName: 'Cookie Consent Banner', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Cookie consent banner is a frontend UI element detectable via crawl or BuiltWith.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect cookie consent banner presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'LEG-004', featureName: 'GDPR Compliance', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-005', featureName: 'CCPA Compliance', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-006', featureName: 'ADA/Accessibility Statement', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-007', featureName: 'Return/Refund Policy', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-008', featureName: 'Shipping Policy', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-009', featureName: 'PCI Compliance', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Legal compliance requires manual review of policies and implementation.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess legal compliance.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'LEG-010', featureName: 'SSL Certificate Valid', sectorName: 'Legal & Compliance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'SSL certificate validity requires frontend connection inspection.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot verify SSL certificate validity.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+
+    // ============================================================
+    // ORGANIC SOCIAL MEDIA (SOC-002 to SOC-010) - 9 features
+    // ============================================================
+    {
+      featureId: 'SOC-002', featureName: 'Social Share Buttons', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social share buttons are frontend UI elements. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect social share button presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SOC-003', featureName: 'User-Generated Content (UGC)', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SOC-004', featureName: 'Social Login', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social login is a frontend authentication feature. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect social login options.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SOC-005', featureName: 'Social Media Links', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media links are frontend UI elements. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect social media link presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SOC-006', featureName: 'TikTok Integration', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SOC-007', featureName: 'Pinterest Rich Pins', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SOC-008', featureName: 'Facebook Shop Integration', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SOC-009', featureName: 'Social Proof Notifications', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SOC-010', featureName: 'Influencer/Ambassador Program', sectorName: 'Organic Social Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Social media integration requires platform-specific assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess social media integration depth.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // PAID MEDIA (PAD-002 to PAD-010) - 9 features
+    // ============================================================
+    {
+      featureId: 'PAD-002', featureName: 'Google Ads Integration', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Google Ads tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-003', featureName: 'Google Shopping Feed', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Google Shopping tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-004', featureName: 'Retargeting Campaigns Active', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Active retargeting campaigns require ad platform access to verify.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot verify active retargeting campaigns.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'PAD-005', featureName: 'Dynamic Product Ads (DPA)', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Dynamic Product Ads tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-006', featureName: 'TikTok Pixel', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'TikTok Pixel tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-007', featureName: 'Pinterest Tag', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Pinterest Tag tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-008', featureName: 'Snapchat Pixel', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Snapchat Pixel tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-009', featureName: 'Microsoft/Bing Ads', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Microsoft/Bing Ads tracking requires frontend pixel detection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect third-party advertising pixels.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PAD-010', featureName: 'Affiliate Program', sectorName: 'Paid Media',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Affiliate program requires platform-specific detection.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect affiliate program presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // WEBSITE PERFORMANCE (PRF-002 to PRF-008) - 7 features
+    // ============================================================
+    {
+      featureId: 'PRF-002', featureName: 'LCP (Largest Contentful Paint) <2.5s', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'LCP measurement requires real browser testing. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure LCP.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'PRF-003', featureName: 'FID/INP <100ms', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'FID/INP measurement requires real browser testing. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure FID/INP.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'PRF-004', featureName: 'CLS <0.1', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CLS measurement requires real browser testing. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 does not directly measure CLS.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'PRF-005', featureName: 'Image Optimization', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Image optimization is a frontend implementation detail. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect image optimization implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PRF-006', featureName: 'Lazy Loading Images', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Lazy loading is a frontend implementation detail. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect lazy loading implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PRF-007', featureName: 'Minified CSS/JS', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'CSS/JS minification is a frontend implementation detail. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect css/js minification implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'PRF-008', featureName: 'Critical CSS Inlined', sectorName: 'Website Performance',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Critical CSS inlining is a frontend optimization. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect CSS optimization strategies.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+
+    // ============================================================
+    // ADVANCED SECURITY & FRAUD (SEC-001 to SEC-015) - 15 features
+    // ============================================================
+    {
+      featureId: 'SEC-001', featureName: 'SSL/TLS Certificate', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'SSL/TLS certificate verification requires frontend connection inspection.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot verify SSL certificate status.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SEC-002', featureName: 'PCI DSS Compliance', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-003', featureName: 'Fraud Detection System', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-004', featureName: '3D Secure / SCA', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.plan_name, payment_settings', reason: '3D Secure/SCA is a payment security feature configurable in Shopify Payments settings.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect 3D Secure/SCA configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'SEC-005', featureName: 'Address Verification (AVS)', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.plan_name, payment_settings', reason: 'Address Verification (AVS) is a payment security feature configurable in Shopify Payments settings.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect Address Verification (AVS) configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'SEC-006', featureName: 'CVV Verification', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: true, currentlyScored: false, dataSource: 'shop.plan_name, payment_settings', reason: 'CVV Verification is a payment security feature configurable in Shopify Payments settings.', confidence: 'medium' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect CVV Verification configuration.', confidence: 'n/a' as const },
+      alternativeMethod: '',
+    },
+    {
+      featureId: 'SEC-007', featureName: 'Bot Protection', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-008', featureName: 'WAF (Web Application Firewall)', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-009', featureName: 'DDoS Protection', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-010', featureName: 'Rate Limiting', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-011', featureName: 'Account Security (2FA)', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-012', featureName: 'Secure Headers', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Secure headers require HTTP response inspection. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot inspect HTTP security headers.', confidence: 'n/a' as const },
+      alternativeMethod: 'PageSpeed API',
+    },
+    {
+      featureId: 'SEC-013', featureName: 'Vulnerability Scanning', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-014', featureName: 'Chargeback Management', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SEC-015', featureName: 'Data Breach Response Plan', sectorName: 'Advanced Security & Fraud',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Security configuration requires specialized security assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess security implementations.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // WEBSITE SEARCH (SRC-001 to SRC-016) - 16 features
+    // ============================================================
+    {
+      featureId: 'SRC-001', featureName: 'Search Box Prominent', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Search box is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect search box implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SRC-002', featureName: 'Autocomplete/Suggestions', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Autocomplete/suggestions is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect autocomplete/suggestions implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SRC-003', featureName: 'Search Speed <300ms', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-004', featureName: 'Typo Tolerance', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-005', featureName: 'Synonym Handling', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-006', featureName: 'Visual Search Results', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-007', featureName: 'Search Filters', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Search filters is a frontend UI element. Not detectable via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect search filters implementation.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SRC-008', featureName: 'No-Results Page Optimized', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-009', featureName: 'Search Analytics', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-010', featureName: 'Personalized Results', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-011', featureName: 'AI/Semantic Search', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-012', featureName: 'Mobile Search Optimized', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-013', featureName: 'Voice Search', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-014', featureName: 'Visual/Image Search', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-015', featureName: 'Search Merchandising', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SRC-016', featureName: 'Search Redirects', sectorName: 'Website Search',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Advanced search features require specialized assessment.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess search functionality quality.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
+    // SUSTAINABILITY & ETHICS (SUS-001 to SUS-008) - 8 features
+    // ============================================================
+    {
+      featureId: 'SUS-001', featureName: 'Sustainability Page/Commitment', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability page presence can be detected via frontend crawl. Not available via Shopify Admin API.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot detect sustainability page presence.', confidence: 'n/a' as const },
+      alternativeMethod: 'Frontend crawl',
+    },
+    {
+      featureId: 'SUS-002', featureName: 'Carbon Neutral Shipping', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-003', featureName: 'Eco-Friendly Packaging', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-004', featureName: 'Product Sustainability Info', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-005', featureName: 'B-Corp Certification', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-006', featureName: 'Carbon Offset Option', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-007', featureName: 'Recycling Program', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+    {
+      featureId: 'SUS-008', featureName: 'Ethical Sourcing Disclosure', sectorName: 'Sustainability & Ethics',
+      shopify: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'Sustainability initiatives require manual verification.', confidence: 'n/a' as const },
+      ga4: { canAutoScore: false, currentlyScored: false, dataSource: '', reason: 'GA4 cannot assess sustainability practices.', confidence: 'n/a' as const },
+      alternativeMethod: 'Manual review',
+    },
+
+    // ============================================================
     // CODE QUALITY (CQ-*) - 25 features
     // ============================================================
     ...[
