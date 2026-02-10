@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications } from "@shared/schema";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
@@ -1375,6 +1375,64 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         res.write(`data: ${JSON.stringify({ error: "Failed to generate insights" })}\n\n`);
         res.end();
       }
+    }
+  });
+
+  // Get verification counts for all features in an audit
+  app.get("/api/admin/audits/:id/verification-counts", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      if (isNaN(auditId)) {
+        return res.status(400).json({ success: false, error: "Invalid audit ID" });
+      }
+      const findings = await storage.getAuditFindings(auditId);
+      const featureIds = findings.map(f => f.featureId);
+      const counts = await storage.getFeatureVerificationCounts(featureIds);
+      res.json({ success: true, counts });
+    } catch (error) {
+      console.error("Error fetching verification counts:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch verification counts" });
+    }
+  });
+
+  // Record a feature verification (when admin approves/rejects a finding)
+  app.post("/api/admin/findings/:findingId/verify", requireAdmin, async (req, res) => {
+    try {
+      const findingId = parseInt(req.params.findingId);
+      if (isNaN(findingId)) {
+        return res.status(400).json({ success: false, error: "Invalid finding ID" });
+      }
+      
+      const verifySchema = z.object({
+        verifiedCorrect: z.boolean(),
+      });
+      const parsed = verifySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ success: false, error: "verifiedCorrect (boolean) is required" });
+      }
+      
+      const allFindings = await db.select().from(auditFindings).where(eq(auditFindings.id, findingId));
+      const finding = allFindings[0];
+      
+      if (!finding) {
+        return res.status(404).json({ success: false, error: "Finding not found" });
+      }
+      
+      const audit = await storage.getAudit(finding.auditId);
+      
+      await storage.createFeatureVerification({
+        featureId: finding.featureId,
+        auditId: finding.auditId,
+        findingId,
+        targetUrl: audit?.targetUrl || undefined,
+        verifiedCorrect: parsed.data.verifiedCorrect ? 1 : 0,
+        verifiedBy: "admin",
+      });
+      
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error creating verification:", error);
+      res.status(500).json({ success: false, error: "Failed to record verification" });
     }
   });
 
@@ -2828,7 +2886,35 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       if (!issue) {
         return res.status(404).json({ success: false, error: "Issue not found" });
       }
-      res.json({ success: true, issue });
+
+      let retestTriggered = false;
+      if ((status === 'fixed' || status === 'retest') && issue.findingId) {
+        try {
+          const finding = await storage.getAuditFinding(issue.findingId);
+          if (finding) {
+            await storage.updateFindingFromRetest(issue.findingId, {
+              autoStatus: "pending",
+              manualStatus: "pending",
+            });
+            await storage.updateFindingStatus(
+              issue.findingId, 
+              "pending", 
+              `Auto-retest triggered from Issue Queue #${id} (${status}). ${fixNotes || ''}`,
+              undefined
+            );
+            await storage.updateDetectionIssue(id, {
+              retestCount: (issue.retestCount || 0) + 1,
+              lastRetestAt: new Date(),
+            });
+            retestTriggered = true;
+            console.log(`Auto-retest triggered for finding ${issue.findingId} from issue ${id} (retest #${(issue.retestCount || 0) + 1})`);
+          }
+        } catch (retestError) {
+          console.error(`Failed to auto-retest finding ${issue.findingId}:`, retestError);
+        }
+      }
+
+      res.json({ success: true, issue, retestTriggered });
     } catch (error) {
       console.error("Error updating issue status:", error);
       res.status(500).json({ success: false, error: "Failed to update status" });

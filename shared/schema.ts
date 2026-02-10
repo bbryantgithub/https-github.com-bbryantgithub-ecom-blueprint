@@ -767,6 +767,19 @@ export const insertFeatureReviewHistorySchema = createInsertSchema(featureReview
 export type InsertFeatureReviewHistory = z.infer<typeof insertFeatureReviewHistorySchema>;
 export type FeatureReviewHistory = typeof featureReviewHistory.$inferSelect;
 
+export const featureVerifications = pgTable("feature_verifications", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id").notNull(),
+  auditId: integer("audit_id").notNull(),
+  findingId: integer("finding_id").notNull(),
+  targetUrl: text("target_url"),
+  verifiedCorrect: integer("verified_correct").notNull().default(1),
+  verifiedBy: text("verified_by"),
+  verifiedAt: timestamp("verified_at").defaultNow().notNull(),
+});
+
+export type FeatureVerification = typeof featureVerifications.$inferSelect;
+
 // Detection Issue Status enum for the issue queue pipeline
 export const detectionIssueStatusEnum = z.enum([
   "flagged",        // User flagged as not working

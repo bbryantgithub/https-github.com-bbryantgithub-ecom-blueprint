@@ -1170,6 +1170,11 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkAction, setBulkAction] = useState<string>("");
   const [annotatingFinding, setAnnotatingFinding] = useState<AuditFinding | null>(null);
+  const [flaggingFinding, setFlaggingFinding] = useState<AuditFinding | null>(null);
+  const [flagIssueType, setFlagIssueType] = useState<string>("inaccurate");
+  const [flagDescription, setFlagDescription] = useState("");
+  const [flagExpected, setFlagExpected] = useState("");
+  const [flagPriority, setFlagPriority] = useState<string>("medium");
 
   const { data, isLoading } = useQuery({
     queryKey: ["/api/admin/audits", auditId, "findings"],
@@ -1265,6 +1270,61 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
         next.delete(findingId);
         return next;
       });
+    },
+  });
+
+  const { data: verificationCounts } = useQuery({
+    queryKey: ["/api/admin/audits", auditId, "verification-counts"],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/audits/${auditId}/verification-counts`);
+      const data = await res.json();
+      return data.counts as Record<string, { total: number; correct: number; auditIds: number[] }>;
+    },
+  });
+
+  const flagIssueMutation = useMutation({
+    mutationFn: async ({ finding, issueType, description, expectedResult, priority }: { 
+      finding: AuditFinding; issueType: string; description: string; expectedResult: string; priority: string 
+    }) => {
+      const res = await fetch("/api/admin/issues", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          featureId: finding.featureId,
+          findingId: finding.id,
+          auditId,
+          targetUrl: data?.audit?.targetUrl || "",
+          issueType,
+          description,
+          expectedResult,
+          actualResult: `Auto-status: ${finding.autoStatus}, Score: ${finding.score}/${finding.maxScore}, Evidence: ${finding.evidence?.slice(0, 200) || 'none'}`,
+          priority,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) throw new Error(result.error || "Failed to flag issue");
+      return result;
+    },
+    onSuccess: () => {
+      setFlaggingFinding(null);
+      setFlagDescription("");
+      setFlagExpected("");
+      setFlagIssueType("inaccurate");
+      setFlagPriority("medium");
+    },
+  });
+
+  const verifyFindingMutation = useMutation({
+    mutationFn: async ({ findingId, verifiedCorrect }: { findingId: number; verifiedCorrect: boolean }) => {
+      const res = await fetch(`/api/admin/findings/${findingId}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ verifiedCorrect }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits", auditId, "verification-counts"] });
     },
   });
 
@@ -1962,24 +2022,83 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                         </Button>
                       </div>
                       {expandedId === finding.id && (
-                        <div className="mt-2 p-2 bg-white/5 rounded text-xs space-y-2">
-                          {finding.details && <div><span className="text-muted-foreground">Details:</span> {finding.details}</div>}
+                        <div className="mt-2 p-3 bg-white/5 rounded text-xs space-y-3 border border-white/10">
+                          <div className="flex items-center gap-2 pb-2 border-b border-white/10">
+                            <span className="font-medium text-white">Detection Source:</span>
+                            <SourceBadge finding={finding} />
+                            {verificationCounts?.[finding.featureId] && (
+                              <Badge className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 text-xs ml-auto" data-testid={`badge-verified-${finding.id}`}>
+                                <CheckCircle className="w-3 h-3 mr-1" />
+                                Verified on {verificationCounts[finding.featureId].auditIds.length} audit{verificationCounts[finding.featureId].auditIds.length !== 1 ? 's' : ''} ({verificationCounts[finding.featureId].correct}/{verificationCounts[finding.featureId].total} correct)
+                              </Badge>
+                            )}
+                          </div>
+                          {finding.evidence && (
+                            <div>
+                              <span className="text-muted-foreground font-medium">Evidence (raw data):</span>
+                              <pre className="mt-1 p-2 bg-black/30 rounded text-xs font-mono whitespace-pre-wrap max-h-40 overflow-auto" data-testid={`text-evidence-${finding.id}`}>
+                                {finding.evidence}
+                              </pre>
+                            </div>
+                          )}
+                          {finding.details && <div><span className="text-muted-foreground font-medium">Details:</span> <span className="text-white/80">{finding.details}</span></div>}
                           {finding.recommendation && (
                             <div>
-                              <span className="text-muted-foreground">Recommendation:</span>{" "}
+                              <span className="text-muted-foreground font-medium">Recommendation:</span>{" "}
+                              <span className="text-white/80">
                               {typeof finding.recommendation === 'string' 
                                 ? (finding.recommendation.startsWith('{') ? JSON.parse(finding.recommendation)?.description : finding.recommendation)
                                 : finding.recommendation}
+                              </span>
                             </div>
                           )}
                           {finding.detectedTools && finding.detectedTools.length > 0 && (
-                            <div className="flex gap-1 flex-wrap">
-                              <span className="text-muted-foreground">Tools:</span>
+                            <div className="flex gap-1 flex-wrap items-center">
+                              <span className="text-muted-foreground font-medium">Detected Tools:</span>
                               {finding.detectedTools.map((tool, idx) => (
                                 <Badge key={idx} variant="secondary" className="text-xs">{tool}</Badge>
                               ))}
                             </div>
                           )}
+                          <div className="flex gap-2 pt-2 border-t border-white/10">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-green-400 border-green-500/30 h-7 text-xs"
+                              onClick={() => {
+                                verifyFindingMutation.mutate({ findingId: finding.id, verifiedCorrect: true });
+                                updateStatusMutation.mutate({ findingId: finding.id, status: "approved" });
+                              }}
+                              data-testid={`button-verify-correct-${finding.id}`}
+                            >
+                              <ThumbsUp className="w-3 h-3 mr-1" />
+                              Correct
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="text-orange-400 border-orange-500/30 h-7 text-xs"
+                              onClick={() => {
+                                verifyFindingMutation.mutate({ findingId: finding.id, verifiedCorrect: false });
+                                setFlaggingFinding(finding);
+                                setFlagIssueType(finding.autoStatus === 'detected' ? 'false_positive' : finding.autoStatus === 'not_detected' ? 'false_negative' : 'inaccurate');
+                              }}
+                              data-testid={`button-flag-incorrect-${finding.id}`}
+                            >
+                              <Flag className="w-3 h-3 mr-1" />
+                              Incorrect - Flag Issue
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-cyan-400 h-7 text-xs"
+                              onClick={() => setValidationFinding(finding)}
+                              data-testid={`button-deep-validate-${finding.id}`}
+                            >
+                              <Target className="w-3 h-3 mr-1" />
+                              Deep Validate
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </td>
@@ -2570,6 +2689,101 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
         isOpen={validationFinding !== null}
         onClose={() => setValidationFinding(null)}
       />
+
+      <Dialog open={!!flaggingFinding} onOpenChange={(open) => { if (!open) setFlaggingFinding(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Flag className="w-5 h-5 text-orange-400" />
+              Flag Detection Issue
+            </DialogTitle>
+            <DialogDescription>
+              Report that {flaggingFinding?.featureName} ({flaggingFinding?.featureId}) produced an incorrect result. This will be added to the Issue Queue for investigation and fix.
+            </DialogDescription>
+          </DialogHeader>
+          {flaggingFinding && (
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              flagIssueMutation.mutate({
+                finding: flaggingFinding,
+                issueType: flagIssueType,
+                description: flagDescription,
+                expectedResult: flagExpected,
+                priority: flagPriority,
+              });
+            }} className="space-y-4">
+              <div className="bg-white/5 rounded-lg p-3 text-xs space-y-1">
+                <div><span className="text-muted-foreground">Feature:</span> {flaggingFinding.featureName} ({flaggingFinding.featureId})</div>
+                <div><span className="text-muted-foreground">Current Result:</span> <Badge className={flaggingFinding.autoStatus === 'detected' ? 'bg-green-500/20 text-green-400' : 'bg-rose-500/20 text-rose-400'}>{flaggingFinding.autoStatus}</Badge> Score: {flaggingFinding.score}/{flaggingFinding.maxScore}</div>
+                <div><span className="text-muted-foreground">Source:</span> {flaggingFinding.evidenceSource || 'dom_detection'}</div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label>Issue Type</Label>
+                  <Select value={flagIssueType} onValueChange={setFlagIssueType}>
+                    <SelectTrigger data-testid="select-flag-issue-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="false_positive">False Positive (said detected, but shouldn't be)</SelectItem>
+                      <SelectItem value="false_negative">False Negative (said not detected, but should be)</SelectItem>
+                      <SelectItem value="inaccurate">Inaccurate (wrong score/evidence)</SelectItem>
+                      <SelectItem value="no_data">No Data (should have data)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Priority</Label>
+                  <Select value={flagPriority} onValueChange={setFlagPriority}>
+                    <SelectTrigger data-testid="select-flag-priority">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="low">Low</SelectItem>
+                      <SelectItem value="medium">Medium</SelectItem>
+                      <SelectItem value="high">High</SelectItem>
+                      <SelectItem value="critical">Critical</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <Label>What's wrong?</Label>
+                <Textarea
+                  placeholder="Describe what the detection got wrong..."
+                  value={flagDescription}
+                  onChange={(e) => setFlagDescription(e.target.value)}
+                  required
+                  data-testid="input-flag-description"
+                />
+              </div>
+              <div>
+                <Label>What should the correct result be?</Label>
+                <Textarea
+                  placeholder="Describe the expected correct result..."
+                  value={flagExpected}
+                  onChange={(e) => setFlagExpected(e.target.value)}
+                  data-testid="input-flag-expected"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="ghost" onClick={() => setFlaggingFinding(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  className="bg-orange-500 hover:bg-orange-600"
+                  disabled={!flagDescription || flagIssueMutation.isPending}
+                  data-testid="button-submit-flag"
+                >
+                  {flagIssueMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Flag className="w-4 h-4 mr-2" />}
+                  Submit to Issue Queue
+                </Button>
+              </div>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

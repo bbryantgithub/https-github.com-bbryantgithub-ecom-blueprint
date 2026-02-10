@@ -1,6 +1,6 @@
-import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, clientShopifyStores, clientGa4Properties, googleOAuthTokens, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog, type ClientShopifyStore, type InsertClientShopifyStore, type ClientGa4Property, type InsertClientGa4Property, type GoogleOAuthToken, type InsertGoogleOAuthToken } from "@shared/schema";
+import { users, leads, clients, audits, auditFindings, validationProfiles, findingValidationState, validationIterations, improvementSessions, masterSectors, masterFeatures, detectionIssues, validationRuns, validationRunResults, testRefinements, sectorAssignments, sectorSignoffs, featurePlatformScores, featureValidationReviews, featureReviewHistory, detectionIssueEvents, testTargetSites, sectorValidationSessions, auditRoadmapItems, reviewers, reviewerWorkLogs, clientShopifyStores, clientGa4Properties, googleOAuthTokens, featureVerifications, type User, type InsertUser, type Lead, type InsertLead, type Client, type InsertClient, type LeadStatus, type Audit, type InsertAudit, type AuditStatus, type AuditFinding, type InsertAuditFinding, type FindingStatus, type ValidationProfile, type InsertValidationProfile, type FindingValidationState, type InsertFindingValidationState, type ValidationIteration, type InsertValidationIteration, type ImprovementSession, type InsertImprovementSession, type ValidationStatus, type ScreenshotMode, type ReviewMode, type MasterSector, type InsertMasterSector, type MasterFeature, type InsertMasterFeature, type DetectionIssue, type InsertDetectionIssue, type DetectionIssueStatus, type ValidationRun, type InsertValidationRun, type ValidationRunResult, type InsertValidationRunResult, type TestRefinement, type InsertTestRefinement, type ValidationRunStatus, type ExecutionStatus, type ResultStatus, type EvidenceStatus, type AccuracyFlag, type SectorAssignment, type InsertSectorAssignment, type SectorSignoff, type InsertSectorSignoff, type SignOffStatus, type FeaturePlatformScore, type InsertFeaturePlatformScore, type FeatureValidationReview, type InsertFeatureValidationReview, type FeatureValidationStatus, type FeatureReviewHistory, type InsertFeatureReviewHistory, type DetectionIssueEvent, type InsertDetectionIssueEvent, type IssuePipelineStage, type TestTargetSite, type InsertTestTargetSite, type PlatformType, type SectorValidationSession, type InsertSectorValidationSession, type AuditRoadmapItem, type InsertAuditRoadmapItem, type Reviewer, type InsertReviewer, type ReviewerWorkLog, type InsertReviewerWorkLog, type ClientShopifyStore, type InsertClientShopifyStore, type ClientGa4Property, type InsertClientGa4Property, type GoogleOAuthToken, type InsertGoogleOAuthToken } from "@shared/schema";
 import { db } from "./db";
-import { eq, sql, desc } from "drizzle-orm";
+import { eq, sql, desc, inArray } from "drizzle-orm";
 
 // Re-export db for direct access in routes
 export { db };
@@ -245,6 +245,10 @@ export interface IStorage {
   updateGoogleOAuthToken(email: string, data: Partial<InsertGoogleOAuthToken>): Promise<GoogleOAuthToken | undefined>;
   deleteGoogleOAuthToken(email: string): Promise<boolean>;
   getAllGoogleOAuthTokens(): Promise<GoogleOAuthToken[]>;
+
+  getFeatureVerificationCount(featureId: string): Promise<{ total: number; correct: number; incorrect: number; auditIds: number[] }>;
+  getFeatureVerificationCounts(featureIds: string[]): Promise<Record<string, { total: number; correct: number; auditIds: number[] }>>;
+  createFeatureVerification(data: { featureId: string; auditId: number; findingId: number; targetUrl?: string; verifiedCorrect: number; verifiedBy?: string }): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1532,6 +1536,31 @@ export class DatabaseStorage implements IStorage {
 
   async getAllGoogleOAuthTokens(): Promise<GoogleOAuthToken[]> {
     return await db.select().from(googleOAuthTokens).orderBy(desc(googleOAuthTokens.createdAt));
+  }
+
+  async getFeatureVerificationCount(featureId: string) {
+    const results = await db.select().from(featureVerifications).where(eq(featureVerifications.featureId, featureId));
+    const correct = results.filter(r => r.verifiedCorrect === 1).length;
+    const incorrect = results.filter(r => r.verifiedCorrect === 0).length;
+    const auditIds = [...new Set(results.map(r => r.auditId))];
+    return { total: results.length, correct, incorrect, auditIds };
+  }
+
+  async getFeatureVerificationCounts(featureIds: string[]) {
+    if (featureIds.length === 0) return {};
+    const results = await db.select().from(featureVerifications).where(inArray(featureVerifications.featureId, featureIds));
+    const counts: Record<string, { total: number; correct: number; auditIds: number[] }> = {};
+    for (const r of results) {
+      if (!counts[r.featureId]) counts[r.featureId] = { total: 0, correct: 0, auditIds: [] };
+      counts[r.featureId].total++;
+      if (r.verifiedCorrect === 1) counts[r.featureId].correct++;
+      if (!counts[r.featureId].auditIds.includes(r.auditId)) counts[r.featureId].auditIds.push(r.auditId);
+    }
+    return counts;
+  }
+
+  async createFeatureVerification(data: { featureId: string; auditId: number; findingId: number; targetUrl?: string; verifiedCorrect: number; verifiedBy?: string }) {
+    await db.insert(featureVerifications).values(data);
   }
 }
 
