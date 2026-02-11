@@ -8287,15 +8287,15 @@ function CodeReviewPanel() {
         <div>
           <Label>Code Upload</Label>
           <Select 
-            value={selectedUploadId?.toString() || ""} 
-            onValueChange={(v) => setSelectedUploadId(v ? parseInt(v) : null)}
+            value={selectedUploadId?.toString() || "all"} 
+            onValueChange={(v) => setSelectedUploadId(v === "all" ? null : parseInt(v))}
             disabled={!selectedClientId}
           >
             <SelectTrigger data-testid="select-upload">
               <SelectValue placeholder="All uploads" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All uploads</SelectItem>
+              <SelectItem value="all">All uploads</SelectItem>
               {uploads.map((u: CodeUpload) => (
                 <SelectItem key={u.id} value={u.id.toString()}>
                   {u.originalFilename} ({u.status})
