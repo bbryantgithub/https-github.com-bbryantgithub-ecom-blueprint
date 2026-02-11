@@ -6161,6 +6161,90 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
+  // ========================
+  // DOCUMENTS API
+  // ========================
+
+  app.get("/api/admin/documents", requireAdmin, async (_req, res) => {
+    try {
+      const docs = await storage.getAllDocuments();
+      res.json({ success: true, documents: docs });
+    } catch (error) {
+      console.error("Error fetching documents:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch documents" });
+    }
+  });
+
+  app.get("/api/admin/documents/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: "Invalid document ID" });
+      const doc = await storage.getDocument(id);
+      if (!doc) return res.status(404).json({ success: false, error: "Document not found" });
+      res.json({ success: true, document: doc });
+    } catch (error) {
+      console.error("Error fetching document:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch document" });
+    }
+  });
+
+  app.post("/api/admin/documents", requireAdmin, async (req, res) => {
+    try {
+      const { title, category, content, createdBy } = req.body;
+      if (!title || !category || !content) {
+        return res.status(400).json({ success: false, error: "Title, category, and content are required" });
+      }
+      const doc = await storage.createDocument({ title, category, content, createdBy });
+      res.status(201).json({ success: true, document: doc });
+    } catch (error) {
+      console.error("Error creating document:", error);
+      res.status(500).json({ success: false, error: "Failed to create document" });
+    }
+  });
+
+  app.put("/api/admin/documents/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: "Invalid document ID" });
+      const { title, content, category, updatedBy } = req.body;
+      const doc = await storage.updateDocument(id, { title, content, category, updatedBy });
+      if (!doc) return res.status(404).json({ success: false, error: "Document not found" });
+      res.json({ success: true, document: doc });
+    } catch (error) {
+      console.error("Error updating document:", error);
+      res.status(500).json({ success: false, error: "Failed to update document" });
+    }
+  });
+
+  app.delete("/api/admin/documents/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: "Invalid document ID" });
+      const deleted = await storage.deleteDocument(id);
+      if (!deleted) return res.status(404).json({ success: false, error: "Document not found" });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ success: false, error: "Failed to delete document" });
+    }
+  });
+
+  app.get("/api/admin/documents/:id/download", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) return res.status(400).json({ success: false, error: "Invalid document ID" });
+      const doc = await storage.getDocument(id);
+      if (!doc) return res.status(404).json({ success: false, error: "Document not found" });
+      const filename = doc.title.replace(/[^a-zA-Z0-9\s-]/g, '').replace(/\s+/g, '_') + '.md';
+      res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(doc.content);
+    } catch (error) {
+      console.error("Error downloading document:", error);
+      res.status(500).json({ success: false, error: "Failed to download document" });
+    }
+  });
+
   return httpServer;
 }
 

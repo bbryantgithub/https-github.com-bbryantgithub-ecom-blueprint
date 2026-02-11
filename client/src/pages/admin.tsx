@@ -97,7 +97,9 @@ import {
   BarChart3,
   Check,
   Search,
-  Sparkles
+  Sparkles,
+  ChevronLeft,
+  ClipboardCopy
 } from "lucide-react";
 
 type Lead = {
@@ -9235,6 +9237,261 @@ function SectorWizardPanel() {
   );
 }
 
+interface DocRecord {
+  id: number;
+  title: string;
+  category: string;
+  content: string;
+  version: number | null;
+  createdBy: string | null;
+  updatedBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+function DocumentsPanel() {
+  const [selectedDoc, setSelectedDoc] = useState<DocRecord | null>(null);
+  const [copySuccess, setCopySuccess] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+  const [editContent, setEditContent] = useState("");
+  const queryClient = useQueryClient();
+
+  const { data: docs, isLoading } = useQuery({
+    queryKey: ["/api/admin/documents"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/documents");
+      const data = await res.json();
+      return (data.documents || []) as DocRecord[];
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async ({ id, content }: { id: number; content: string }) => {
+      const res = await fetch(`/api/admin/documents/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, updatedBy: "admin" }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/documents"] });
+      setEditMode(false);
+      if (selectedDoc) {
+        setSelectedDoc({ ...selectedDoc, content: editContent });
+      }
+    },
+  });
+
+  const copyToClipboard = async (content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = content;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      setCopySuccess(true);
+      setTimeout(() => setCopySuccess(false), 2000);
+    }
+  };
+
+  const downloadDoc = (doc: DocRecord) => {
+    const blob = new Blob([doc.content], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = doc.title.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "_") + ".md";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const categoryLabels: Record<string, string> = {
+    sales_deck: "Sales Deck",
+    marketing_brief: "Marketing Brief",
+    brand_guidelines: "Brand Guidelines",
+    strategy: "Strategy",
+    other: "Other",
+  };
+
+  const categoryColors: Record<string, string> = {
+    sales_deck: "bg-cyan-500/20 text-cyan-300 border-cyan-500/30",
+    marketing_brief: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
+    brand_guidelines: "bg-purple-500/20 text-purple-300 border-purple-500/30",
+    strategy: "bg-amber-500/20 text-amber-300 border-amber-500/30",
+    other: "bg-gray-500/20 text-gray-300 border-gray-500/30",
+  };
+
+  if (isLoading) {
+    return <div className="text-center py-8 text-gray-400">Loading documents...</div>;
+  }
+
+  if (selectedDoc) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => { setSelectedDoc(null); setEditMode(false); }}
+              className="border-white/20"
+              data-testid="btn-back-documents"
+            >
+              <ChevronLeft className="w-4 h-4 mr-1" /> Back
+            </Button>
+            <h3 className="text-lg font-semibold text-white">{selectedDoc.title}</h3>
+            <span className={`px-2 py-0.5 rounded text-xs border ${categoryColors[selectedDoc.category] || categoryColors.other}`}>
+              {categoryLabels[selectedDoc.category] || selectedDoc.category}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {!editMode && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => copyToClipboard(selectedDoc.content)}
+                  className="border-white/20"
+                  data-testid="btn-copy-document"
+                >
+                  {copySuccess ? <Check className="w-4 h-4 mr-1 text-green-400" /> : <ClipboardCopy className="w-4 h-4 mr-1" />}
+                  {copySuccess ? "Copied" : "Copy All"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadDoc(selectedDoc)}
+                  className="border-white/20"
+                  data-testid="btn-download-document"
+                >
+                  <Download className="w-4 h-4 mr-1" /> Download .md
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => { setEditMode(true); setEditContent(selectedDoc.content); }}
+                  className="border-white/20"
+                  data-testid="btn-edit-document"
+                >
+                  <Edit className="w-4 h-4 mr-1" /> Edit
+                </Button>
+              </>
+            )}
+            {editMode && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditMode(false)}
+                  className="border-white/20"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => updateMutation.mutate({ id: selectedDoc.id, content: editContent })}
+                  className="bg-cyan-600 hover:bg-cyan-700"
+                  data-testid="btn-save-document"
+                >
+                  {updateMutation.isPending ? "Saving..." : "Save Changes"}
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {editMode ? (
+          <textarea
+            value={editContent}
+            onChange={(e) => setEditContent(e.target.value)}
+            className="w-full h-[70vh] bg-gray-900 border border-white/10 rounded-lg p-4 text-white text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+            data-testid="textarea-edit-document"
+          />
+        ) : (
+          <div className="bg-gray-900 border border-white/10 rounded-lg p-6 max-h-[70vh] overflow-y-auto">
+            <pre className="whitespace-pre-wrap text-sm text-gray-200 font-mono leading-relaxed">{selectedDoc.content}</pre>
+          </div>
+        )}
+
+        <div className="text-xs text-gray-500">
+          Version {selectedDoc.version || 1} | Last updated: {new Date(selectedDoc.updatedAt).toLocaleDateString()} | Created by: {selectedDoc.createdBy || "system"}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h3 className="text-lg font-semibold text-white">Documents Library</h3>
+          <p className="text-sm text-gray-400 mt-1">Sales deck content, marketing briefs, and brand guidelines for your team</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        {docs?.map((doc) => (
+          <div
+            key={doc.id}
+            className="bg-gray-900 border border-white/10 rounded-lg p-5 hover:border-cyan-500/40 transition-colors cursor-pointer group"
+            onClick={() => setSelectedDoc(doc)}
+            data-testid={`doc-card-${doc.id}`}
+          >
+            <div className="flex items-start justify-between mb-3">
+              <FileText className="w-8 h-8 text-cyan-400 group-hover:text-cyan-300 transition-colors" />
+              <span className={`px-2 py-0.5 rounded text-xs border ${categoryColors[doc.category] || categoryColors.other}`}>
+                {categoryLabels[doc.category] || doc.category}
+              </span>
+            </div>
+            <h4 className="font-semibold text-white mb-2 group-hover:text-cyan-300 transition-colors">{doc.title}</h4>
+            <p className="text-sm text-gray-400 line-clamp-2">
+              {doc.content.substring(0, 150).replace(/[#*\-|]/g, "").trim()}...
+            </p>
+            <div className="mt-4 flex items-center justify-between text-xs text-gray-500">
+              <span>v{doc.version || 1}</span>
+              <span>{new Date(doc.updatedAt).toLocaleDateString()}</span>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 border-white/10 text-xs"
+                onClick={(e) => { e.stopPropagation(); copyToClipboard(doc.content); }}
+                data-testid={`btn-copy-doc-${doc.id}`}
+              >
+                {copySuccess ? "Copied!" : "Copy"}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 border-white/10 text-xs"
+                onClick={(e) => { e.stopPropagation(); downloadDoc(doc); }}
+                data-testid={`btn-download-doc-${doc.id}`}
+              >
+                Download
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {(!docs || docs.length === 0) && (
+        <div className="text-center py-12 text-gray-400">
+          <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
+          <p>No documents yet</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IntegrationTestingPanel() {
   const [testUrl, setTestUrl] = useState("");
   const [activeTest, setActiveTest] = useState<string | null>(null);
@@ -9975,6 +10232,10 @@ export default function AdminPage() {
               <Search className="w-4 h-4" />
               Integration Testing
             </TabsTrigger>
+            <TabsTrigger value="documents" className="flex items-center gap-2" data-testid="tab-documents">
+              <FileText className="w-4 h-4" />
+              Documents
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="leads">
@@ -10085,6 +10346,14 @@ export default function AdminPage() {
             <Card className="border-white/10">
               <CardContent className="pt-6">
                 <IntegrationTestingPanel />
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="documents">
+            <Card className="border-white/10">
+              <CardContent className="pt-6">
+                <DocumentsPanel />
               </CardContent>
             </Card>
           </TabsContent>
