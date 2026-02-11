@@ -8278,9 +8278,9 @@ function CodeReviewPanel() {
               <SelectValue placeholder="Choose a client..." />
             </SelectTrigger>
             <SelectContent>
-              {clients.map((c: { id: number; companyName: string }) => (
+              {clients.map((c: { id: number; name: string; company: string }) => (
                 <SelectItem key={c.id} value={c.id.toString()}>
-                  {c.companyName}
+                  {c.company || c.name}
                 </SelectItem>
               ))}
             </SelectContent>
