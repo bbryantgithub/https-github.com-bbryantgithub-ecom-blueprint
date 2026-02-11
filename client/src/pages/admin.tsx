@@ -10246,7 +10246,28 @@ export default function AdminPage() {
     }
   };
 
-  const activeLabel = navGroups.flatMap(g => g.items).find(i => i.id === activeSection)?.label || "Dashboard";
+  const activeItem = navGroups.flatMap(g => g.items).find(i => i.id === activeSection);
+  const activeLabel = activeItem?.label || "Dashboard";
+
+  const pageDescriptions: Record<string, string> = {
+    leads: "Incoming prospects who've submitted their details. Track status, follow up, and convert them into clients.",
+    clients: "Active clients with connected stores. Manage their profiles, store connections, and audit assignments.",
+    audits: "View and manage all client audits. Run new audits, track progress by sector, and review completed findings.",
+    "sector-wizard": "Step through each sector of an audit, review findings one by one, sign off completed sectors, and track overall audit progress.",
+    reviewers: "Manage your review team members, track their work output, and process payments for completed reviews.",
+    "issue-queue": "Track detection issues like false positives or missed features. Flag problems, investigate, and resolve them to improve accuracy.",
+    "data-verification": "Verify that automated audit findings are accurate. Compare detected results against actual evidence before delivering to clients.",
+    "code-review": "Review the automated detection code for each audit feature. Check logic, update scoring rules, and improve detection accuracy.",
+    "master-config": "Configure all audit features across every sector. Set detection methods, scoring guidelines, and impact assessments for each feature.",
+    coverage: "See how much of the audit is automated vs manual. Track coverage percentages by integration source and sector.",
+    "auto-scoring": "Run automated scoring for clients using their connected Shopify and GA4 data. Generates scores without manual review.",
+    integrations: "Connect client stores to Shopify Admin API and Google Analytics 4. Required before auto-scoring can run.",
+    "test-validator": "Test audit features against real URLs to verify detection accuracy. Run validation checks before deploying to live audits.",
+    testing: "Test individual integration endpoints (Shopify, GA4, Lighthouse, etc.) against a URL to verify they return valid data.",
+    documents: "Sales deck content, marketing briefs, and brand guidelines. Copy, download, or edit documents for your team.",
+  };
+
+  const activeDescription = pageDescriptions[activeSection] || "";
 
   return (
     <div className="min-h-screen bg-background flex">
@@ -10347,8 +10368,11 @@ export default function AdminPage() {
       </aside>
 
       <div className={`flex-1 ${sidebarCollapsed ? "ml-16" : "ml-60"} transition-all duration-200`}>
-        <header className="border-b border-white/10 bg-card/50 backdrop-blur sticky top-0 z-30 h-14 flex items-center px-6">
+        <header className="border-b border-white/10 bg-card/50 backdrop-blur sticky top-0 z-30 px-6 py-3">
           <h2 className="text-lg font-semibold text-white">{activeLabel}</h2>
+          {activeDescription && (
+            <p className="text-sm text-gray-400 mt-0.5">{activeDescription}</p>
+          )}
         </header>
 
         <main className="p-6">
