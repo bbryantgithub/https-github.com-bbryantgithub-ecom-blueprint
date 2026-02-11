@@ -10127,6 +10127,22 @@ function CoverageAnalysisPanel() {
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [activeSection, setActiveSectionState] = useState(() => {
+    const hash = window.location.hash.replace("#", "");
+    return hash || "leads";
+  });
+  const setActiveSection = (section: string) => {
+    setActiveSectionState(section);
+    window.location.hash = section;
+  };
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
+    pipeline: true,
+    audit_workflow: true,
+    configuration: true,
+    automation: true,
+    resources: true,
+  });
 
   useEffect(() => {
     fetch("/api/admin/session")
@@ -10152,213 +10168,197 @@ export default function AdminPage() {
     return <AdminLogin onLogin={() => setIsAuthenticated(true)} />;
   }
 
+  const toggleGroup = (group: string) => {
+    setExpandedGroups(prev => ({ ...prev, [group]: !prev[group] }));
+  };
+
+  const navGroups = [
+    {
+      id: "pipeline",
+      label: "Pipeline",
+      icon: TrendingUp,
+      items: [
+        { id: "leads", label: "Leads", icon: Mail },
+        { id: "clients", label: "Clients", icon: Users },
+      ],
+    },
+    {
+      id: "audit_workflow",
+      label: "Audit Workflow",
+      icon: FileSearch,
+      items: [
+        { id: "audits", label: "Audits", icon: FileSearch },
+        { id: "sector-wizard", label: "Sector Wizard", icon: ClipboardCheck },
+        { id: "reviewers", label: "Reviewers", icon: UserCheck },
+        { id: "issue-queue", label: "Issue Queue", icon: AlertTriangle },
+        { id: "data-verification", label: "Data Verify", icon: Database },
+        { id: "code-review", label: "Code Review", icon: Code },
+      ],
+    },
+    {
+      id: "configuration",
+      label: "Configuration",
+      icon: Settings,
+      items: [
+        { id: "master-config", label: "Master Config", icon: Settings },
+        { id: "coverage", label: "Coverage", icon: BarChart3 },
+      ],
+    },
+    {
+      id: "automation",
+      label: "Automation",
+      icon: Zap,
+      items: [
+        { id: "auto-scoring", label: "Auto-Scoring", icon: Zap },
+        { id: "integrations", label: "Integrations", icon: Plug },
+        { id: "test-validator", label: "Test Validator", icon: FlaskConical },
+        { id: "testing", label: "Integration Testing", icon: Search },
+      ],
+    },
+    {
+      id: "resources",
+      label: "Resources",
+      icon: BookOpen,
+      items: [
+        { id: "documents", label: "Documents", icon: FileText },
+      ],
+    },
+  ];
+
+  const renderContent = () => {
+    switch (activeSection) {
+      case "leads": return <LeadsTable />;
+      case "clients": return <ClientsTable />;
+      case "audits": return <AuditsTable />;
+      case "master-config": return <MasterConfigPanel />;
+      case "issue-queue": return <IssueQueuePanel />;
+      case "test-validator": return <TestValidatorPanel />;
+      case "sector-wizard": return <SectorWizardPanel />;
+      case "reviewers": return <ReviewersPanel />;
+      case "code-review": return <CodeReviewPanel />;
+      case "data-verification": return <DataVerificationPanel />;
+      case "auto-scoring": return <AutoScoringPanel />;
+      case "integrations": return <IntegrationsPanel />;
+      case "coverage": return <CoverageAnalysisPanel />;
+      case "testing": return <IntegrationTestingPanel />;
+      case "documents": return <DocumentsPanel />;
+      default: return <LeadsTable />;
+    }
+  };
+
+  const activeLabel = navGroups.flatMap(g => g.items).find(i => i.id === activeSection)?.label || "Dashboard";
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-white/10 bg-card/50 backdrop-blur sticky top-0 z-50">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="text-xl font-display font-bold">
+    <div className="min-h-screen bg-background flex">
+      <aside
+        className={`${sidebarCollapsed ? "w-16" : "w-60"} border-r border-white/10 bg-card/30 backdrop-blur flex flex-col fixed top-0 left-0 h-screen z-40 transition-all duration-200`}
+      >
+        <div className={`h-16 border-b border-white/10 flex items-center ${sidebarCollapsed ? "justify-center px-2" : "justify-between px-4"}`}>
+          {!sidebarCollapsed && (
+            <h1 className="text-lg font-display font-bold truncate">
               <span className="text-primary">Blueprint</span> Admin
             </h1>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="sm" onClick={() => setLocation("/")}>
+          )}
+          <button
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            className="p-1.5 rounded-md hover:bg-white/10 text-gray-400 hover:text-white transition-colors"
+            data-testid="btn-toggle-sidebar"
+          >
+            {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto py-3 space-y-1">
+          {navGroups.map((group) => (
+            <div key={group.id}>
+              {!sidebarCollapsed ? (
+                <button
+                  onClick={() => toggleGroup(group.id)}
+                  className="w-full flex items-center justify-between px-4 py-2 text-xs font-semibold text-gray-500 uppercase tracking-wider hover:text-gray-300 transition-colors"
+                  data-testid={`nav-group-${group.id}`}
+                >
+                  <span>{group.label}</span>
+                  {expandedGroups[group.id] ? (
+                    <ChevronDown className="w-3 h-3" />
+                  ) : (
+                    <ChevronRight className="w-3 h-3" />
+                  )}
+                </button>
+              ) : (
+                <div className="px-2 py-2">
+                  <div className="h-px bg-white/10" />
+                </div>
+              )}
+
+              {(sidebarCollapsed || expandedGroups[group.id]) && (
+                <div className="space-y-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        onClick={() => setActiveSection(item.id)}
+                        className={`w-full flex items-center gap-3 transition-colors ${
+                          sidebarCollapsed ? "justify-center px-2 py-2.5" : "px-4 py-2"
+                        } ${
+                          isActive
+                            ? "bg-primary/15 text-primary border-r-2 border-primary"
+                            : "text-gray-400 hover:text-white hover:bg-white/5"
+                        }`}
+                        title={sidebarCollapsed ? item.label : undefined}
+                        data-testid={`tab-${item.id === "testing" ? "testing" : item.id}`}
+                      >
+                        <Icon className="w-4 h-4 flex-shrink-0" />
+                        {!sidebarCollapsed && (
+                          <span className="text-sm truncate">{item.label}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </nav>
+
+        {!sidebarCollapsed && (
+          <div className="border-t border-white/10 p-3 space-y-2">
+            <Button variant="ghost" size="sm" className="w-full justify-start text-gray-400 hover:text-white" onClick={() => setLocation("/")}>
+              <Globe className="w-4 h-4 mr-2" />
               View Site
             </Button>
-            <Button variant="outline" size="sm" onClick={handleLogout}>
+            <Button variant="ghost" size="sm" className="w-full justify-start text-gray-400 hover:text-white" onClick={handleLogout}>
               <LogOut className="w-4 h-4 mr-2" />
               Logout
             </Button>
           </div>
-        </div>
-      </header>
+        )}
+        {sidebarCollapsed && (
+          <div className="border-t border-white/10 p-2 space-y-1 flex flex-col items-center">
+            <button onClick={() => setLocation("/")} className="p-2 rounded-md hover:bg-white/10 text-gray-400 hover:text-white" title="View Site">
+              <Globe className="w-4 h-4" />
+            </button>
+            <button onClick={handleLogout} className="p-2 rounded-md hover:bg-white/10 text-gray-400 hover:text-white" title="Logout">
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+      </aside>
 
-      <main className="container mx-auto px-4 py-8">
-        <Tabs defaultValue="leads" className="space-y-6">
-          <TabsList className="bg-card/50">
-            <TabsTrigger value="leads" className="flex items-center gap-2">
-              <Mail className="w-4 h-4" />
-              Leads
-            </TabsTrigger>
-            <TabsTrigger value="clients" className="flex items-center gap-2">
-              <Users className="w-4 h-4" />
-              Clients
-            </TabsTrigger>
-            <TabsTrigger value="audits" className="flex items-center gap-2" data-testid="tab-audits">
-              <FileSearch className="w-4 h-4" />
-              Audits
-            </TabsTrigger>
-            <TabsTrigger value="master-config" className="flex items-center gap-2" data-testid="tab-master-config">
-              <Settings className="w-4 h-4" />
-              Master Config
-            </TabsTrigger>
-            <TabsTrigger value="issue-queue" className="flex items-center gap-2" data-testid="tab-issue-queue">
-              <AlertTriangle className="w-4 h-4" />
-              Issue Queue
-            </TabsTrigger>
-            <TabsTrigger value="test-validator" className="flex items-center gap-2" data-testid="tab-test-validator">
-              <FlaskConical className="w-4 h-4" />
-              Test Validator
-            </TabsTrigger>
-            <TabsTrigger value="sector-wizard" className="flex items-center gap-2" data-testid="tab-sector-wizard">
-              <ClipboardCheck className="w-4 h-4" />
-              Sector Wizard
-            </TabsTrigger>
-            <TabsTrigger value="reviewers" className="flex items-center gap-2" data-testid="tab-reviewers">
-              <UserCheck className="w-4 h-4" />
-              Reviewers
-            </TabsTrigger>
-            <TabsTrigger value="code-review" className="flex items-center gap-2" data-testid="tab-code-review">
-              <Code className="w-4 h-4" />
-              Code Review
-            </TabsTrigger>
-            <TabsTrigger value="data-verification" className="flex items-center gap-2" data-testid="tab-data-verification">
-              <Database className="w-4 h-4" />
-              Data Verify
-            </TabsTrigger>
-            <TabsTrigger value="auto-scoring" className="flex items-center gap-2" data-testid="tab-auto-scoring">
-              <Zap className="w-4 h-4" />
-              Auto-Scoring
-            </TabsTrigger>
-            <TabsTrigger value="integrations" className="flex items-center gap-2" data-testid="tab-integrations">
-              <Plug className="w-4 h-4" />
-              Integrations
-            </TabsTrigger>
-            <TabsTrigger value="coverage" className="flex items-center gap-2" data-testid="tab-coverage">
-              <BarChart3 className="w-4 h-4" />
-              Coverage
-            </TabsTrigger>
-            <TabsTrigger value="testing" className="flex items-center gap-2" data-testid="tab-testing">
-              <Search className="w-4 h-4" />
-              Integration Testing
-            </TabsTrigger>
-            <TabsTrigger value="documents" className="flex items-center gap-2" data-testid="tab-documents">
-              <FileText className="w-4 h-4" />
-              Documents
-            </TabsTrigger>
-          </TabsList>
+      <div className={`flex-1 ${sidebarCollapsed ? "ml-16" : "ml-60"} transition-all duration-200`}>
+        <header className="border-b border-white/10 bg-card/50 backdrop-blur sticky top-0 z-30 h-14 flex items-center px-6">
+          <h2 className="text-lg font-semibold text-white">{activeLabel}</h2>
+        </header>
 
-          <TabsContent value="leads">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <LeadsTable />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="clients">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <ClientsTable />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="audits">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <AuditsTable />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="master-config">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <MasterConfigPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="issue-queue">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <IssueQueuePanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="test-validator">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <TestValidatorPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="sector-wizard">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <SectorWizardPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="reviewers">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <ReviewersPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="code-review">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <CodeReviewPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="data-verification">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <DataVerificationPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="auto-scoring">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <AutoScoringPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="integrations">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <IntegrationsPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="coverage">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <CoverageAnalysisPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="testing">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <IntegrationTestingPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-
-          <TabsContent value="documents">
-            <Card className="border-white/10">
-              <CardContent className="pt-6">
-                <DocumentsPanel />
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </main>
+        <main className="p-6">
+          <Card className="border-white/10">
+            <CardContent className="pt-6">
+              {renderContent()}
+            </CardContent>
+          </Card>
+        </main>
+      </div>
       <Chatbot />
     </div>
   );
