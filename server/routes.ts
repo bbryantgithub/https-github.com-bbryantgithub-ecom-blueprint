@@ -1109,6 +1109,101 @@ export async function registerRoutes(
   // AUDIT ENDPOINTS
   // ========================
 
+  async function runAutoScoringForAudit(auditId: number, clientId: number, targetUrl: string) {
+    try {
+      console.log(`[Auto-Score] Starting automatic integration scoring for audit ${auditId}, client ${clientId}`);
+      
+      let shopifyData: ShopifyAuditData | null = null;
+      let ga4Client = null;
+      let ga4PropertyId: string | null = null;
+
+      const shopifyStore = await db.query.clientShopifyStores.findFirst({
+        where: eq(clientShopifyStores.clientId, clientId)
+      });
+
+      if (shopifyStore && shopifyStore.accessToken) {
+        try {
+          const shopifyClient = new ShopifyClient(shopifyStore.shopDomain, shopifyStore.accessToken);
+          shopifyData = await shopifyClient.getAutoScoreData();
+          console.log(`[Auto-Score] Shopify data loaded: ${shopifyData.metrics.totalProducts} products`);
+        } catch (err) {
+          console.warn(`[Auto-Score] Shopify data fetch failed:`, err);
+        }
+      }
+
+      const ga4Connection = await db.query.clientGa4Properties.findFirst({
+        where: eq(clientGa4Properties.clientId, clientId)
+      });
+
+      if (ga4Connection && ga4Connection.propertyId) {
+        try {
+          const oauthEmail = await getActiveOAuthEmail();
+          if (oauthEmail) {
+            const accessToken = await getValidOAuthToken(oauthEmail);
+            if (accessToken) {
+              ga4Client = await getGA4ClientWithOAuth(accessToken);
+              ga4PropertyId = ga4Connection.propertyId;
+              console.log(`[Auto-Score] GA4 connected: property ${ga4PropertyId}`);
+            }
+          }
+        } catch (err) {
+          console.warn(`[Auto-Score] GA4 client init failed:`, err);
+        }
+      }
+
+      const resolvedUrl = targetUrl || (shopifyStore?.shopDomain ? `https://${shopifyStore.shopDomain}` : null);
+
+      if (!shopifyData && !ga4Client && !resolvedUrl) {
+        console.log(`[Auto-Score] No integrations available for audit ${auditId}, skipping auto-scoring`);
+        return;
+      }
+
+      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, resolvedUrl);
+      
+      if (report.scores.length > 0) {
+        const findings = report.scores
+          .filter(s => s.autoScored)
+          .map(s => ({
+            auditId,
+            featureId: s.featureId,
+            featureName: s.featureId,
+            sector: s.source,
+            sectorId: 0,
+            passed: s.score >= 3 ? 1 : 0,
+            score: s.score,
+            maxScore: s.maxScore,
+            impact: "medium" as const,
+            tier: "T1-AUTO" as const,
+            details: s.evidence,
+            evidence: s.rawData ? JSON.stringify(s.rawData) : s.evidence,
+            evidenceSource: "api_response" as const,
+            autoStatus: "detected" as const,
+            manualStatus: "pending" as const,
+            requiresHuman: 0,
+            aiConfidenceScore: s.confidence === 'high' ? 90 : s.confidence === 'medium' ? 70 : 40,
+            aiConfidenceReason: `Auto-scored via ${s.source} integration with ${s.confidence} confidence`,
+          }));
+
+        if (findings.length > 0) {
+          await storage.createAuditFindings(findings as any);
+          console.log(`[Auto-Score] Saved ${findings.length} auto-scored findings for audit ${auditId}`);
+        }
+      }
+
+      const sources = [];
+      if (report.shopifyConnected) sources.push(`Shopify(${report.summary.shopifyScored})`);
+      if (report.ga4Connected) sources.push(`GA4(${report.summary.ga4Scored})`);
+      if (report.lighthouseRan) sources.push(`Lighthouse(${report.summary.lighthouseScored})`);
+      if (report.builtWithRan) sources.push(`BuiltWith(${report.summary.builtWithScored})`);
+      if (report.crawlRan) sources.push(`Crawler(${report.summary.crawlScored})`);
+      console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} features scored via ${sources.join(', ')}`);
+      
+      return report;
+    } catch (error) {
+      console.error(`[Auto-Score] Auto-scoring failed for audit ${auditId}:`, error);
+    }
+  }
+
   // Start a new audit for a client
   app.post("/api/admin/audits", requireAdmin, async (req, res) => {
     try {
@@ -1140,7 +1235,11 @@ export async function registerRoutes(
         console.error(`Background audit ${audit.id} failed:`, err);
       });
 
-      res.status(201).json({ success: true, audit });
+      runAutoScoringForAudit(audit.id, clientId, targetUrl).catch(err => {
+        console.error(`Background auto-scoring for audit ${audit.id} failed:`, err);
+      });
+
+      res.status(201).json({ success: true, audit, autoScoringTriggered: true });
     } catch (error) {
       console.error("Error starting audit:", error);
       res.status(500).json({ success: false, error: "Failed to start audit" });
@@ -1177,6 +1276,24 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Error deleting audit:", error);
       res.status(500).json({ success: false, error: "Failed to delete audit" });
+    }
+  });
+
+  // Re-run auto-scoring for an existing audit
+  app.post("/api/admin/audits/:id/rescore", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const audit = await storage.getAudit(id);
+      
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const report = await runAutoScoringForAudit(id, audit.clientId, audit.targetUrl);
+      res.json({ success: true, message: "Auto-scoring re-run triggered", report });
+    } catch (error) {
+      console.error("Error re-running auto-scoring:", error);
+      res.status(500).json({ success: false, error: "Failed to re-run auto-scoring" });
     }
   });
 

@@ -7274,31 +7274,28 @@ interface AutoScoringReport {
   generatedAt: string;
   shopifyConnected: boolean;
   ga4Connected: boolean;
+  lighthouseRan: boolean;
+  builtWithRan: boolean;
+  crawlRan: boolean;
   totalFeaturesScored: number;
   scores: AutoScoreResult[];
   summary: {
     shopifyScored: number;
     ga4Scored: number;
     combinedScored: number;
+    lighthouseScored: number;
+    builtWithScored: number;
+    crawlScored: number;
     avgConfidence: string;
   };
   message?: string;
 }
 
 function AutoScoringPanel() {
-  const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [scoringData, setScoringData] = useState<AutoScoringReport | null>(null);
+  const [rescoreAuditId, setRescoreAuditId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const { data: clientsData } = useQuery({
-    queryKey: ["/api/admin/clients"],
-    queryFn: async () => {
-      const res = await fetch("/api/admin/clients", { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to fetch clients");
-      return res.json();
-    },
-  });
 
   const { data: summaryData, isLoading: summaryLoading } = useQuery({
     queryKey: ["/api/admin/integrations/verification-summary"],
@@ -7309,31 +7306,41 @@ function AutoScoringPanel() {
     },
   });
 
-  const clients = clientsData?.clients || [];
-  const summary = summaryData?.summary || [];
+  const { data: auditsData } = useQuery({
+    queryKey: ["/api/admin/audits"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/audits", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch audits");
+      return res.json();
+    },
+  });
 
-  const runAutoScoring = async () => {
-    if (!selectedClientId) return;
-    
+  const summary = summaryData?.summary || [];
+  const audits = auditsData?.audits || [];
+
+  const rescoreAudit = async (auditId: number) => {
+    setRescoreAuditId(auditId);
     setIsLoading(true);
     setError(null);
     setScoringData(null);
     
     try {
-      const res = await fetch(`/api/admin/clients/${selectedClientId}/auto-scores`, {
+      const res = await fetch(`/api/admin/audits/${auditId}/rescore`, {
+        method: "POST",
         credentials: "include"
       });
       const data = await res.json();
       
       if (!res.ok || !data.success) {
-        setError(data.error || "Auto-scoring failed");
-      } else {
-        setScoringData(data.data);
+        setError(data.error || "Re-scoring failed");
+      } else if (data.report) {
+        setScoringData(data.report);
       }
     } catch (err: any) {
-      setError(err.message || "Failed to run auto-scoring");
+      setError(err.message || "Failed to re-run auto-scoring");
     } finally {
       setIsLoading(false);
+      setRescoreAuditId(null);
     }
   };
 
@@ -7363,6 +7370,12 @@ function AutoScoringPanel() {
         return <Badge className="bg-purple-500/20 text-purple-400">Shopify</Badge>;
       case 'ga4':
         return <Badge className="bg-blue-500/20 text-blue-400">GA4</Badge>;
+      case 'lighthouse':
+        return <Badge className="bg-amber-500/20 text-amber-400">Lighthouse</Badge>;
+      case 'builtwith':
+        return <Badge className="bg-teal-500/20 text-teal-400">BuiltWith</Badge>;
+      case 'frontend_crawl':
+        return <Badge className="bg-pink-500/20 text-pink-400">Crawler</Badge>;
       case 'combined':
         return <Badge className="bg-cyan-500/20 text-cyan-400">Combined</Badge>;
       default:
@@ -7372,28 +7385,37 @@ function AutoScoringPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-semibold text-white">Integration-Based Auto-Scoring</h2>
-          <p className="text-gray-400 text-sm mt-1">
-            Automatically score audit features using Shopify and GA4 data
-          </p>
-        </div>
-      </div>
+      <Card className="bg-cyan-900/20 border-cyan-700/30">
+        <CardContent className="pt-6">
+          <div className="flex items-start gap-3">
+            <CheckCircle className="w-5 h-5 text-cyan-400 mt-0.5 shrink-0" />
+            <div>
+              <h3 className="text-white font-medium">Auto-Scoring Runs Automatically</h3>
+              <p className="text-gray-400 text-sm mt-1">
+                When you create a new audit, all 5 integrations (Shopify, GA4, Lighthouse, BuiltWith, Frontend Crawler) run automatically in the background. 
+                Scores are generated and saved as audit findings without any manual trigger needed. 
+                This page lets you monitor integration status and re-run scoring if a client updates their store.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
-      {/* Client Integration Status */}
       <Card className="bg-gray-900/50 border-gray-800">
         <CardHeader className="pb-3">
           <CardTitle className="text-white text-lg flex items-center gap-2">
             <Zap className="w-5 h-5 text-yellow-400" />
-            Clients with Integration Data
+            Client Integration Status
           </CardTitle>
+          <p className="text-gray-400 text-sm">Shopify and GA4 require manual setup. Lighthouse, BuiltWith, and Frontend Crawler run automatically using the client's domain.</p>
         </CardHeader>
         <CardContent>
           {summaryLoading ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin text-gray-400" />
             </div>
+          ) : summary.length === 0 ? (
+            <p className="text-gray-500 text-sm py-4">No clients have been created yet.</p>
           ) : (
             <Table>
               <TableHeader>
@@ -7402,42 +7424,33 @@ function AutoScoringPanel() {
                   <TableHead className="text-gray-400">Company</TableHead>
                   <TableHead className="text-gray-400">Shopify</TableHead>
                   <TableHead className="text-gray-400">GA4</TableHead>
-                  <TableHead className="text-gray-400">Auto-Score</TableHead>
+                  <TableHead className="text-gray-400">Lighthouse</TableHead>
+                  <TableHead className="text-gray-400">BuiltWith</TableHead>
+                  <TableHead className="text-gray-400">Crawler</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {summary.filter((item: any) => item.shopify.connected || item.ga4.connected).map((item: any) => (
+                {summary.map((item: any) => (
                   <TableRow key={item.clientId} className="border-gray-800">
                     <TableCell className="text-white font-medium">{item.clientName}</TableCell>
                     <TableCell className="text-gray-300">{item.company}</TableCell>
                     <TableCell>
-                      {item.shopify.connected ? (
+                      {item.shopify?.connected ? (
                         <CheckCircle className="w-4 h-4 text-green-500" />
                       ) : (
                         <XCircle className="w-4 h-4 text-gray-500" />
                       )}
                     </TableCell>
                     <TableCell>
-                      {item.ga4.connected ? (
+                      {item.ga4?.connected ? (
                         <CheckCircle className="w-4 h-4 text-green-500" />
                       ) : (
                         <XCircle className="w-4 h-4 text-gray-500" />
                       )}
                     </TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        onClick={() => {
-                          setSelectedClientId(String(item.clientId));
-                          setTimeout(runAutoScoring, 100);
-                        }}
-                        className="bg-yellow-600 hover:bg-yellow-700 text-white"
-                        data-testid={`btn-auto-score-${item.clientId}`}
-                      >
-                        <Zap className="w-3 h-3 mr-1" />
-                        Run
-                      </Button>
-                    </TableCell>
+                    <TableCell><CheckCircle className="w-4 h-4 text-green-500" /></TableCell>
+                    <TableCell><CheckCircle className="w-4 h-4 text-green-500" /></TableCell>
+                    <TableCell><CheckCircle className="w-4 h-4 text-green-500" /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -7446,39 +7459,61 @@ function AutoScoringPanel() {
         </CardContent>
       </Card>
 
-      {/* Manual Client Selection */}
       <Card className="bg-gray-900/50 border-gray-800">
         <CardHeader className="pb-3">
-          <CardTitle className="text-white text-lg">Run Auto-Scoring</CardTitle>
+          <CardTitle className="text-white text-lg flex items-center gap-2">
+            <RefreshCw className="w-5 h-5 text-cyan-400" />
+            Re-Run Auto-Scoring
+          </CardTitle>
+          <p className="text-gray-400 text-sm">Use this if a client has made changes and you need to refresh their automated scores.</p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-4">
-            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-              <SelectTrigger className="w-64 bg-gray-800 border-gray-700 text-white">
-                <SelectValue placeholder="Select a client" />
-              </SelectTrigger>
-              <SelectContent className="bg-gray-800 border-gray-700">
-                {clients.map((client: any) => (
-                  <SelectItem key={client.id} value={String(client.id)} className="text-white">
-                    {client.name} - {client.company}
-                  </SelectItem>
+          {audits.length === 0 ? (
+            <p className="text-gray-500 text-sm">No audits have been created yet. Create an audit from the Audits page to get started.</p>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="border-gray-800">
+                  <TableHead className="text-gray-400">Audit ID</TableHead>
+                  <TableHead className="text-gray-400">Target URL</TableHead>
+                  <TableHead className="text-gray-400">Status</TableHead>
+                  <TableHead className="text-gray-400">Created</TableHead>
+                  <TableHead className="text-gray-400">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {audits.slice(0, 10).map((audit: any) => (
+                  <TableRow key={audit.id} className="border-gray-800">
+                    <TableCell className="text-white font-mono">#{audit.id}</TableCell>
+                    <TableCell className="text-gray-300 max-w-xs truncate">{audit.targetUrl}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="capitalize">{audit.status}</Badge>
+                    </TableCell>
+                    <TableCell className="text-gray-400 text-sm">
+                      {new Date(audit.createdAt).toLocaleDateString()}
+                    </TableCell>
+                    <TableCell>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => rescoreAudit(audit.id)}
+                        disabled={isLoading && rescoreAuditId === audit.id}
+                        className="border-cyan-700 text-cyan-400 hover:bg-cyan-900/30"
+                        data-testid={`btn-rescore-${audit.id}`}
+                      >
+                        {isLoading && rescoreAuditId === audit.id ? (
+                          <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        ) : (
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                        )}
+                        Re-Score
+                      </Button>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </SelectContent>
-            </Select>
-            <Button 
-              onClick={runAutoScoring} 
-              disabled={!selectedClientId || isLoading}
-              className="bg-yellow-600 hover:bg-yellow-700"
-              data-testid="btn-run-auto-scoring"
-            >
-              {isLoading ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Zap className="w-4 h-4 mr-2" />
-              )}
-              Generate Auto-Scores
-            </Button>
-          </div>
+              </TableBody>
+            </Table>
+          )}
 
           {error && (
             <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-4 text-red-400">
@@ -7488,49 +7523,49 @@ function AutoScoringPanel() {
 
           {scoringData && (
             <div className="space-y-4 mt-4">
-              {/* Summary Cards */}
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                 <Card className="bg-gray-800/50 border-gray-700">
                   <CardContent className="pt-4">
                     <div className="text-2xl font-bold text-white">{scoringData.totalFeaturesScored}</div>
-                    <div className="text-sm text-gray-400">Features Scored</div>
+                    <div className="text-xs text-gray-400">Total Scored</div>
                   </CardContent>
                 </Card>
                 <Card className="bg-purple-900/30 border-purple-700/50">
                   <CardContent className="pt-4">
                     <div className="text-2xl font-bold text-purple-400">{scoringData.summary.shopifyScored}</div>
-                    <div className="text-sm text-gray-400">From Shopify</div>
+                    <div className="text-xs text-gray-400">Shopify</div>
                   </CardContent>
                 </Card>
                 <Card className="bg-blue-900/30 border-blue-700/50">
                   <CardContent className="pt-4">
                     <div className="text-2xl font-bold text-blue-400">{scoringData.summary.ga4Scored}</div>
-                    <div className="text-sm text-gray-400">From GA4</div>
+                    <div className="text-xs text-gray-400">GA4</div>
                   </CardContent>
                 </Card>
-                <Card className="bg-green-900/30 border-green-700/50">
+                <Card className="bg-amber-900/30 border-amber-700/50">
                   <CardContent className="pt-4">
-                    <div className="text-2xl font-bold text-green-400 capitalize">{scoringData.summary.avgConfidence}</div>
-                    <div className="text-sm text-gray-400">Avg Confidence</div>
+                    <div className="text-2xl font-bold text-amber-400">{scoringData.summary.lighthouseScored}</div>
+                    <div className="text-xs text-gray-400">Lighthouse</div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-teal-900/30 border-teal-700/50">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-teal-400">{scoringData.summary.builtWithScored}</div>
+                    <div className="text-xs text-gray-400">BuiltWith</div>
+                  </CardContent>
+                </Card>
+                <Card className="bg-pink-900/30 border-pink-700/50">
+                  <CardContent className="pt-4">
+                    <div className="text-2xl font-bold text-pink-400">{scoringData.summary.crawlScored}</div>
+                    <div className="text-xs text-gray-400">Crawler</div>
                   </CardContent>
                 </Card>
               </div>
 
-              {/* Connection Status */}
-              <div className="flex gap-4">
-                <Badge className={scoringData.shopifyConnected ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
-                  {scoringData.shopifyConnected ? "✓ Shopify Connected" : "✗ Shopify Not Connected"}
-                </Badge>
-                <Badge className={scoringData.ga4Connected ? "bg-green-500/20 text-green-400" : "bg-gray-500/20 text-gray-400"}>
-                  {scoringData.ga4Connected ? "✓ GA4 Connected" : "✗ GA4 Not Connected"}
-                </Badge>
-              </div>
-
-              {/* Detailed Scores Table */}
               {scoringData.scores.length > 0 && (
                 <Card className="bg-gray-800/50 border-gray-700">
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-white text-base">Individual Feature Scores</CardTitle>
+                    <CardTitle className="text-white text-base">Re-Scored Features</CardTitle>
                   </CardHeader>
                   <CardContent>
                     <Table>
@@ -7544,7 +7579,7 @@ function AutoScoringPanel() {
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {scoringData.scores.map((score: AutoScoreResult) => (
+                        {scoringData.scores.filter((s: AutoScoreResult) => s.autoScored).slice(0, 50).map((score: AutoScoreResult) => (
                           <TableRow key={score.featureId} className="border-gray-700">
                             <TableCell className="font-mono text-white">{score.featureId}</TableCell>
                             <TableCell>
@@ -7563,12 +7598,6 @@ function AutoScoringPanel() {
                     </Table>
                   </CardContent>
                 </Card>
-              )}
-
-              {scoringData.message && (
-                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-4 text-yellow-400">
-                  {scoringData.message}
-                </div>
               )}
             </div>
           )}
@@ -10260,7 +10289,7 @@ export default function AdminPage() {
     "code-review": "Review the automated detection code for each audit feature. Check logic, update scoring rules, and improve detection accuracy.",
     "master-config": "Configure all audit features across every sector. Set detection methods, scoring guidelines, and impact assessments for each feature.",
     coverage: "See how much of the audit is automated vs manual. Track coverage percentages by integration source and sector.",
-    "auto-scoring": "Run automated scoring for clients using their connected Shopify and GA4 data. Generates scores without manual review.",
+    "auto-scoring": "Auto-scoring runs automatically when you create an audit. All 5 integrations (Shopify, GA4, Lighthouse, BuiltWith, Crawler) generate scores in the background. Use this page to monitor status or re-run scores.",
     integrations: "Connect client stores to Shopify Admin API and Google Analytics 4. Required before auto-scoring can run.",
     "test-validator": "Test audit features against real URLs to verify detection accuracy. Run validation checks before deploying to live audits.",
     testing: "Test individual integration endpoints (Shopify, GA4, Lighthouse, etc.) against a URL to verify they return valid data.",
