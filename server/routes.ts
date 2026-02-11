@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications, masterFeatures, masterSectors } from "@shared/schema";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
@@ -1197,13 +1197,55 @@ export async function registerRoutes(
         }
       }
 
+      const autoScoredFeatureIds = new Set(report.scores.filter((s: any) => s.autoScored).map((s: any) => s.featureId));
+      try {
+        const allMasterFeatures = await db.query.masterFeatures.findMany({
+          where: eq(masterFeatures.isActive, 1),
+        });
+        const allMasterSectors = await db.query.masterSectors.findMany();
+        const sectorMap = new Map(allMasterSectors.map(s => [s.id, s]));
+        
+        const manualFindings = allMasterFeatures
+          .filter(mf => !autoScoredFeatureIds.has(mf.featureId))
+          .map(mf => {
+            const sector = sectorMap.get(mf.sectorId);
+            return {
+              auditId,
+              featureId: mf.featureId,
+              featureName: mf.name,
+              sector: sector?.name || 'Unknown',
+              sectorId: mf.sectorId,
+              passed: 0,
+              score: 0,
+              maxScore: mf.maxScore || 4,
+              impact: "medium" as const,
+              tier: mf.tier || "T3-HUMAN",
+              details: mf.definition || null,
+              evidence: null,
+              evidenceSource: null,
+              autoStatus: "manual_only" as const,
+              manualStatus: "needs_review" as const,
+              requiresHuman: 1,
+              aiConfidenceScore: 0,
+              aiConfidenceReason: "Requires manual review - not covered by auto-scoring integrations",
+            };
+          });
+
+        if (manualFindings.length > 0) {
+          await storage.createAuditFindings(manualFindings as any);
+          console.log(`[Auto-Score] Created ${manualFindings.length} manual review findings for audit ${auditId}`);
+        }
+      } catch (manualErr) {
+        console.error(`[Auto-Score] Failed to create manual findings:`, manualErr);
+      }
+
       const sources = [];
       if (report.shopifyConnected) sources.push(`Shopify(${report.summary.shopifyScored})`);
       if (report.ga4Connected) sources.push(`GA4(${report.summary.ga4Scored})`);
       if (report.lighthouseRan) sources.push(`Lighthouse(${report.summary.lighthouseScored})`);
       if (report.builtWithRan) sources.push(`BuiltWith(${report.summary.builtWithScored})`);
       if (report.crawlRan) sources.push(`Crawler(${report.summary.crawlScored})`);
-      console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} features scored via ${sources.join(', ')}`);
+      console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} auto-scored + manual review items created`);
 
       const currentAudit = await storage.getAudit(auditId);
       if (currentAudit && currentAudit.status !== 'completed' && currentAudit.status !== 'failed') {
@@ -1301,6 +1343,65 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/admin/audits/:id/populate-manual", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const audit = await storage.getAudit(id);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const existingFindings = await storage.getAuditFindings(id);
+      const existingFeatureIds = new Set(existingFindings.map(f => f.featureId));
+
+      const allMasterFeaturesData = await db.query.masterFeatures.findMany({
+        where: eq(masterFeatures.isActive, 1),
+      });
+      const allMasterSectorsData = await db.query.masterSectors.findMany();
+      const sectorMap = new Map(allMasterSectorsData.map(s => [s.id, s]));
+
+      const manualFindings = allMasterFeaturesData
+        .filter(mf => !existingFeatureIds.has(mf.featureId))
+        .map(mf => {
+          const sector = sectorMap.get(mf.sectorId);
+          return {
+            auditId: id,
+            featureId: mf.featureId,
+            featureName: mf.name,
+            sector: sector?.name || 'Unknown',
+            sectorId: mf.sectorId,
+            passed: 0,
+            score: 0,
+            maxScore: mf.maxScore || 4,
+            impact: "medium" as const,
+            tier: mf.tier || "T3-HUMAN",
+            details: mf.definition || null,
+            evidence: null,
+            evidenceSource: null,
+            autoStatus: "manual_only" as const,
+            manualStatus: "needs_review" as const,
+            requiresHuman: 1,
+            aiConfidenceScore: 0,
+            aiConfidenceReason: "Requires manual review - not covered by auto-scoring integrations",
+          };
+        });
+
+      if (manualFindings.length > 0) {
+        await storage.createAuditFindings(manualFindings as any);
+      }
+
+      res.json({ 
+        success: true, 
+        message: `Created ${manualFindings.length} manual review items`,
+        manualCount: manualFindings.length,
+        totalFeatures: existingFindings.length + manualFindings.length
+      });
+    } catch (error) {
+      console.error("Error populating manual features:", error);
+      res.status(500).json({ success: false, error: "Failed to populate manual features" });
+    }
+  });
+
   // Re-run auto-scoring for an existing audit
   app.post("/api/admin/audits/:id/rescore", requireAdmin, async (req, res) => {
     try {
@@ -1311,7 +1412,7 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Audit not found" });
       }
 
-      const report = await runAutoScoringForAudit(id, audit.clientId, audit.targetUrl);
+      const report = await runAutoScoringForAudit(id, audit.clientId, audit.targetUrl, audit.mode || 'standard');
       res.json({ success: true, message: "Auto-scoring re-run triggered", report });
     } catch (error) {
       console.error("Error re-running auto-scoring:", error);

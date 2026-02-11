@@ -1366,6 +1366,12 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
       return false;
     }
     return true;
+  }).sort((a, b) => {
+    const statusPriority: Record<string, number> = { needs_review: 0, pending: 1, in_review: 2, scanned: 3, rejected: 4, approved: 5 };
+    const aPriority = statusPriority[a.manualStatus] ?? 3;
+    const bPriority = statusPriority[b.manualStatus] ?? 3;
+    if (aPriority !== bPriority) return aPriority - bPriority;
+    return (a.sector || '').localeCompare(b.sector || '');
   });
   
   const accessIssues = findings.filter(f => SHARED_ACCESS_ISSUE_STATUSES.includes(f.autoStatus as AutoStatus));
@@ -1379,6 +1385,9 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
 
   const pendingFindings = findings.filter(f => f.manualStatus === "pending");
   const humanReviewFindings = findings.filter(f => f.requiresHuman && f.manualStatus === "pending");
+  const manualOnlyFindings = findings.filter(f => f.autoStatus === "manual_only");
+  const needsReviewFindings = findings.filter(f => f.manualStatus === "needs_review");
+  const autoScoredFindings = findings.filter(f => f.autoStatus === "detected" || f.autoStatus === "not_detected" || f.autoStatus === "partial");
   const approvedCount = findings.filter(f => f.manualStatus === "approved").length;
   const rejectedCount = findings.filter(f => f.manualStatus === "rejected").length;
 
@@ -1412,6 +1421,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
     dns_error: { text: "text-pink-400", bg: "bg-pink-500/20", label: "DNS Error" },
     error: { text: "text-red-400", bg: "bg-red-500/20", label: "Error" },
     skipped: { text: "text-slate-400", bg: "bg-slate-500/20", label: "Skipped" },
+    manual_only: { text: "text-orange-400", bg: "bg-orange-500/20", label: "Manual Only" },
   };
   
   const toggleSelection = (id: number) => {
@@ -1471,6 +1481,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
   const sectorStats = sectors.map(sector => {
     const sectorFindings = findings.filter(f => f.sector === sector);
     const reviewed = sectorFindings.filter(f => f.manualStatus === "approved" || f.manualStatus === "rejected").length;
+    const manualOnly = sectorFindings.filter(f => f.autoStatus === "manual_only").length;
+    const needsReview = sectorFindings.filter(f => f.manualStatus === "needs_review").length;
     return {
       sector,
       total: sectorFindings.length,
@@ -1478,9 +1490,11 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
       pending: sectorFindings.filter(f => f.manualStatus === "pending").length,
       passed: sectorFindings.filter(f => f.autoStatus === "detected").length,
       failed: sectorFindings.filter(f => f.autoStatus === "not_detected").length,
+      manualOnly,
+      needsReview,
       completion: sectorFindings.length > 0 ? Math.round((reviewed / sectorFindings.length) * 100) : 0
     };
-  }).sort((a, b) => a.completion - b.completion);
+  }).sort((a, b) => b.needsReview - a.needsReview || a.completion - b.completion);
 
   return (
     <div className="space-y-4">
@@ -1528,40 +1542,70 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
         <Card className="border-white/10 bg-gradient-to-br from-blue-500/10 to-blue-600/5">
           <CardContent className="p-4">
             <div className="text-2xl font-bold">{findings.length}</div>
-            <div className="text-xs text-muted-foreground">Total Items</div>
+            <div className="text-xs text-muted-foreground">Total Features</div>
           </CardContent>
         </Card>
         <Card className="border-white/10 bg-gradient-to-br from-green-500/10 to-green-600/5">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold text-green-400">{passedCount}</div>
-            <div className="text-xs text-muted-foreground">Passed (Auto)</div>
+            <div className="text-2xl font-bold text-green-400">{autoScoredFindings.length}</div>
+            <div className="text-xs text-muted-foreground">Auto-Scored</div>
           </CardContent>
         </Card>
-        <Card className="border-white/10 bg-gradient-to-br from-rose-500/10 to-rose-600/5">
+        <Card className={`border-white/10 ${needsReviewFindings.length > 0 ? 'bg-gradient-to-br from-orange-500/10 to-orange-600/5 border-orange-500/30 ring-1 ring-orange-500/20' : 'bg-gradient-to-br from-gray-500/10 to-gray-600/5'}`}
+          data-testid="card-manual-review-count"
+        >
           <CardContent className="p-4">
-            <div className="text-2xl font-bold text-rose-400">{failedCount}</div>
-            <div className="text-xs text-muted-foreground">Failed (Auto)</div>
-          </CardContent>
-        </Card>
-        <Card className="border-white/10 bg-gradient-to-br from-purple-500/10 to-purple-600/5">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-purple-400">{manualReviewRequired}</div>
-            <div className="text-xs text-muted-foreground">Manual Review Req</div>
-          </CardContent>
-        </Card>
-        <Card className="border-white/10 bg-gradient-to-br from-cyan-500/10 to-cyan-600/5">
-          <CardContent className="p-4">
-            <div className="text-2xl font-bold text-cyan-400">{withEvidence}</div>
-            <div className="text-xs text-muted-foreground">With Evidence</div>
+            <div className={`text-2xl font-bold ${needsReviewFindings.length > 0 ? 'text-orange-400' : 'text-gray-400'}`}>{needsReviewFindings.length}</div>
+            <div className="text-xs text-muted-foreground">Needs Manual Review</div>
           </CardContent>
         </Card>
         <Card className="border-white/10 bg-gradient-to-br from-emerald-500/10 to-emerald-600/5">
           <CardContent className="p-4">
-            <div className="text-2xl font-bold text-emerald-400">{completionPercent}%</div>
+            <div className="text-2xl font-bold text-emerald-400">{approvedCount}</div>
+            <div className="text-xs text-muted-foreground">Approved</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-rose-500/10 to-rose-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-rose-400">{rejectedCount}</div>
+            <div className="text-xs text-muted-foreground">Rejected</div>
+          </CardContent>
+        </Card>
+        <Card className="border-white/10 bg-gradient-to-br from-cyan-500/10 to-cyan-600/5">
+          <CardContent className="p-4">
+            <div className="text-2xl font-bold text-cyan-400">{completionPercent}%</div>
             <div className="text-xs text-muted-foreground">Review Complete</div>
           </CardContent>
         </Card>
       </div>
+      
+      {needsReviewFindings.length > 0 && (
+        <Card className="border-orange-500/30 bg-gradient-to-r from-orange-500/5 to-amber-500/5" data-testid="card-manual-review-banner">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-orange-500/20 rounded-lg">
+                  <AlertCircle className="w-5 h-5 text-orange-400" />
+                </div>
+                <div>
+                  <h3 className="font-medium text-orange-300">{needsReviewFindings.length} features need manual review</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {autoScoredFindings.length} features were auto-scored. The remaining {needsReviewFindings.length} require a human reviewer to score, add evidence, and approve.
+                  </p>
+                </div>
+              </div>
+              <Button 
+                size="sm" 
+                className="bg-orange-500/20 text-orange-300 border border-orange-500/30 hover:bg-orange-500/30"
+                onClick={() => { setFilterStatus("needs_review"); setFilterAutoStatus("all"); }}
+                data-testid="button-show-manual-review"
+              >
+                Show Manual Items
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
       
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card className={`border-white/10 ${incompleteEvidence > 0 ? 'bg-gradient-to-br from-amber-500/10 to-amber-600/5 border-amber-500/20' : 'bg-gradient-to-br from-green-500/10 to-green-600/5'}`}>
@@ -1703,10 +1747,11 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                   </div>
                   <span className="text-xs text-muted-foreground">{s.completion}%</span>
                 </div>
-                <div className="flex gap-1 mt-1 text-xs">
+                <div className="flex gap-1 mt-1 text-xs flex-wrap">
                   <span className="text-green-400">{s.passed}P</span>
                   <span className="text-rose-400">{s.failed}F</span>
-                  <span className="text-yellow-400">{s.pending}?</span>
+                  {s.needsReview > 0 && <span className="text-orange-400">{s.needsReview}M</span>}
+                  {s.pending > 0 && <span className="text-yellow-400">{s.pending}?</span>}
                 </div>
               </div>
             ))}
@@ -1764,6 +1809,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Results</SelectItem>
+              <SelectItem value="manual_only">Manual Only (No Auto-Score)</SelectItem>
               <SelectItem value="actual_results">Actual Results Only</SelectItem>
               <SelectItem value="access_issues">Access Issues Only</SelectItem>
               <SelectItem value="detected">Detected</SelectItem>
