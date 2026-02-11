@@ -3380,7 +3380,7 @@ function ClientsTable() {
       </div>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {data?.map((client) => (
+        {(Array.isArray(data) ? data : [])?.map((client) => (
           <Card key={client.id} className="border-white/10" data-testid={`card-client-${client.id}`}>
             <CardContent className="pt-6">
               <div className="flex justify-between items-start mb-4">
