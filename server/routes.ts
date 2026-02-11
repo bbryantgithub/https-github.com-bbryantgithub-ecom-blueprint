@@ -1109,9 +1109,9 @@ export async function registerRoutes(
   // AUDIT ENDPOINTS
   // ========================
 
-  async function runAutoScoringForAudit(auditId: number, clientId: number, targetUrl: string) {
+  async function runAutoScoringForAudit(auditId: number, clientId: number, targetUrl: string, mode: string = 'standard') {
     try {
-      console.log(`[Auto-Score] Starting automatic integration scoring for audit ${auditId}, client ${clientId}`);
+      console.log(`[Auto-Score] Starting ${mode} auto-scoring for audit ${auditId}, client ${clientId}`);
       
       let shopifyData: ShopifyAuditData | null = null;
       let ga4Client = null;
@@ -1158,7 +1158,14 @@ export async function registerRoutes(
         return;
       }
 
-      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, resolvedUrl);
+      const skipLighthouse = mode === 'quick';
+      const skipCrawler = mode === 'quick';
+      const skipBuiltWith = mode === 'quick';
+      const urlForScanning = (skipLighthouse && skipCrawler && skipBuiltWith) ? null : resolvedUrl;
+      
+      console.log(`[Auto-Score] Mode: ${mode} — Lighthouse: ${!skipLighthouse}, Crawler: ${!skipCrawler}, BuiltWith: ${!skipBuiltWith}`);
+
+      const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, urlForScanning);
       
       if (report.scores.length > 0) {
         const findings = report.scores
@@ -1197,6 +1204,21 @@ export async function registerRoutes(
       if (report.builtWithRan) sources.push(`BuiltWith(${report.summary.builtWithScored})`);
       if (report.crawlRan) sources.push(`Crawler(${report.summary.crawlScored})`);
       console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} features scored via ${sources.join(', ')}`);
+
+      const currentAudit = await storage.getAudit(auditId);
+      if (currentAudit && currentAudit.status !== 'completed' && currentAudit.status !== 'failed') {
+        await storage.updateAudit(auditId, {
+          status: "completed",
+          featuresChecked: report.totalFeaturesScored,
+          featuresPassed: report.scores.filter((s: any) => s.score >= 3).length,
+          issuesCritical: report.scores.filter((s: any) => s.score === 0).length,
+          issuesWarning: report.scores.filter((s: any) => s.score > 0 && s.score < 3).length,
+          finishedAt: new Date(),
+        });
+        console.log(`[Auto-Score] Audit ${auditId} status updated to completed`);
+      } else if (currentAudit) {
+        console.log(`[Auto-Score] Audit ${auditId} already ${currentAudit.status}, not overriding`);
+      }
       
       return report;
     } catch (error) {
@@ -1235,7 +1257,7 @@ export async function registerRoutes(
         console.error(`Background audit ${audit.id} failed:`, err);
       });
 
-      runAutoScoringForAudit(audit.id, clientId, targetUrl).catch(err => {
+      runAutoScoringForAudit(audit.id, clientId, targetUrl, validMode.data).catch(err => {
         console.error(`Background auto-scoring for audit ${audit.id} failed:`, err);
       });
 

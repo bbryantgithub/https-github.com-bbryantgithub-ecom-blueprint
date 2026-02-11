@@ -82,10 +82,23 @@ export async function runAudit(
     args.push("--deep");
   }
 
+  const TIMEOUT_MS = 5 * 60 * 1000;
   const pythonProcess = spawn("python3", args, {
     cwd: auditToolPath,
     env: { ...process.env }
   });
+
+  let timedOut = false;
+  const timeout = setTimeout(async () => {
+    timedOut = true;
+    console.warn(`Audit ${auditId} Python process timed out after ${TIMEOUT_MS / 1000}s, killing...`);
+    pythonProcess.kill('SIGKILL');
+    await storage.updateAudit(auditId, {
+      status: "failed",
+      errorMessage: `Python audit scanner timed out after ${TIMEOUT_MS / 1000}s`,
+      finishedAt: new Date(),
+    });
+  }, TIMEOUT_MS);
 
   let stdout = "";
   let stderr = "";
@@ -138,6 +151,7 @@ export async function runAudit(
   });
 
   pythonProcess.on("close", async (code) => {
+    clearTimeout(timeout);
     try {
       if (code !== 0) {
         await addProgressLog(`Audit failed with exit code ${code}`);
@@ -274,6 +288,7 @@ export async function runAudit(
   });
 
   pythonProcess.on("error", async (error) => {
+    clearTimeout(timeout);
     console.error(`Failed to start audit process for ${auditId}:`, error);
     await storage.updateAudit(auditId, {
       status: "failed",
