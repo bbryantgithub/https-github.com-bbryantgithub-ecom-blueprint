@@ -2330,6 +2330,8 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
   });
 
   app.post("/api/admin/clients/:clientId/code-uploads/file", requireAdmin, (req: any, res, next) => {
+    req.setTimeout(10 * 60 * 1000);
+    res.setTimeout(10 * 60 * 1000);
     codeUploadMulter.single("file")(req, res, (err: any) => {
       if (err) {
         if (err.code === "LIMIT_FILE_SIZE") {
