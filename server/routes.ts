@@ -1441,6 +1441,9 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Audit not found" });
       }
 
+      await db.delete(auditFindings).where(eq(auditFindings.auditId, id));
+      console.log(`[Rescore] Cleared existing findings for audit ${id}`);
+
       const report = await runAutoScoringForAudit(id, audit.clientId, audit.targetUrl, audit.mode || 'standard');
       res.json({ success: true, message: "Auto-scoring re-run triggered", report });
     } catch (error) {
