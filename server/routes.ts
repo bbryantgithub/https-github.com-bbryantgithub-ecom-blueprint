@@ -13,6 +13,10 @@ import { runAudit, runValidationScan } from "./audit-runner";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import https from "https";
 import http from "http";
+import multer from "multer";
+import path from "path";
+import fs from "fs";
+import { createHash } from "crypto";
 import { analyzeCodeDirectory, analyzeCodeContent, type AnalysisResult, type CodeFinding } from "./code-analyzer";
 import passport from "passport";
 import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconnectGoogleOAuth } from "./oauth";
@@ -2300,6 +2304,99 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
+  // File upload endpoint for theme .zip files
+  const uploadsDir = path.join(process.cwd(), "uploads", "code");
+  if (!fs.existsSync(uploadsDir)) {
+    fs.mkdirSync(uploadsDir, { recursive: true });
+  }
+  const codeUploadStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, uploadsDir),
+    filename: (_req, file, cb) => {
+      const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+      cb(null, uniqueSuffix + "-" + file.originalname);
+    }
+  });
+  const codeUploadMulter = multer({
+    storage: codeUploadStorage,
+    limits: { fileSize: 100 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      if ([".zip"].includes(ext)) {
+        cb(null, true);
+      } else {
+        cb(new Error("Only .zip files are allowed"));
+      }
+    }
+  });
+
+  app.post("/api/admin/clients/:clientId/code-uploads/file", requireAdmin, codeUploadMulter.single("file"), async (req: any, res) => {
+    try {
+      const clientId = parseInt(req.params.clientId);
+      const file = req.file;
+      if (!file) {
+        return res.status(400).json({ success: false, error: "No file uploaded" });
+      }
+
+      const fileBuffer = fs.readFileSync(file.path);
+      const fileHash = createHash("sha256").update(fileBuffer).digest("hex");
+
+      const extractDir = path.join(uploadsDir, "extracted", `${clientId}-${Date.now()}`);
+      fs.mkdirSync(extractDir, { recursive: true });
+
+      const { execSync } = await import("child_process");
+      try {
+        execSync(`unzip -o -q "${file.path}" -d "${extractDir}"`, { timeout: 60000 });
+      } catch (unzipError) {
+        console.error("Unzip error:", unzipError);
+        return res.status(400).json({ success: false, error: "Failed to extract .zip file. Please ensure it is a valid archive." });
+      }
+
+      let fileCount = 0;
+      let totalLines = 0;
+      const countFiles = (dir: string) => {
+        const entries = fs.readdirSync(dir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.isDirectory()) {
+            if (!entry.name.startsWith(".") && entry.name !== "node_modules") {
+              countFiles(path.join(dir, entry.name));
+            }
+          } else {
+            fileCount++;
+            try {
+              const content = fs.readFileSync(path.join(dir, entry.name), "utf-8");
+              totalLines += content.split("\n").length;
+            } catch {}
+          }
+        }
+      };
+      countFiles(extractDir);
+
+      const codeType = req.body?.codeType || "theme";
+      const platform = req.body?.platform || "shopify";
+      const notes = req.body?.notes || "";
+
+      const [upload] = await db.insert(clientCodeUploads).values({
+        clientId,
+        fileName: file.originalname,
+        fileSize: file.size,
+        fileHash,
+        storagePath: file.path,
+        extractedPath: extractDir,
+        codeType,
+        platform,
+        uploadedBy: req.session.userId,
+        notes,
+        fileCount,
+        totalLines,
+      }).returning();
+
+      res.json({ success: true, upload });
+    } catch (error) {
+      console.error("Error uploading code file:", error);
+      res.status(500).json({ success: false, error: "Failed to upload file" });
+    }
+  });
+
   // Analyze uploaded code
   app.post("/api/admin/code-uploads/:uploadId/analyze", requireAdmin, async (req, res) => {
     try {
@@ -2315,12 +2412,12 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         .set({ status: "analyzing" })
         .where(eq(clientCodeUploads.id, uploadId));
       
-      // Run code analysis on the uploaded directory
+      // Run code analysis on the extracted directory
       let analysisResult: AnalysisResult | null = null;
       try {
-        if (upload.storagePath) {
-          // Analyze the code from object storage directory
-          analysisResult = await analyzeCodeDirectory(upload.storagePath);
+        const analyzePath = upload.extractedPath || upload.storagePath;
+        if (analyzePath) {
+          analysisResult = await analyzeCodeDirectory(analyzePath);
         }
       } catch (analyzeError) {
         console.error("Code analysis error:", analyzeError);
@@ -2347,19 +2444,19 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
           });
         }
         
-        // Store quality scores
+        // Store quality scores (round to integers for DB)
         await db.insert(codeQualityScores).values({
           clientId: upload.clientId,
           uploadId: uploadId,
-          securityScore: analysisResult.scores.security,
-          performanceScore: analysisResult.scores.performance,
-          accessibilityScore: analysisResult.scores.accessibility,
-          maintainabilityScore: analysisResult.scores.maintainability,
-          bestPracticesScore: analysisResult.scores.bestPractices,
-          overallScore: analysisResult.scores.overall,
-          analyzedFiles: analysisResult.analyzedFiles,
-          techStack: analysisResult.techStack,
-          platform: analysisResult.platform,
+          scopeType: "overall",
+          securityScore: Math.round(analysisResult.scores.security),
+          performanceScore: Math.round(analysisResult.scores.performance),
+          accessibilityScore: Math.round(analysisResult.scores.accessibility),
+          maintainabilityScore: Math.round(analysisResult.scores.maintainability),
+          bestPracticesScore: Math.round(analysisResult.scores.bestPractices),
+          overallScore: Math.round(analysisResult.scores.overall),
+          totalIssues: analysisResult.findings.length,
+          linesOfCode: upload.totalLines || 0,
         });
       }
       

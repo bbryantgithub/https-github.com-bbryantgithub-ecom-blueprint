@@ -7303,9 +7303,16 @@ function ReviewersPanel() {
 type CodeUpload = {
   id: number;
   clientId: number;
-  originalFilename: string;
+  fileName: string;
+  originalFilename?: string;
+  fileSize: number | null;
+  fileCount: number | null;
+  totalLines: number | null;
   storagePath: string | null;
+  extractedPath: string | null;
   status: string;
+  codeType: string | null;
+  platform: string | null;
   analyzedAt: string | null;
   metadata: Record<string, unknown> | null;
   createdAt: string;
@@ -8336,6 +8343,36 @@ function CodeReviewPanel() {
     }
   });
 
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const uploadFileMutation = useMutation({
+    mutationFn: async (file: File) => {
+      setUploading(true);
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("codeType", "theme");
+      formData.append("platform", "shopify");
+      const res = await fetch(`/api/admin/clients/${selectedClientId}/code-uploads/file`, {
+        method: "POST",
+        credentials: "include",
+        body: formData
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || "Failed to upload file");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setUploading(false);
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/clients", selectedClientId, "code-uploads"] });
+    },
+    onError: () => {
+      setUploading(false);
+    }
+  });
+
   const updateFindingMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: string }) => {
       const res = await fetch(`/api/admin/code-review/findings/${id}`, {
@@ -8663,7 +8700,7 @@ function CodeReviewPanel() {
                   <SelectItem value="all">All uploads</SelectItem>
                   {uploads.map((u: CodeUpload) => (
                     <SelectItem key={u.id} value={u.id.toString()}>
-                      {u.originalFilename} ({u.status})
+                      {u.fileName} ({u.status})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -8723,9 +8760,43 @@ function CodeReviewPanel() {
             <CardHeader>
               <CardTitle className="text-lg flex items-center justify-between">
                 <span>Code Uploads</span>
+                <div>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    accept=".zip"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        uploadFileMutation.mutate(file);
+                        e.target.value = "";
+                      }
+                    }}
+                    data-testid="input-file-upload"
+                  />
+                  <Button 
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={uploading}
+                    data-testid="btn-upload-theme"
+                  >
+                    {uploading ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <Plus className="w-4 h-4 mr-2" />
+                    )}
+                    {uploading ? "Uploading..." : "Upload Theme .zip"}
+                  </Button>
+                </div>
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {uploadFileMutation.isError && (
+                <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">
+                  {uploadFileMutation.error?.message || "Upload failed. Please try again."}
+                </div>
+              )}
               {uploadsLoading ? (
                 <div className="flex justify-center py-4">
                   <Loader2 className="w-6 h-6 animate-spin" />
@@ -8746,14 +8817,18 @@ function CodeReviewPanel() {
                       <div className="flex items-center gap-3">
                         <FileText className="w-5 h-5 text-muted-foreground" />
                         <div>
-                          <div className="font-medium">{upload.originalFilename}</div>
-                          <div className="text-xs text-muted-foreground">
-                            Uploaded {new Date(upload.createdAt).toLocaleDateString()}
+                          <div className="font-medium">{upload.fileName}</div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-2">
+                            <span>Uploaded {new Date(upload.createdAt).toLocaleDateString()}</span>
+                            {upload.fileSize && <span>({(upload.fileSize / 1024 / 1024).toFixed(1)} MB)</span>}
+                            {upload.fileCount != null && upload.fileCount > 0 && <span>{upload.fileCount} files</span>}
+                            {upload.totalLines != null && upload.totalLines > 0 && <span>{upload.totalLines.toLocaleString()} lines</span>}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant={upload.status === "completed" ? "default" : upload.status === "analyzing" ? "secondary" : "outline"}>
+                        {upload.codeType && <Badge variant="outline">{upload.codeType}</Badge>}
+                        <Badge variant={upload.status === "completed" ? "default" : upload.status === "analyzing" ? "secondary" : upload.status === "failed" ? "destructive" : "outline"}>
                           {upload.status}
                         </Badge>
                         {upload.status === "pending" && (

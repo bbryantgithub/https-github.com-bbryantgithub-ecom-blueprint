@@ -4,7 +4,7 @@ hidden = [".config", ".git", "generated-icon.png", "node_modules", "dist"]
 
 [nix]
 channel = "stable-24_05"
-packages = ["alsa-lib", "at-spi2-atk", "chromium", "freetype", "gitFull", "lcms2", "libdrm", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "mesa", "nss", "openjpeg", "playwright-driver", "tcl", "tk", "unzip", "xcodebuild", "xorg.libxcb", "zlib"]
+packages = ["alsa-lib", "at-spi2-atk", "chromium", "freetype", "gitFull", "lcms2", "libdrm", "libimagequant", "libjpeg", "libtiff", "libwebp", "libxcrypt", "mesa", "nss", "openjpeg", "playwright-driver", "tcl", "tk", "unzip", "xcodebuild", "xorg.libxcb", "zlib", "zip"]
 
 [deployment]
 deploymentTarget = "autoscale"
