@@ -1941,7 +1941,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                   </th>
                   <th className="text-left p-3 font-medium">Test</th>
                   <th className="text-left p-3 font-medium text-center">Status</th>
-                  <th className="text-left p-3 font-medium">Result</th>
+                  <th className="text-left p-3 font-medium">Score</th>
                   <th className="text-left p-3 font-medium">Evidence</th>
                   <th className="text-left p-3 font-medium">Sector</th>
                   <th className="text-left p-3 font-medium">Source</th>
@@ -1989,19 +1989,15 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                     </td>
                     <td className="p-3">
                       {isTested ? (
-                        <div className="flex flex-col gap-1">
-                          <Badge className={`${isPassed ? 'bg-green-500/20 text-green-400' : 'bg-rose-500/20 text-rose-400'} text-sm font-bold w-fit`}>
-                            {isPassed ? 'PASS' : 'FAIL'}
-                          </Badge>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-lg">{finding.score}/{finding.maxScore}</span>
-                            <div className="w-16 h-2 bg-white/10 rounded-full overflow-hidden">
-                              <div 
-                                className={`h-full rounded-full ${finding.score >= finding.maxScore * 0.7 ? 'bg-green-400' : finding.score >= finding.maxScore * 0.4 ? 'bg-yellow-400' : 'bg-rose-400'}`}
-                                style={{ width: `${(finding.score / finding.maxScore) * 100}%` }}
-                              />
-                            </div>
-                          </div>
+                        <div className="flex items-center gap-2">
+                          <span className={`font-bold text-xl tabular-nums ${
+                            finding.score === 4 ? 'text-green-400' :
+                            finding.score === 3 ? 'text-emerald-400' :
+                            finding.score === 2 ? 'text-yellow-400' :
+                            finding.score === 1 ? 'text-orange-400' :
+                            'text-rose-400'
+                          }`}>{finding.score}</span>
+                          <span className="text-muted-foreground text-sm">/ {finding.maxScore}</span>
                         </div>
                       ) : (
                         <span className="text-muted-foreground text-sm">-</span>
