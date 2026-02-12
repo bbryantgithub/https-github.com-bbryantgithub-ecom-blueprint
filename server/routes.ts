@@ -1167,29 +1167,40 @@ export async function registerRoutes(
 
       const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, urlForScanning);
       
+      const allMasterFeatures = await db.query.masterFeatures.findMany({
+        where: eq(masterFeatures.isActive, 1),
+      });
+      const allMasterSectors = await db.query.masterSectors.findMany();
+      const sectorMap = new Map(allMasterSectors.map(s => [s.id, s]));
+      const masterFeatureMap = new Map(allMasterFeatures.map(mf => [mf.featureId, mf]));
+
       if (report.scores.length > 0) {
         const findings = report.scores
           .filter(s => s.autoScored)
-          .map(s => ({
-            auditId,
-            featureId: s.featureId,
-            featureName: s.featureId,
-            sector: s.source,
-            sectorId: 0,
-            passed: s.score >= 3 ? 1 : 0,
-            score: s.score,
-            maxScore: s.maxScore,
-            impact: "medium" as const,
-            tier: "T1-AUTO" as const,
-            details: s.evidence,
-            evidence: s.rawData ? JSON.stringify(s.rawData) : s.evidence,
-            evidenceSource: "api_response" as const,
-            autoStatus: "detected" as const,
-            manualStatus: "pending" as const,
-            requiresHuman: 0,
-            aiConfidenceScore: s.confidence === 'high' ? 90 : s.confidence === 'medium' ? 70 : 40,
-            aiConfidenceReason: `Auto-scored via ${s.source} integration with ${s.confidence} confidence`,
-          }));
+          .map(s => {
+            const mf = masterFeatureMap.get(s.featureId);
+            const sector = mf ? sectorMap.get(mf.sectorId) : null;
+            return {
+              auditId,
+              featureId: s.featureId,
+              featureName: mf?.name || s.featureId,
+              sector: sector?.name || 'Unknown',
+              sectorId: mf?.sectorId || 0,
+              passed: s.score >= 3 ? 1 : 0,
+              score: s.score,
+              maxScore: s.maxScore,
+              impact: "medium" as const,
+              tier: mf?.tier || "T1-AUTO",
+              details: s.evidence,
+              evidence: s.rawData ? JSON.stringify(s.rawData) : s.evidence,
+              evidenceSource: "api_response" as const,
+              autoStatus: "detected" as const,
+              manualStatus: "pending" as const,
+              requiresHuman: 0,
+              aiConfidenceScore: s.confidence === 'high' ? 90 : s.confidence === 'medium' ? 70 : 40,
+              aiConfidenceReason: `Auto-scored via ${s.source} integration with ${s.confidence} confidence`,
+            };
+          });
 
         if (findings.length > 0) {
           await storage.createAuditFindings(findings as any);
@@ -1199,11 +1210,6 @@ export async function registerRoutes(
 
       const autoScoredFeatureIds = new Set(report.scores.filter((s: any) => s.autoScored).map((s: any) => s.featureId));
       try {
-        const allMasterFeatures = await db.query.masterFeatures.findMany({
-          where: eq(masterFeatures.isActive, 1),
-        });
-        const allMasterSectors = await db.query.masterSectors.findMany();
-        const sectorMap = new Map(allMasterSectors.map(s => [s.id, s]));
         
         const manualFindings = allMasterFeatures
           .filter(mf => !autoScoredFeatureIds.has(mf.featureId))
@@ -1247,20 +1253,28 @@ export async function registerRoutes(
       if (report.crawlRan) sources.push(`Crawler(${report.summary.crawlScored})`);
       console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} auto-scored + manual review items created`);
 
+      const totalScored = report.scores.filter((s: any) => s.autoScored).length;
+      const totalPassed = report.scores.filter((s: any) => s.autoScored && s.score >= 3).length;
+      const totalCritical = report.scores.filter((s: any) => s.autoScored && s.score === 0).length;
+      const totalWarnings = report.scores.filter((s: any) => s.autoScored && s.score > 0 && s.score < 3).length;
+      const overallScore = totalScored > 0 ? Math.round((totalPassed / totalScored) * 100) : 0;
+      const grade = overallScore >= 90 ? 'A+' : overallScore >= 80 ? 'A' : overallScore >= 70 ? 'B+' : overallScore >= 60 ? 'B' : overallScore >= 50 ? 'C+' : overallScore >= 40 ? 'C' : overallScore >= 30 ? 'D+' : overallScore >= 20 ? 'D' : 'F';
+
       const currentAudit = await storage.getAudit(auditId);
+      const updateData: any = {
+        featuresChecked: totalScored,
+        featuresPassed: totalPassed,
+        issuesCritical: totalCritical,
+        issuesWarning: totalWarnings,
+        overallScore,
+        grade,
+      };
       if (currentAudit && currentAudit.status !== 'completed' && currentAudit.status !== 'failed') {
-        await storage.updateAudit(auditId, {
-          status: "completed",
-          featuresChecked: report.totalFeaturesScored,
-          featuresPassed: report.scores.filter((s: any) => s.score >= 3).length,
-          issuesCritical: report.scores.filter((s: any) => s.score === 0).length,
-          issuesWarning: report.scores.filter((s: any) => s.score > 0 && s.score < 3).length,
-          finishedAt: new Date(),
-        });
-        console.log(`[Auto-Score] Audit ${auditId} status updated to completed`);
-      } else if (currentAudit) {
-        console.log(`[Auto-Score] Audit ${auditId} already ${currentAudit.status}, not overriding`);
+        updateData.status = "completed";
+        updateData.finishedAt = new Date();
       }
+      await storage.updateAudit(auditId, updateData);
+      console.log(`[Auto-Score] Audit ${auditId} updated: score=${overallScore}%, grade=${grade}, ${totalPassed}/${totalScored} passed`);
       
       return report;
     } catch (error) {
