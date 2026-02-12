@@ -4280,16 +4280,23 @@ function AuditsTable() {
                   <td className="p-3">
                     {audit.status === "completed" ? (
                       <div className="flex gap-2 text-sm">
-                        {audit.issuesCritical !== null && audit.issuesCritical > 0 && (
-                          <span className="text-rose-400">{audit.issuesCritical} critical</span>
-                        )}
-                        {audit.issuesWarning !== null && audit.issuesWarning > 0 && (
-                          <span className="text-yellow-400">{audit.issuesWarning} warnings</span>
-                        )}
-                        {(audit.issuesCritical === 0 || audit.issuesCritical === null) &&
-                          (audit.issuesWarning === 0 || audit.issuesWarning === null) && (
-                            <span className="text-green-400">None</span>
-                          )}
+                        {(() => {
+                          const failed = (audit.featuresChecked || 0) - (audit.featuresPassed || 0);
+                          const hasCritical = audit.issuesCritical !== null && audit.issuesCritical > 0;
+                          const hasWarning = audit.issuesWarning !== null && audit.issuesWarning > 0;
+                          if (hasCritical || hasWarning) {
+                            return (
+                              <>
+                                {hasCritical && <span className="text-rose-400">{audit.issuesCritical} critical</span>}
+                                {hasWarning && <span className="text-yellow-400">{audit.issuesWarning} warnings</span>}
+                              </>
+                            );
+                          }
+                          if (failed > 0) {
+                            return <span className="text-rose-400">{failed} failed</span>;
+                          }
+                          return <span className="text-green-400">None</span>;
+                        })()}
                       </div>
                     ) : (
                       <span className="text-muted-foreground">-</span>
