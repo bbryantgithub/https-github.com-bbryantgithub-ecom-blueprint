@@ -184,6 +184,7 @@ type AuditFinding = {
   details: string | null;
   evidence: string | null;
   evidenceSource: EvidenceSource | null;
+  integrationSource: string | null;
   screenshotPath: string | null;
   recommendation: string | null;
   detectedTools: string[];
@@ -1943,6 +1944,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                   <th className="text-left p-3 font-medium">Result</th>
                   <th className="text-left p-3 font-medium">Evidence</th>
                   <th className="text-left p-3 font-medium">Sector</th>
+                  <th className="text-left p-3 font-medium">Source</th>
                   <th className="text-left p-3 font-medium">Actions</th>
                 </tr>
               </thead>
@@ -2010,6 +2012,31 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                     </td>
                     <td className="p-3">
                       <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
+                    </td>
+                    <td className="p-3">
+                      {finding.integrationSource ? (
+                        <Badge variant="outline" className={`text-xs ${
+                          finding.integrationSource === 'shopify' ? 'border-green-500/50 text-green-400' :
+                          finding.integrationSource === 'ga4' ? 'border-blue-500/50 text-blue-400' :
+                          finding.integrationSource === 'lighthouse' ? 'border-orange-500/50 text-orange-400' :
+                          finding.integrationSource === 'builtwith' ? 'border-purple-500/50 text-purple-400' :
+                          finding.integrationSource === 'frontend_crawl' ? 'border-cyan-500/50 text-cyan-400' :
+                          finding.integrationSource === 'combined' ? 'border-yellow-500/50 text-yellow-400' :
+                          finding.integrationSource === 'manual' ? 'border-gray-500/50 text-gray-400' :
+                          'border-white/20 text-muted-foreground'
+                        }`}>
+                          {finding.integrationSource === 'frontend_crawl' ? 'Crawl' :
+                           finding.integrationSource === 'ga4' ? 'GA4' :
+                           finding.integrationSource === 'shopify' ? 'Shopify' :
+                           finding.integrationSource === 'lighthouse' ? 'Lighthouse' :
+                           finding.integrationSource === 'builtwith' ? 'BuiltWith' :
+                           finding.integrationSource === 'combined' ? 'Combined' :
+                           finding.integrationSource === 'manual' ? 'Manual' :
+                           finding.integrationSource}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground text-xs">-</span>
+                      )}
                     </td>
                     <td className="p-3">
                       <div className="flex items-center gap-1">
@@ -2194,6 +2221,20 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       <span className="text-muted-foreground text-sm">{finding.featureId}</span>
                     </div>
                     <div className="flex items-center gap-2">
+                      {finding.integrationSource && finding.integrationSource !== 'manual' && (
+                        <Badge variant="outline" className={`text-xs ${
+                          finding.integrationSource === 'shopify' ? 'border-green-500/50 text-green-400' :
+                          finding.integrationSource === 'ga4' ? 'border-blue-500/50 text-blue-400' :
+                          finding.integrationSource === 'lighthouse' ? 'border-orange-500/50 text-orange-400' :
+                          finding.integrationSource === 'builtwith' ? 'border-purple-500/50 text-purple-400' :
+                          finding.integrationSource === 'frontend_crawl' ? 'border-cyan-500/50 text-cyan-400' :
+                          'border-yellow-500/50 text-yellow-400'
+                        }`}>
+                          {finding.integrationSource === 'frontend_crawl' ? 'Crawl' :
+                           finding.integrationSource === 'ga4' ? 'GA4' :
+                           finding.integrationSource.charAt(0).toUpperCase() + finding.integrationSource.slice(1)}
+                        </Badge>
+                      )}
                       <span className={`text-sm ${autoStatusColors[finding.autoStatus]}`}>
                         {finding.autoStatus}
                       </span>

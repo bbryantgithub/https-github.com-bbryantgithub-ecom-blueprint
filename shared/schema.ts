@@ -329,6 +329,7 @@ export const auditFindings = pgTable("audit_findings", {
   details: text("details"),
   evidence: text("evidence"),
   evidenceSource: text("evidence_source").$type<EvidenceSource>().default("dom_detection"),
+  integrationSource: text("integration_source"),
   screenshotPath: text("screenshot_path"),
   recommendation: text("recommendation"),
   detectedTools: jsonb("detected_tools").$type<string[]>(),
