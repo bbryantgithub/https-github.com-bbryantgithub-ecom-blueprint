@@ -8272,13 +8272,16 @@ function CodeReviewPanel() {
   const queryClient = useQueryClient();
   const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [selectedUploadId, setSelectedUploadId] = useState<number | null>(null);
+  const [showDocs, setShowDocs] = useState(false);
+  const [activeDocTab, setActiveDocTab] = useState("overview");
 
-  const { data: clientsData } = useQuery({
+  const { data: clientsList } = useQuery({
     queryKey: ["/api/admin/clients"],
     queryFn: async () => {
       const res = await fetch("/api/admin/clients", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch clients");
-      return res.json();
+      const data = await res.json();
+      return data.clients as Client[];
     }
   });
 
@@ -8349,7 +8352,7 @@ function CodeReviewPanel() {
     }
   });
 
-  const clients = clientsData?.clients || [];
+  const clients = clientsList || [];
   const uploads: CodeUpload[] = uploadsData?.uploads || [];
   const findings: CodeFinding[] = findingsData?.findings || [];
   const scores: CodeQualityScore[] = scoresData?.scores || [];
@@ -8366,60 +8369,309 @@ function CodeReviewPanel() {
     info: "bg-gray-500"
   };
 
-  const statusColors: Record<string, string> = {
-    open: "bg-red-500",
-    acknowledged: "bg-yellow-500",
-    in_progress: "bg-blue-500",
-    fixed: "bg-green-500",
-    wont_fix: "bg-gray-500"
-  };
+  const codeAuditCategories = [
+    {
+      name: "Theme Code (Liquid)",
+      icon: "🎨",
+      items: [
+        "Template structure and section architecture",
+        "Liquid tag usage and performance (avoid complex nested loops)",
+        "Schema settings and block definitions",
+        "Deprecated API usage and Dawn theme compatibility",
+        "Section rendering and lazy loading patterns",
+        "Metafield integration and dynamic sources"
+      ]
+    },
+    {
+      name: "JavaScript",
+      icon: "⚡",
+      items: [
+        "Third-party script loading and impact on Core Web Vitals",
+        "Event listener management and memory leaks",
+        "Async/defer patterns for non-critical scripts",
+        "Error handling and fallback mechanisms",
+        "Bundle size and code splitting opportunities",
+        "DOM manipulation efficiency"
+      ]
+    },
+    {
+      name: "CSS & Styling",
+      icon: "🎯",
+      items: [
+        "Critical CSS and render-blocking stylesheets",
+        "Unused CSS detection and tree-shaking",
+        "Responsive design and mobile-first patterns",
+        "CSS custom properties and theming consistency",
+        "Animation performance (GPU-accelerated transforms)",
+        "Font loading strategy (preload, font-display)"
+      ]
+    },
+    {
+      name: "App Integrations",
+      icon: "🔌",
+      items: [
+        "Installed app code injection quality",
+        "App conflict detection (duplicate functionality)",
+        "Script tag bloat from inactive or trial apps",
+        "App-injected CSS overrides and specificity issues",
+        "Third-party widget performance impact",
+        "App API call efficiency and caching"
+      ]
+    },
+    {
+      name: "Security",
+      icon: "🔒",
+      items: [
+        "Content Security Policy (CSP) headers",
+        "Cross-site scripting (XSS) vulnerability patterns",
+        "Exposed API keys or credentials in theme code",
+        "HTTPS mixed content issues",
+        "Input sanitisation in custom forms",
+        "Third-party script integrity (SRI hashes)"
+      ]
+    },
+    {
+      name: "Performance",
+      icon: "🚀",
+      items: [
+        "Image optimisation (WebP/AVIF, lazy loading, srcset)",
+        "Preconnect and DNS prefetch for external domains",
+        "JavaScript execution timeline and main thread blocking",
+        "Shopify CDN utilisation and caching headers",
+        "Render-blocking resource elimination",
+        "Largest Contentful Paint (LCP) optimisation"
+      ]
+    }
+  ];
+
+  const scoringScale = [
+    { score: 0, label: "Not Implemented", color: "text-red-500", desc: "Required practice is completely absent" },
+    { score: 1, label: "Critical Issues", color: "text-red-400", desc: "Implementation exists but has severe problems" },
+    { score: 2, label: "Needs Improvement", color: "text-yellow-500", desc: "Partial implementation with notable gaps" },
+    { score: 3, label: "Good Practice", color: "text-green-400", desc: "Solid implementation following standards" },
+    { score: 4, label: "Best Practice", color: "text-green-500", desc: "Exemplary implementation exceeding standards" }
+  ];
 
   return (
     <div className="space-y-6" data-testid="code-review-panel">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold flex items-center gap-2">
-          <Code className="w-6 h-6" />
-          Code Review
-        </h2>
+        <div>
+          <h2 className="text-2xl font-bold flex items-center gap-2">
+            <Code className="w-6 h-6" />
+            Code Quality Add-on
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Separate from the main 547-feature audit. Analyses the client's Shopify theme code, custom JavaScript, CSS, and app integrations.
+          </p>
+        </div>
+        <Button 
+          variant="outline" 
+          size="sm"
+          onClick={() => setShowDocs(!showDocs)}
+          data-testid="btn-toggle-docs"
+        >
+          <BookOpen className="w-4 h-4 mr-2" />
+          {showDocs ? "Hide" : "Show"} Documentation
+        </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <Label>Select Client</Label>
-          <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-            <SelectTrigger data-testid="select-client">
-              <SelectValue placeholder="Choose a client..." />
-            </SelectTrigger>
-            <SelectContent>
-              {clients.map((c: { id: number; name: string; company: string }) => (
-                <SelectItem key={c.id} value={c.id.toString()}>
-                  {c.company || c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div>
-          <Label>Code Upload</Label>
-          <Select 
-            value={selectedUploadId?.toString() || "all"} 
-            onValueChange={(v) => setSelectedUploadId(v === "all" ? null : parseInt(v))}
-            disabled={!selectedClientId}
-          >
-            <SelectTrigger data-testid="select-upload">
-              <SelectValue placeholder="All uploads" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All uploads</SelectItem>
-              {uploads.map((u: CodeUpload) => (
-                <SelectItem key={u.id} value={u.id.toString()}>
-                  {u.originalFilename} ({u.status})
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      {showDocs && (
+        <Card className="border-cyan-500/30 bg-cyan-950/10">
+          <CardContent className="pt-6">
+            <Tabs value={activeDocTab} onValueChange={setActiveDocTab}>
+              <TabsList className="grid grid-cols-4 mb-4">
+                <TabsTrigger value="overview">Overview</TabsTrigger>
+                <TabsTrigger value="what">What We Audit</TabsTrigger>
+                <TabsTrigger value="how">How It Works</TabsTrigger>
+                <TabsTrigger value="results">Results & Scoring</TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="overview" className="space-y-4">
+                <div className="space-y-3">
+                  <h3 className="text-lg font-semibold">Code Quality Add-on Service</h3>
+                  <p className="text-sm text-muted-foreground">
+                    The Code Quality audit is a <span className="text-white font-medium">separate add-on service</span> that goes beyond the standard 547-feature e-commerce audit. While the main audit evaluates the store's front-end experience, integrations, and business practices, the Code Quality add-on dives into the actual source code powering the store.
+                  </p>
+                  <div className="grid grid-cols-2 gap-4 mt-4">
+                    <div className="p-3 bg-card/50 rounded-lg border border-white/5">
+                      <div className="text-sm font-medium text-cyan-400 mb-1">Main Audit (547 Features)</div>
+                      <div className="text-xs text-muted-foreground">Store experience, UX, SEO, accessibility, marketing, conversions, trust signals across 32 sectors</div>
+                    </div>
+                    <div className="p-3 bg-card/50 rounded-lg border border-cyan-500/20">
+                      <div className="text-sm font-medium text-cyan-400 mb-1">Code Quality Add-on</div>
+                      <div className="text-xs text-muted-foreground">Theme Liquid code, JavaScript, CSS, app integrations, security vulnerabilities, performance bottlenecks</div>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="what" className="space-y-4">
+                <h3 className="text-lg font-semibold mb-3">What Code Gets Audited</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  {codeAuditCategories.map((cat) => (
+                    <div key={cat.name} className="p-4 bg-card/50 rounded-lg border border-white/5">
+                      <div className="font-medium mb-2 flex items-center gap-2">
+                        <span>{cat.icon}</span>
+                        {cat.name}
+                      </div>
+                      <ul className="space-y-1">
+                        {cat.items.map((item, i) => (
+                          <li key={i} className="text-xs text-muted-foreground flex items-start gap-1.5">
+                            <span className="text-cyan-400 mt-0.5">-</span>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </TabsContent>
+
+              <TabsContent value="how" className="space-y-4">
+                <h3 className="text-lg font-semibold mb-3">How the Code Audit Works</h3>
+                <div className="space-y-4">
+                  <div className="flex gap-4 items-start">
+                    <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-sm shrink-0">1</div>
+                    <div>
+                      <div className="font-medium">Theme Export</div>
+                      <p className="text-sm text-muted-foreground">
+                        The client's Shopify theme code is exported via the Shopify Admin API (or manually downloaded as a .zip). This includes all Liquid templates, JavaScript files, CSS stylesheets, and asset files.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-4 items-start">
+                    <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-sm shrink-0">2</div>
+                    <div>
+                      <div className="font-medium">Code Upload</div>
+                      <p className="text-sm text-muted-foreground">
+                        Upload the theme .zip file through this panel. The system extracts and indexes all files, identifying Liquid templates, sections, snippets, JS modules, and CSS files.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-4 items-start">
+                    <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-sm shrink-0">3</div>
+                    <div>
+                      <div className="font-medium">Automated Analysis</div>
+                      <p className="text-sm text-muted-foreground">
+                        The analyser runs static code analysis across all files, checking for: deprecated Liquid tags, security vulnerabilities, performance anti-patterns, accessibility issues in templates, unused CSS, JavaScript bundle analysis, and app-injected code conflicts.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-4 items-start">
+                    <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-sm shrink-0">4</div>
+                    <div>
+                      <div className="font-medium">Manual Expert Review</div>
+                      <p className="text-sm text-muted-foreground">
+                        A senior developer reviews the automated findings, verifies severity ratings, adds context-specific recommendations, and identifies architectural improvements that automated tools miss (e.g., section refactoring opportunities, custom code optimisation).
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex gap-4 items-start">
+                    <div className="w-8 h-8 rounded-full bg-cyan-500/20 flex items-center justify-center text-cyan-400 font-bold text-sm shrink-0">5</div>
+                    <div>
+                      <div className="font-medium">Report & Recommendations</div>
+                      <p className="text-sm text-muted-foreground">
+                        Each finding includes: severity level, affected file(s) with line numbers, code snippet showing the issue, a clear explanation of the risk/impact, and a specific fix recommendation with example code where applicable.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+
+              <TabsContent value="results" className="space-y-4">
+                <h3 className="text-lg font-semibold mb-3">Scoring & Results</h3>
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    Each finding is scored on the standard 0-4 scale and categorised by severity (Critical, High, Medium, Low, Info).
+                  </p>
+                  <div className="space-y-2">
+                    {scoringScale.map((s) => (
+                      <div key={s.score} className="flex items-center gap-3 p-2 bg-card/50 rounded border border-white/5">
+                        <div className={`text-xl font-bold w-8 text-center ${s.color}`}>{s.score}</div>
+                        <div>
+                          <div className="text-sm font-medium">{s.label}</div>
+                          <div className="text-xs text-muted-foreground">{s.desc}</div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-4 p-3 bg-card/50 rounded-lg border border-white/5">
+                    <div className="font-medium mb-2">Quality Score Categories</div>
+                    <div className="grid grid-cols-3 gap-2 text-xs">
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Security</div>
+                        <div className="text-muted-foreground">XSS, CSP, exposed keys, input validation</div>
+                      </div>
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Performance</div>
+                        <div className="text-muted-foreground">Load speed, bundle size, render blocking</div>
+                      </div>
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Accessibility</div>
+                        <div className="text-muted-foreground">ARIA, semantic HTML, keyboard nav in templates</div>
+                      </div>
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Maintainability</div>
+                        <div className="text-muted-foreground">Code structure, DRY, naming, documentation</div>
+                      </div>
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Best Practices</div>
+                        <div className="text-muted-foreground">Shopify standards, Liquid patterns, modern APIs</div>
+                      </div>
+                      <div className="p-2 bg-black/20 rounded">
+                        <div className="text-cyan-400 font-medium">Overall</div>
+                        <div className="text-muted-foreground">Weighted aggregate across all categories</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="border-white/10">
+        <CardContent className="pt-6">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label>Select Client</Label>
+              <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                <SelectTrigger data-testid="select-client">
+                  <SelectValue placeholder="Choose a client..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {clients.map((c: { id: number; name: string; company: string }) => (
+                    <SelectItem key={c.id} value={c.id.toString()}>
+                      {c.company || c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Code Upload</Label>
+              <Select 
+                value={selectedUploadId?.toString() || "all"} 
+                onValueChange={(v) => setSelectedUploadId(v === "all" ? null : parseInt(v))}
+                disabled={!selectedClientId}
+              >
+                <SelectTrigger data-testid="select-upload">
+                  <SelectValue placeholder="All uploads" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All uploads</SelectItem>
+                  {uploads.map((u: CodeUpload) => (
+                    <SelectItem key={u.id} value={u.id.toString()}>
+                      {u.originalFilename} ({u.status})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {selectedClientId && (
         <>
@@ -8479,7 +8731,11 @@ function CodeReviewPanel() {
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
               ) : uploads.length === 0 ? (
-                <p className="text-muted-foreground">No code uploads yet.</p>
+                <div className="text-center py-6 space-y-2">
+                  <Code className="w-10 h-10 mx-auto text-muted-foreground/50" />
+                  <p className="text-muted-foreground">No theme code uploaded yet for this client.</p>
+                  <p className="text-xs text-muted-foreground">Export the client's Shopify theme and upload the .zip file to begin analysis.</p>
+                </div>
               ) : (
                 <div className="space-y-2">
                   {uploads.map((upload: CodeUpload) => (
@@ -8540,7 +8796,10 @@ function CodeReviewPanel() {
                   <Loader2 className="w-6 h-6 animate-spin" />
                 </div>
               ) : findings.length === 0 ? (
-                <p className="text-muted-foreground">No findings. Run an analysis to detect code issues.</p>
+                <div className="text-center py-6 space-y-2">
+                  <CheckCircle className="w-10 h-10 mx-auto text-muted-foreground/50" />
+                  <p className="text-muted-foreground">No findings yet. Upload and analyse theme code to detect issues.</p>
+                </div>
               ) : (
                 <div className="space-y-3">
                   {findings.map((finding: CodeFinding) => (
@@ -10305,7 +10564,7 @@ export default function AdminPage() {
         { id: "reviewers", label: "Reviewers", icon: UserCheck },
         { id: "issue-queue", label: "Issue Queue", icon: AlertTriangle },
         { id: "data-verification", label: "Data Verify", icon: Database },
-        { id: "code-review", label: "Code Review", icon: Code },
+        { id: "code-review", label: "Code Quality", icon: Code },
       ],
     },
     {
@@ -10370,7 +10629,7 @@ export default function AdminPage() {
     reviewers: "Manage your review team members, track their work output, and process payments for completed reviews.",
     "issue-queue": "Track detection issues like false positives or missed features. Flag problems, investigate, and resolve them to improve accuracy.",
     "data-verification": "Verify that automated audit findings are accurate. Compare detected results against actual evidence before delivering to clients.",
-    "code-review": "Review the automated detection code for each audit feature. Check logic, update scoring rules, and improve detection accuracy.",
+    "code-review": "Code Quality Add-on: Analyse Shopify theme code (Liquid, JS, CSS), custom code, and app integrations for security, performance, and best practices.",
     "master-config": "Configure all audit features across every sector. Set detection methods, scoring guidelines, and impact assessments for each feature.",
     coverage: "See how much of the audit is automated vs manual. Track coverage percentages by integration source and sector.",
     "auto-scoring": "Auto-scoring runs automatically when you create an audit. All 5 integrations (Shopify, GA4, Lighthouse, BuiltWith, Crawler) generate scores in the background. Use this page to monitor status or re-run scores.",
