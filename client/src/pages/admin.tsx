@@ -8411,20 +8411,33 @@ function CodeReviewPanel() {
         xhr.upload.onload = () => {
           setUploadProgress(100);
           setUploadPhase("extracting");
-          setTimeout(() => setUploadPhase("indexing"), 800);
         };
 
-        xhr.onload = () => {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            const data = JSON.parse(xhr.responseText);
-            setUploadPhase("done");
-            resolve(data);
-          } else {
-            try {
-              const data = JSON.parse(xhr.responseText);
-              reject(new Error(data.error || "Upload failed"));
-            } catch {
-              reject(new Error("Upload failed"));
+        xhr.onreadystatechange = () => {
+          if (xhr.readyState === 3) {
+            setUploadPhase("indexing");
+          }
+          if (xhr.readyState === 4) {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try {
+                const data = JSON.parse(xhr.responseText);
+                setUploadPhase("done");
+                resolve(data);
+              } catch {
+                setUploadPhase("error");
+                reject(new Error("Invalid response from server"));
+              }
+            } else if (xhr.status === 0) {
+              setUploadPhase("error");
+              reject(new Error("Network error during upload"));
+            } else {
+              setUploadPhase("error");
+              try {
+                const data = JSON.parse(xhr.responseText);
+                reject(new Error(data.error || `Upload failed (${xhr.status})`));
+              } catch {
+                reject(new Error(`Upload failed with status ${xhr.status}`));
+              }
             }
           }
         };

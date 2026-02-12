@@ -2329,7 +2329,17 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
-  app.post("/api/admin/clients/:clientId/code-uploads/file", requireAdmin, codeUploadMulter.single("file"), async (req: any, res) => {
+  app.post("/api/admin/clients/:clientId/code-uploads/file", requireAdmin, (req: any, res, next) => {
+    codeUploadMulter.single("file")(req, res, (err: any) => {
+      if (err) {
+        if (err.code === "LIMIT_FILE_SIZE") {
+          return res.status(413).json({ success: false, error: "File too large. Maximum size is 100MB." });
+        }
+        return res.status(400).json({ success: false, error: err.message || "Upload failed" });
+      }
+      next();
+    });
+  }, async (req: any, res) => {
     try {
       const clientId = parseInt(req.params.clientId);
       const file = req.file;
@@ -2337,15 +2347,22 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         return res.status(400).json({ success: false, error: "No file uploaded" });
       }
 
-      const fileBuffer = fs.readFileSync(file.path);
-      const fileHash = createHash("sha256").update(fileBuffer).digest("hex");
+      const { createReadStream } = await import("fs");
+      const hash = createHash("sha256");
+      const stream = createReadStream(file.path);
+      await new Promise<void>((resolve, reject) => {
+        stream.on("data", (chunk: Buffer) => hash.update(chunk));
+        stream.on("end", resolve);
+        stream.on("error", reject);
+      });
+      const fileHash = hash.digest("hex");
 
       const extractDir = path.join(uploadsDir, "extracted", `${clientId}-${Date.now()}`);
       fs.mkdirSync(extractDir, { recursive: true });
 
       const { execSync } = await import("child_process");
       try {
-        execSync(`unzip -o -q "${file.path}" -d "${extractDir}"`, { timeout: 60000 });
+        execSync(`unzip -o -q "${file.path}" -d "${extractDir}"`, { timeout: 120000 });
       } catch (unzipError) {
         console.error("Unzip error:", unzipError);
         return res.status(400).json({ success: false, error: "Failed to extract .zip file. Please ensure it is a valid archive." });
@@ -2353,20 +2370,32 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
 
       let fileCount = 0;
       let totalLines = 0;
+      const codeExtensions = new Set([".liquid", ".js", ".jsx", ".ts", ".tsx", ".css", ".scss", ".less", ".json", ".html", ".svg", ".md", ".txt", ".yml", ".yaml", ".toml", ".rb", ".py"]);
       const countFiles = (dir: string) => {
-        const entries = fs.readdirSync(dir, { withFileTypes: true });
-        for (const entry of entries) {
-          if (entry.isDirectory()) {
-            if (!entry.name.startsWith(".") && entry.name !== "node_modules") {
-              countFiles(path.join(dir, entry.name));
+        try {
+          const entries = fs.readdirSync(dir, { withFileTypes: true });
+          for (const entry of entries) {
+            const fullPath = path.join(dir, entry.name);
+            if (entry.isDirectory()) {
+              if (!entry.name.startsWith(".") && entry.name !== "node_modules" && entry.name !== "__MACOSX") {
+                countFiles(fullPath);
+              }
+            } else {
+              fileCount++;
+              const ext = path.extname(entry.name).toLowerCase();
+              if (codeExtensions.has(ext)) {
+                try {
+                  const stat = fs.statSync(fullPath);
+                  if (stat.size < 2 * 1024 * 1024) {
+                    const content = fs.readFileSync(fullPath, "utf-8");
+                    totalLines += content.split("\n").length;
+                  }
+                } catch {}
+              }
             }
-          } else {
-            fileCount++;
-            try {
-              const content = fs.readFileSync(path.join(dir, entry.name), "utf-8");
-              totalLines += content.split("\n").length;
-            } catch {}
           }
+        } catch (dirError) {
+          console.error("Error reading directory:", dir, dirError);
         }
       };
       countFiles(extractDir);
