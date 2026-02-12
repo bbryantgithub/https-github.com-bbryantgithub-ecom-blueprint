@@ -1950,7 +1950,7 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                 {filteredFindings.map((finding) => {
                   const statusInfo = autoStatusColors[finding.autoStatus] || autoStatusColors.pending;
                   const isTested = finding.autoStatus === "detected" || finding.autoStatus === "not_detected";
-                  const isPassed = finding.autoStatus === "detected";
+                  const isPassed = finding.score >= 3;
                   return (
                   <tr 
                     key={finding.id} 
@@ -4199,7 +4199,6 @@ function AuditsTable() {
             <tr className="border-b border-white/10">
               <th className="text-left p-3 text-muted-foreground font-medium">Client</th>
               <th className="text-left p-3 text-muted-foreground font-medium">URL</th>
-              <th className="text-left p-3 text-muted-foreground font-medium">Mode</th>
               <th className="text-left p-3 text-muted-foreground font-medium">Status</th>
               <th className="text-left p-3 text-muted-foreground font-medium">Score</th>
               <th className="text-left p-3 text-muted-foreground font-medium">Issues</th>
@@ -4223,11 +4222,6 @@ function AuditsTable() {
                       {new URL(audit.targetUrl).hostname}
                       <ExternalLink className="w-3 h-3" />
                     </a>
-                  </td>
-                  <td className="p-3">
-                    <Badge variant="outline" className="capitalize">
-                      {audit.mode}
-                    </Badge>
                   </td>
                   <td className="p-3">
                     <div className={`flex items-center gap-2 ${statusConfig[audit.status]?.color}`}>
@@ -5033,8 +5027,8 @@ function SampleScreenshotDialog({ featureId, onClose }: { featureId: string | nu
         ) : data ? (
           <div className="space-y-4">
             <div className="flex items-center gap-4 text-sm">
-              <Badge className={data.passed ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
-                {data.passed ? "PASS" : "FAIL"}
+              <Badge className={data.score >= 3 ? "bg-green-500/20 text-green-400" : "bg-red-500/20 text-red-400"}>
+                {data.score >= 3 ? "PASS" : "FAIL"}
               </Badge>
               <span>Score: {data.score}/{data.maxScore}</span>
               <span className="text-muted-foreground">{data.featureName}</span>

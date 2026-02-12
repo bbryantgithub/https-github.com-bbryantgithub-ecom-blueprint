@@ -1158,10 +1158,10 @@ export async function registerRoutes(
         return;
       }
 
-      const skipLighthouse = mode === 'quick';
-      const skipCrawler = mode === 'quick';
-      const skipBuiltWith = mode === 'quick';
-      const urlForScanning = (skipLighthouse && skipCrawler && skipBuiltWith) ? null : resolvedUrl;
+      const skipLighthouse = false;
+      const skipCrawler = false;
+      const skipBuiltWith = false;
+      const urlForScanning = resolvedUrl;
       
       console.log(`[Auto-Score] Mode: ${mode} — Lighthouse: ${!skipLighthouse}, Crawler: ${!skipCrawler}, BuiltWith: ${!skipBuiltWith}`);
 
@@ -1173,10 +1173,16 @@ export async function registerRoutes(
       const allMasterSectors = await db.query.masterSectors.findMany();
       const sectorMap = new Map(allMasterSectors.map(s => [s.id, s]));
       const masterFeatureMap = new Map(allMasterFeatures.map(mf => [mf.featureId, mf]));
+      const excludedSectors = new Set(['Code Quality & Technical Debt']);
 
       if (report.scores.length > 0) {
         const findings = report.scores
-          .filter(s => s.autoScored)
+          .filter(s => {
+            if (!s.autoScored) return false;
+            const mf = masterFeatureMap.get(s.featureId);
+            const sector = mf ? sectorMap.get(mf.sectorId) : null;
+            return !excludedSectors.has(sector?.name || '');
+          })
           .map(s => {
             const mf = masterFeatureMap.get(s.featureId);
             const sector = mf ? sectorMap.get(mf.sectorId) : null;
@@ -1212,7 +1218,11 @@ export async function registerRoutes(
       try {
         
         const manualFindings = allMasterFeatures
-          .filter(mf => !autoScoredFeatureIds.has(mf.featureId))
+          .filter(mf => {
+            if (autoScoredFeatureIds.has(mf.featureId)) return false;
+            const sector = sectorMap.get(mf.sectorId);
+            return !excludedSectors.has(sector?.name || '');
+          })
           .map(mf => {
             const sector = sectorMap.get(mf.sectorId);
             return {
@@ -1291,10 +1301,7 @@ export async function registerRoutes(
         return res.status(400).json({ success: false, error: "clientId and targetUrl are required" });
       }
 
-      const validMode = auditModeEnum.safeParse(mode || "standard");
-      if (!validMode.success) {
-        return res.status(400).json({ success: false, error: "Invalid mode. Must be quick, standard, or deep" });
-      }
+      const validMode = { data: "deep" as const };
 
       const client = await storage.getClient(clientId);
       if (!client) {
@@ -1374,8 +1381,13 @@ export async function registerRoutes(
       const allMasterSectorsData = await db.query.masterSectors.findMany();
       const sectorMap = new Map(allMasterSectorsData.map(s => [s.id, s]));
 
+      const excludedSectorsPopulate = new Set(['Code Quality & Technical Debt']);
       const manualFindings = allMasterFeaturesData
-        .filter(mf => !existingFeatureIds.has(mf.featureId))
+        .filter(mf => {
+          if (existingFeatureIds.has(mf.featureId)) return false;
+          const sector = sectorMap.get(mf.sectorId);
+          return !excludedSectorsPopulate.has(sector?.name || '');
+        })
         .map(mf => {
           const sector = sectorMap.get(mf.sectorId);
           return {

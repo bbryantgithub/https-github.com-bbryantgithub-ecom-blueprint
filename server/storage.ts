@@ -429,9 +429,16 @@ export class DatabaseStorage implements IStorage {
 
   async createAuditFindings(findings: InsertAuditFinding[]): Promise<AuditFinding[]> {
     if (findings.length === 0) return [];
+    const seen = new Set<string>();
+    const deduped = findings.filter(f => {
+      const key = `${f.auditId}-${f.featureId}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     return db
       .insert(auditFindings)
-      .values(findings)
+      .values(deduped)
       .returning();
   }
 
