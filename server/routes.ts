@@ -2329,23 +2329,31 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
-  async function saveToObjectStorage(localPath: string, objectKey: string): Promise<string> {
-    const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
-    if (!bucketId) throw new Error("Object storage not configured");
-    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
-    const bucket = objectStorageClient.bucket(bucketId);
-    const file = bucket.file(objectKey);
-    await bucket.upload(localPath, { destination: objectKey });
-    return `/${bucketId}/${objectKey}`;
+  function parseObjStoragePath(fullPath: string): { bucketName: string; objectName: string } {
+    const normalized = fullPath.startsWith("/") ? fullPath : `/${fullPath}`;
+    const parts = normalized.split("/");
+    if (parts.length < 3) throw new Error("Invalid object storage path");
+    return { bucketName: parts[1], objectName: parts.slice(2).join("/") };
   }
 
-  async function restoreFromObjectStorage(objectKey: string, localPath: string): Promise<boolean> {
+  async function saveToObjectStorage(localPath: string, clientId: number, fileHash: string): Promise<string> {
+    const privateDir = process.env.PRIVATE_OBJECT_DIR;
+    if (!privateDir) throw new Error("Object storage not configured (PRIVATE_OBJECT_DIR missing)");
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    const objectPath = `${privateDir}/code-uploads/${clientId}/${fileHash}.zip`;
+    const { bucketName, objectName } = parseObjStoragePath(objectPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    await bucket.upload(localPath, { destination: objectName });
+    return objectPath;
+  }
+
+  async function restoreFromObjectStorage(storedPath: string, localPath: string): Promise<boolean> {
     try {
-      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
-      if (!bucketId) return false;
+      if (!storedPath || !storedPath.includes("/")) return false;
       const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
-      const bucket = objectStorageClient.bucket(bucketId);
-      const file = bucket.file(objectKey);
+      const { bucketName, objectName } = parseObjStoragePath(storedPath);
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
       const [exists] = await file.exists();
       if (!exists) return false;
       const dir = path.dirname(localPath);
@@ -2455,10 +2463,9 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       const platform = req.body?.platform || "shopify";
       const notes = req.body?.notes || "";
 
-      const objectKey = `.private/code-uploads/${clientId}/${fileHash}.zip`;
       let persistentPath = file.path;
       try {
-        persistentPath = await saveToObjectStorage(file.path, objectKey);
+        persistentPath = await saveToObjectStorage(file.path, clientId, fileHash);
         console.log(`Saved upload to object storage: ${persistentPath}`);
       } catch (osErr) {
         console.error("Object storage save failed, using local path:", osErr);
@@ -2504,9 +2511,9 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       let analyzePath = upload.extractedPath || upload.storagePath;
       if (analyzePath && !fs.existsSync(analyzePath)) {
         console.log("Local extracted files missing, restoring from object storage...");
-        const objectKey = `.private/code-uploads/${upload.clientId}/${upload.fileHash}.zip`;
+        const storedObjPath = upload.storagePath || "";
         const tempZip = path.join(uploadsDir, `restore-${upload.id}-${Date.now()}.zip`);
-        const restored = await restoreFromObjectStorage(objectKey, tempZip);
+        const restored = await restoreFromObjectStorage(storedObjPath, tempZip);
         if (restored) {
           const extractDir = path.join(uploadsDir, "extracted", `${upload.clientId}-${Date.now()}`);
           fs.mkdirSync(extractDir, { recursive: true });
