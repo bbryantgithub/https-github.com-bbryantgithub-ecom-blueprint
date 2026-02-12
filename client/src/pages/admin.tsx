@@ -8329,47 +8329,123 @@ function CodeReviewPanel() {
 
   const analyzeMutation = useMutation({
     mutationFn: async (uploadId: number) => {
+      setAnalyzingUploadId(uploadId);
+      setAnalyzePhase("reading");
+      const phaseTimer1 = setTimeout(() => setAnalyzePhase("scanning"), 1500);
+      const phaseTimer2 = setTimeout(() => setAnalyzePhase("scoring"), 4000);
+      const phaseTimer3 = setTimeout(() => setAnalyzePhase("saving"), 6000);
       const res = await fetch(`/api/admin/code-uploads/${uploadId}/analyze`, {
         method: "POST",
         credentials: "include"
       });
-      if (!res.ok) throw new Error("Failed to analyze upload");
+      clearTimeout(phaseTimer1);
+      clearTimeout(phaseTimer2);
+      clearTimeout(phaseTimer3);
+      if (!res.ok) {
+        setAnalyzePhase("error");
+        throw new Error("Failed to analyze upload");
+      }
+      setAnalyzePhase("done");
       return res.json();
     },
     onSuccess: () => {
+      setTimeout(() => { setAnalyzePhase("idle"); setAnalyzingUploadId(null); }, 3000);
       queryClient.invalidateQueries({ queryKey: ["/api/admin/clients", selectedClientId, "code-uploads"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/code-review/findings"] });
       queryClient.invalidateQueries({ queryKey: ["/api/admin/code-review/scores"] });
+    },
+    onError: () => {
+      setAnalyzePhase("error");
+      setTimeout(() => { setAnalyzePhase("idle"); setAnalyzingUploadId(null); }, 5000);
     }
   });
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadSpeed, setUploadSpeed] = useState(0);
+  const [uploadEta, setUploadEta] = useState(0);
+  const [uploadPhase, setUploadPhase] = useState<"idle" | "uploading" | "extracting" | "indexing" | "done" | "error">("idle");
+  const [uploadFileName, setUploadFileName] = useState("");
+  const [uploadFileSize, setUploadFileSize] = useState(0);
+  const [uploadStartTime, setUploadStartTime] = useState(0);
+  const [analyzingUploadId, setAnalyzingUploadId] = useState<number | null>(null);
+  const [analyzePhase, setAnalyzePhase] = useState<"idle" | "reading" | "scanning" | "scoring" | "saving" | "done" | "error">("idle");
 
   const uploadFileMutation = useMutation({
     mutationFn: async (file: File) => {
       setUploading(true);
+      setUploadProgress(0);
+      setUploadSpeed(0);
+      setUploadEta(0);
+      setUploadPhase("uploading");
+      setUploadFileName(file.name);
+      setUploadFileSize(file.size);
+      const startTime = Date.now();
+      setUploadStartTime(startTime);
+
       const formData = new FormData();
       formData.append("file", file);
       formData.append("codeType", "theme");
       formData.append("platform", "shopify");
-      const res = await fetch(`/api/admin/clients/${selectedClientId}/code-uploads/file`, {
-        method: "POST",
-        credentials: "include",
-        body: formData
+
+      return new Promise<any>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", `/api/admin/clients/${selectedClientId}/code-uploads/file`);
+        xhr.withCredentials = true;
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            setUploadProgress(pct);
+            const elapsed = (Date.now() - startTime) / 1000;
+            if (elapsed > 0.5) {
+              const speed = e.loaded / elapsed;
+              setUploadSpeed(speed);
+              const remaining = (e.total - e.loaded) / speed;
+              setUploadEta(Math.ceil(remaining));
+            }
+          }
+        };
+
+        xhr.upload.onload = () => {
+          setUploadProgress(100);
+          setUploadPhase("extracting");
+          setTimeout(() => setUploadPhase("indexing"), 800);
+        };
+
+        xhr.onload = () => {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            const data = JSON.parse(xhr.responseText);
+            setUploadPhase("done");
+            resolve(data);
+          } else {
+            try {
+              const data = JSON.parse(xhr.responseText);
+              reject(new Error(data.error || "Upload failed"));
+            } catch {
+              reject(new Error("Upload failed"));
+            }
+          }
+        };
+
+        xhr.onerror = () => {
+          setUploadPhase("error");
+          reject(new Error("Network error during upload"));
+        };
+
+        xhr.send(formData);
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Failed to upload file");
-      }
-      return res.json();
     },
     onSuccess: () => {
       setUploading(false);
+      setTimeout(() => setUploadPhase("idle"), 3000);
       queryClient.invalidateQueries({ queryKey: ["/api/admin/clients", selectedClientId, "code-uploads"] });
     },
     onError: () => {
       setUploading(false);
+      setUploadPhase("error");
+      setTimeout(() => setUploadPhase("idle"), 5000);
     }
   });
 
@@ -8792,6 +8868,70 @@ function CodeReviewPanel() {
               </CardTitle>
             </CardHeader>
             <CardContent>
+              {uploadPhase !== "idle" && (
+                <div className="mb-4 p-4 rounded-lg border border-white/10 bg-card/80" data-testid="upload-progress-tracker">
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${uploadPhase === "done" ? "bg-green-400" : uploadPhase === "error" ? "bg-red-400" : "bg-blue-400 animate-pulse"}`} />
+                      <span className="text-sm font-medium">{uploadFileName}</span>
+                      <span className="text-xs text-muted-foreground">({(uploadFileSize / 1024 / 1024).toFixed(1)} MB)</span>
+                    </div>
+                    {uploadPhase === "uploading" && uploadEta > 0 && (
+                      <span className="text-xs text-muted-foreground">
+                        {uploadEta > 60 ? `~${Math.ceil(uploadEta / 60)}m remaining` : `~${uploadEta}s remaining`}
+                      </span>
+                    )}
+                    {uploadPhase === "done" && (
+                      <span className="text-xs text-green-400">Complete</span>
+                    )}
+                  </div>
+
+                  <div className="w-full h-2 bg-white/5 rounded-full overflow-hidden mb-3">
+                    <div
+                      className={`h-full rounded-full transition-all duration-300 ${uploadPhase === "done" ? "bg-green-500" : uploadPhase === "error" ? "bg-red-500" : "bg-blue-500"}`}
+                      style={{ width: `${uploadPhase === "uploading" ? uploadProgress : uploadPhase === "extracting" ? 100 : uploadPhase === "indexing" ? 100 : uploadPhase === "done" ? 100 : uploadPhase === "error" ? uploadProgress : 0}%` }}
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-6 text-xs">
+                    <div className="flex items-center gap-4">
+                      {[
+                        { key: "uploading", label: "Upload", icon: "↑" },
+                        { key: "extracting", label: "Extract", icon: "📦" },
+                        { key: "indexing", label: "Index Files", icon: "📋" },
+                        { key: "done", label: "Ready", icon: "✓" },
+                      ].map((step, idx) => {
+                        const phases = ["uploading", "extracting", "indexing", "done"];
+                        const currentIdx = phases.indexOf(uploadPhase === "error" ? "uploading" : uploadPhase);
+                        const stepIdx = phases.indexOf(step.key);
+                        const isActive = stepIdx === currentIdx;
+                        const isComplete = stepIdx < currentIdx || uploadPhase === "done";
+                        return (
+                          <div key={step.key} className="flex items-center gap-1">
+                            {idx > 0 && <div className={`w-4 h-px ${isComplete ? "bg-green-400/50" : "bg-white/10"} mr-1`} />}
+                            <span className={isComplete ? "text-green-400" : isActive ? "text-blue-400" : "text-muted-foreground/50"}>
+                              {isComplete ? "✓" : step.icon}
+                            </span>
+                            <span className={isComplete ? "text-green-400" : isActive ? "text-blue-400 font-medium" : "text-muted-foreground/50"}>
+                              {step.label}
+                            </span>
+                            {isActive && uploadPhase !== "done" && <Loader2 className="w-3 h-3 animate-spin text-blue-400 ml-1" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {uploadPhase === "uploading" && uploadSpeed > 0 && (
+                    <div className="mt-2 flex items-center gap-3 text-xs text-muted-foreground">
+                      <span>{uploadProgress}%</span>
+                      <span>{(uploadSpeed / 1024 / 1024).toFixed(1)} MB/s</span>
+                      <span>{((uploadFileSize * uploadProgress / 100) / 1024 / 1024).toFixed(1)} / {(uploadFileSize / 1024 / 1024).toFixed(1)} MB</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {uploadFileMutation.isError && (
                 <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-sm text-red-400">
                   {uploadFileMutation.error?.message || "Upload failed. Please try again."}
@@ -8838,7 +8978,7 @@ function CodeReviewPanel() {
                             disabled={analyzeMutation.isPending}
                             data-testid={`btn-analyze-${upload.id}`}
                           >
-                            {analyzeMutation.isPending ? (
+                            {analyzeMutation.isPending && analyzingUploadId === upload.id ? (
                               <Loader2 className="w-4 h-4 animate-spin" />
                             ) : (
                               <>
@@ -8847,6 +8987,21 @@ function CodeReviewPanel() {
                               </>
                             )}
                           </Button>
+                        )}
+                        {analyzingUploadId === upload.id && analyzePhase !== "idle" && (
+                          <div className="flex items-center gap-2" data-testid={`analyze-progress-${upload.id}`}>
+                            {analyzePhase !== "done" && analyzePhase !== "error" && <Loader2 className="w-3 h-3 animate-spin text-blue-400" />}
+                            {analyzePhase === "done" && <CheckCircle className="w-3 h-3 text-green-400" />}
+                            {analyzePhase === "error" && <XCircle className="w-3 h-3 text-red-400" />}
+                            <span className={`text-xs ${analyzePhase === "done" ? "text-green-400" : analyzePhase === "error" ? "text-red-400" : "text-blue-400"}`}>
+                              {analyzePhase === "reading" && "Reading files..."}
+                              {analyzePhase === "scanning" && "Scanning code..."}
+                              {analyzePhase === "scoring" && "Calculating scores..."}
+                              {analyzePhase === "saving" && "Saving results..."}
+                              {analyzePhase === "done" && "Analysis complete"}
+                              {analyzePhase === "error" && "Analysis failed"}
+                            </span>
+                          </div>
                         )}
                         {upload.metadata && (
                           <span className="text-xs text-muted-foreground">
