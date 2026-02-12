@@ -8887,7 +8887,7 @@ function CodeReviewPanel() {
                     <div className="flex items-center gap-2">
                       <div className={`w-2 h-2 rounded-full ${uploadPhase === "done" ? "bg-green-400" : uploadPhase === "error" ? "bg-red-400" : "bg-blue-400 animate-pulse"}`} />
                       <span className="text-sm font-medium">{uploadFileName}</span>
-                      <span className="text-xs text-muted-foreground">({(uploadFileSize / 1024 / 1024).toFixed(1)} MB)</span>
+                      <span className="text-xs text-muted-foreground">({uploadFileSize >= 1024 * 1024 ? `${(uploadFileSize / 1024 / 1024).toFixed(1)} MB` : `${(uploadFileSize / 1024).toFixed(0)} KB`})</span>
                     </div>
                     {uploadPhase === "uploading" && uploadEta > 0 && (
                       <span className="text-xs text-muted-foreground">
@@ -8973,7 +8973,7 @@ function CodeReviewPanel() {
                           <div className="font-medium">{upload.fileName}</div>
                           <div className="text-xs text-muted-foreground flex items-center gap-2">
                             <span>Uploaded {new Date(upload.createdAt).toLocaleDateString()}</span>
-                            {upload.fileSize && <span>({(upload.fileSize / 1024 / 1024).toFixed(1)} MB)</span>}
+                            {upload.fileSize && <span>({upload.fileSize >= 1024 * 1024 ? `${(upload.fileSize / 1024 / 1024).toFixed(1)} MB` : `${(upload.fileSize / 1024).toFixed(0)} KB`})</span>}
                             {upload.fileCount != null && upload.fileCount > 0 && <span>{upload.fileCount} files</span>}
                             {upload.totalLines != null && upload.totalLines > 0 && <span>{upload.totalLines.toLocaleString()} lines</span>}
                           </div>
