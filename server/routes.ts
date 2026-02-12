@@ -2329,6 +2329,70 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
+  async function saveToObjectStorage(localPath: string, objectKey: string): Promise<string> {
+    const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+    if (!bucketId) throw new Error("Object storage not configured");
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+    const bucket = objectStorageClient.bucket(bucketId);
+    const file = bucket.file(objectKey);
+    await bucket.upload(localPath, { destination: objectKey });
+    return `/${bucketId}/${objectKey}`;
+  }
+
+  async function restoreFromObjectStorage(objectKey: string, localPath: string): Promise<boolean> {
+    try {
+      const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+      if (!bucketId) return false;
+      const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+      const bucket = objectStorageClient.bucket(bucketId);
+      const file = bucket.file(objectKey);
+      const [exists] = await file.exists();
+      if (!exists) return false;
+      const dir = path.dirname(localPath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      await file.download({ destination: localPath });
+      return true;
+    } catch (err) {
+      console.error("Failed to restore from object storage:", err);
+      return false;
+    }
+  }
+
+  function countExtractedFiles(dir: string): { fileCount: number; totalLines: number } {
+    let fileCount = 0;
+    let totalLines = 0;
+    const codeExtensions = new Set([".liquid", ".js", ".jsx", ".ts", ".tsx", ".css", ".scss", ".less", ".json", ".html", ".svg", ".md", ".txt", ".yml", ".yaml", ".toml", ".rb", ".py"]);
+    const walk = (d: string) => {
+      try {
+        const entries = fs.readdirSync(d, { withFileTypes: true });
+        for (const entry of entries) {
+          const fullPath = path.join(d, entry.name);
+          if (entry.isDirectory()) {
+            if (!entry.name.startsWith(".") && entry.name !== "node_modules" && entry.name !== "__MACOSX") {
+              walk(fullPath);
+            }
+          } else {
+            fileCount++;
+            const ext = path.extname(entry.name).toLowerCase();
+            if (codeExtensions.has(ext)) {
+              try {
+                const stat = fs.statSync(fullPath);
+                if (stat.size < 2 * 1024 * 1024) {
+                  const content = fs.readFileSync(fullPath, "utf-8");
+                  totalLines += content.split("\n").length;
+                }
+              } catch {}
+            }
+          }
+        }
+      } catch (dirError) {
+        console.error("Error reading directory:", d, dirError);
+      }
+    };
+    walk(dir);
+    return { fileCount, totalLines };
+  }
+
   app.post("/api/admin/clients/:clientId/code-uploads/file", requireAdmin, (req: any, res, next) => {
     req.setTimeout(10 * 60 * 1000);
     res.setTimeout(10 * 60 * 1000);
@@ -2359,6 +2423,21 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       });
       const fileHash = hash.digest("hex");
 
+      const existing = await db.select().from(clientCodeUploads)
+        .where(and(eq(clientCodeUploads.clientId, clientId), eq(clientCodeUploads.fileHash, fileHash)));
+      if (existing.length > 0) {
+        const prev = existing[0];
+        if (prev.status === "completed") {
+          try { fs.unlinkSync(file.path); } catch {}
+          return res.json({ success: true, upload: prev, resumed: true, message: "This file was already uploaded and analyzed." });
+        }
+        if (prev.status === "failed" || prev.status === "pending") {
+          await db.delete(codeReviewFindings).where(eq(codeReviewFindings.uploadId, prev.id));
+          await db.delete(codeQualityScores).where(eq(codeQualityScores.uploadId, prev.id));
+          await db.delete(clientCodeUploads).where(eq(clientCodeUploads.id, prev.id));
+        }
+      }
+
       const extractDir = path.join(uploadsDir, "extracted", `${clientId}-${Date.now()}`);
       fs.mkdirSync(extractDir, { recursive: true });
 
@@ -2370,48 +2449,27 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         return res.status(400).json({ success: false, error: "Failed to extract .zip file. Please ensure it is a valid archive." });
       }
 
-      let fileCount = 0;
-      let totalLines = 0;
-      const codeExtensions = new Set([".liquid", ".js", ".jsx", ".ts", ".tsx", ".css", ".scss", ".less", ".json", ".html", ".svg", ".md", ".txt", ".yml", ".yaml", ".toml", ".rb", ".py"]);
-      const countFiles = (dir: string) => {
-        try {
-          const entries = fs.readdirSync(dir, { withFileTypes: true });
-          for (const entry of entries) {
-            const fullPath = path.join(dir, entry.name);
-            if (entry.isDirectory()) {
-              if (!entry.name.startsWith(".") && entry.name !== "node_modules" && entry.name !== "__MACOSX") {
-                countFiles(fullPath);
-              }
-            } else {
-              fileCount++;
-              const ext = path.extname(entry.name).toLowerCase();
-              if (codeExtensions.has(ext)) {
-                try {
-                  const stat = fs.statSync(fullPath);
-                  if (stat.size < 2 * 1024 * 1024) {
-                    const content = fs.readFileSync(fullPath, "utf-8");
-                    totalLines += content.split("\n").length;
-                  }
-                } catch {}
-              }
-            }
-          }
-        } catch (dirError) {
-          console.error("Error reading directory:", dir, dirError);
-        }
-      };
-      countFiles(extractDir);
+      const { fileCount, totalLines } = countExtractedFiles(extractDir);
 
       const codeType = req.body?.codeType || "theme";
       const platform = req.body?.platform || "shopify";
       const notes = req.body?.notes || "";
+
+      const objectKey = `.private/code-uploads/${clientId}/${fileHash}.zip`;
+      let persistentPath = file.path;
+      try {
+        persistentPath = await saveToObjectStorage(file.path, objectKey);
+        console.log(`Saved upload to object storage: ${persistentPath}`);
+      } catch (osErr) {
+        console.error("Object storage save failed, using local path:", osErr);
+      }
 
       const [upload] = await db.insert(clientCodeUploads).values({
         clientId,
         fileName: file.originalname,
         fileSize: file.size,
         fileHash,
-        storagePath: file.path,
+        storagePath: persistentPath,
         extractedPath: extractDir,
         codeType,
         platform,
@@ -2443,10 +2501,34 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         .set({ status: "analyzing" })
         .where(eq(clientCodeUploads.id, uploadId));
       
-      // Run code analysis on the extracted directory
+      let analyzePath = upload.extractedPath || upload.storagePath;
+      if (analyzePath && !fs.existsSync(analyzePath)) {
+        console.log("Local extracted files missing, restoring from object storage...");
+        const objectKey = `.private/code-uploads/${upload.clientId}/${upload.fileHash}.zip`;
+        const tempZip = path.join(uploadsDir, `restore-${upload.id}-${Date.now()}.zip`);
+        const restored = await restoreFromObjectStorage(objectKey, tempZip);
+        if (restored) {
+          const extractDir = path.join(uploadsDir, "extracted", `${upload.clientId}-${Date.now()}`);
+          fs.mkdirSync(extractDir, { recursive: true });
+          const { execSync } = await import("child_process");
+          try {
+            execSync(`unzip -o -q "${tempZip}" -d "${extractDir}"`, { timeout: 120000 });
+            analyzePath = extractDir;
+            await db.update(clientCodeUploads).set({ extractedPath: extractDir }).where(eq(clientCodeUploads.id, uploadId));
+            console.log("Restored and extracted from object storage successfully");
+          } catch (unzipErr) {
+            console.error("Failed to extract restored zip:", unzipErr);
+          }
+          try { fs.unlinkSync(tempZip); } catch {}
+        } else {
+          console.error("Could not restore file from object storage");
+          await db.update(clientCodeUploads).set({ status: "failed", errorMessage: "Source file not found. Please re-upload the theme." }).where(eq(clientCodeUploads.id, uploadId));
+          return res.status(400).json({ success: false, error: "Source file not found. Please re-upload the theme." });
+        }
+      }
+
       let analysisResult: AnalysisResult | null = null;
       try {
-        const analyzePath = upload.extractedPath || upload.storagePath;
         if (analyzePath) {
           analysisResult = await analyzeCodeDirectory(analyzePath);
         }
