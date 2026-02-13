@@ -26,6 +26,14 @@ PostgreSQL is used as the database, accessed via Drizzle ORM. The schema, define
 
 The system implements session-based authentication using `express-session` and `bcryptjs` for password hashing. Role-based access control differentiates between 'admin' and 'client' users. Admin authentication secures endpoints for managing leads, clients, and master audit configurations. Client authentication provides access to a dedicated client portal for viewing audit results.
 
+### Admin User Seeding
+
+On startup, `server/seed.ts` auto-creates/updates admin users using the `ADMIN_SEED_PASSWORD` secret. This ensures admin accounts exist in both dev and production. Admin usernames: jaffstar, bradley@ecomplete.co.za, harley@ecomplete.co.za.
+
+### Code Quality Add-on
+
+Separate from the main 547-feature audit. Supports .zip uploads of Shopify themes, stored persistently in Object Storage (GCS via PRIVATE_OBJECT_DIR). Features duplicate detection via file hash, auto-restore from Object Storage if local files are lost, and multi-phase upload progress (Upload → Extract → Index → Ready). Analysis covers 6 categories: Security, Performance, Accessibility, Maintainability, Best Practices, Overall.
+
 ### Core Features
 
 -   **Client Portal:** Allows logged-in clients to view completed audits, KPIs, sector breakdowns, and detailed findings with fix guidance. It also supports secure serving of audit-related screenshots.
