@@ -276,6 +276,9 @@ export async function runAudit(
         }
       }
 
+      // Upload screenshots to Object Storage for persistence
+      await uploadAuditScreenshots(auditId);
+
       console.log(`Audit ${auditId} completed successfully with score ${result.overall_score}`);
     } catch (parseError) {
       console.error(`Failed to parse audit results for ${auditId}:`, parseError);
@@ -296,6 +299,85 @@ export async function runAudit(
       finishedAt: new Date(),
     });
   });
+}
+
+function parseObjStoragePath(fullPath: string): { bucketName: string; objectName: string } {
+  const normalized = fullPath.startsWith("/") ? fullPath : `/${fullPath}`;
+  const parts = normalized.split("/");
+  if (parts.length < 3) throw new Error("Invalid object storage path");
+  return { bucketName: parts[1], objectName: parts.slice(2).join("/") };
+}
+
+async function uploadAuditScreenshots(auditId: number): Promise<void> {
+  const privateDir = process.env.PRIVATE_OBJECT_DIR;
+  if (!privateDir) {
+    console.warn("PRIVATE_OBJECT_DIR not set, skipping screenshot upload to Object Storage");
+    return;
+  }
+
+  try {
+    const findings = await storage.getAuditFindings(auditId);
+    const findingsWithScreenshots = findings.filter(f => f.screenshotPath && fs.existsSync(f.screenshotPath));
+
+    if (findingsWithScreenshots.length === 0) {
+      console.log(`No local screenshots to upload for audit ${auditId}`);
+      return;
+    }
+
+    const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+
+    let uploaded = 0;
+    for (const finding of findingsWithScreenshots) {
+      try {
+        const localPath = finding.screenshotPath!;
+        const fileName = path.basename(localPath);
+        const objectPath = `${privateDir}/audit-screenshots/${auditId}/${fileName}`;
+        const { bucketName, objectName } = parseObjStoragePath(objectPath);
+        const bucket = objectStorageClient.bucket(bucketName);
+        await bucket.upload(localPath, { destination: objectName });
+
+        await storage.updateAuditFinding(finding.id, {
+          screenshotPath: objectPath,
+        });
+        uploaded++;
+      } catch (err) {
+        console.error(`Failed to upload screenshot for finding ${finding.id}:`, err);
+      }
+    }
+
+    console.log(`Uploaded ${uploaded}/${findingsWithScreenshots.length} screenshots to Object Storage for audit ${auditId}`);
+  } catch (err) {
+    console.error(`Failed to upload audit screenshots for audit ${auditId}:`, err);
+  }
+}
+
+export async function getScreenshotBuffer(screenshotPath: string): Promise<Buffer | null> {
+  if (!screenshotPath) return null;
+
+  if (fs.existsSync(screenshotPath)) {
+    return fs.readFileSync(screenshotPath);
+  }
+
+  const privateDir = process.env.PRIVATE_OBJECT_DIR;
+  if (!privateDir) return null;
+
+  if (screenshotPath.startsWith(privateDir) || screenshotPath.includes("/audit-screenshots/")) {
+    try {
+      const { objectStorageClient } = await import("./replit_integrations/object_storage/objectStorage");
+      const { bucketName, objectName } = parseObjStoragePath(screenshotPath);
+      const bucket = objectStorageClient.bucket(bucketName);
+      const file = bucket.file(objectName);
+      const [exists] = await file.exists();
+      if (!exists) return null;
+      const [contents] = await file.download();
+      return contents;
+    } catch (err) {
+      console.error(`Failed to fetch screenshot from Object Storage: ${screenshotPath}`, err);
+      return null;
+    }
+  }
+
+  return null;
 }
 
 export interface ProgressData {

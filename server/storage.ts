@@ -56,6 +56,7 @@ export interface IStorage {
     reviewerId?: number;
     reviewerName?: string;
   }): Promise<AuditFinding | undefined>;
+  updateAuditFinding(id: number, data: Partial<InsertAuditFinding>): Promise<AuditFinding | undefined>;
   updateFindingFromRetest(id: number, data: {
     score?: number;
     autoStatus?: string;
@@ -490,6 +491,16 @@ export class DatabaseStorage implements IStorage {
     if (data.reviewerId !== undefined) updateData.reviewerId = data.reviewerId;
     if (data.reviewerName !== undefined) updateData.reviewerName = data.reviewerName;
 
+    const [finding] = await db
+      .update(auditFindings)
+      .set(updateData)
+      .where(eq(auditFindings.id, id))
+      .returning();
+    return finding || undefined;
+  }
+
+  async updateAuditFinding(id: number, data: Partial<InsertAuditFinding>): Promise<AuditFinding | undefined> {
+    const updateData: Record<string, any> = { ...data };
     const [finding] = await db
       .update(auditFindings)
       .set(updateData)

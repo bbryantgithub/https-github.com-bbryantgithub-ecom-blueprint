@@ -22,9 +22,17 @@ The backend operates on Node.js with Express.js and TypeScript, using `tsx` for 
 
 PostgreSQL is used as the database, accessed via Drizzle ORM. The schema, defined in TypeScript using a schema-first approach, includes `users` (for authentication), `leads` (for captured prospects with simulation snapshots), and `clients` (for converted leads). Drizzle ORM provides type-safe queries and is integrated with `drizzle-zod` for schema validation. A repository pattern (`IStorage` interface with `DatabaseStorage` implementation) abstracts database operations.
 
+### Data Persistence Strategy
+
+All data is persisted to survive restarts:
+- **Sessions:** Database-backed via `connect-pg-simple` (PostgreSQL `session` table), not in-memory.
+- **Audit Results:** Full JSON results stored in `fullResults` column in the `audits` table.
+- **Audit Screenshots:** Uploaded to Object Storage (`${PRIVATE_OBJECT_DIR}/audit-screenshots/{auditId}/`) after audit completion. Serving endpoints (`/api/screenshots/*`, `/api/client/screenshots/*`) fetch from Object Storage with local filesystem fallback.
+- **Code Quality Uploads:** Stored in Object Storage (`${PRIVATE_OBJECT_DIR}/code-uploads/{clientId}/{fileHash}.zip`) with duplicate detection via SHA-256 hash and auto-restore from Object Storage if local files are missing.
+
 ### Authentication & Authorization
 
-The system implements session-based authentication using `express-session` and `bcryptjs` for password hashing. Role-based access control differentiates between 'admin' and 'client' users. Admin authentication secures endpoints for managing leads, clients, and master audit configurations. Client authentication provides access to a dedicated client portal for viewing audit results.
+The system implements session-based authentication using `express-session` with `connect-pg-simple` for database-backed session storage and `bcryptjs` for password hashing. Role-based access control differentiates between 'admin' and 'client' users. Admin authentication secures endpoints for managing leads, clients, and master audit configurations. Client authentication provides access to a dedicated client portal for viewing audit results.
 
 ### Admin User Seeding
 

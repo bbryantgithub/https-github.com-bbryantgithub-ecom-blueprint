@@ -7,9 +7,10 @@ import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import session from "express-session";
-import MemoryStore from "memorystore";
+import connectPgSimple from "connect-pg-simple";
+import { pool } from "./db";
 import { sendLeadNotification } from "./email";
-import { runAudit, runValidationScan } from "./audit-runner";
+import { runAudit, runValidationScan, getScreenshotBuffer } from "./audit-runner";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import https from "https";
 import http from "http";
@@ -31,8 +32,8 @@ import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
 import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
 
-// Session store
-const MemoryStoreSession = MemoryStore(session);
+// Database-backed session store
+const PgSession = connectPgSimple(session);
 
 // ========================
 // CODE SCANNER HELPERS
@@ -635,7 +636,12 @@ export async function registerRoutes(
   
   app.use(session({
     cookie: { maxAge: 86400000, secure: process.env.NODE_ENV === "production", httpOnly: true },
-    store: new MemoryStoreSession({ checkPeriod: 86400000 }),
+    store: new PgSession({
+      pool: pool,
+      tableName: "session",
+      createTableIfMissing: true,
+      pruneSessionInterval: 60 * 15,
+    }),
     resave: false,
     saveUninitialized: false,
     secret: sessionSecret || "dev-only-secret-" + Date.now(),
@@ -2046,29 +2052,23 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
-  // Serve screenshot files
+  // Serve screenshot files (supports both local filesystem and Object Storage)
   app.get("/api/screenshots/*", requireAdmin, async (req, res) => {
     try {
       const filePath = decodeURIComponent(req.params[0] || "");
       
-      const path = await import("path");
-      const fs = await import("fs");
-      
-      // Resolve the path first to normalize it (handles ../ in paths)
-      const resolvedPath = path.resolve(filePath);
-      
-      // Security: ensure the resolved path contains 'screenshots' and is within workspace
-      if (!resolvedPath.includes("screenshots") || !resolvedPath.startsWith("/home/runner/workspace")) {
+      if (!filePath) {
         return res.status(400).json({ success: false, error: "Invalid path" });
       }
-      
-      // Check if file exists
-      if (!fs.existsSync(resolvedPath)) {
+
+      const buffer = await getScreenshotBuffer(filePath);
+      if (!buffer) {
         return res.status(404).json({ success: false, error: "Screenshot not found" });
       }
-      
-      // Send the file
-      res.sendFile(resolvedPath);
+
+      res.set("Content-Type", "image/png");
+      res.set("Cache-Control", "public, max-age=86400");
+      res.send(buffer);
     } catch (error) {
       console.error("Error serving screenshot:", error);
       res.status(500).json({ success: false, error: "Failed to serve screenshot" });
@@ -4130,17 +4130,14 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     try {
       const filePath = decodeURIComponent(req.params[0] || "");
       
-      // Security: prevent path traversal
-      if (filePath.includes("..") || !filePath.includes("screenshots")) {
+      if (!filePath) {
         return res.status(400).json({ success: false, error: "Invalid path" });
       }
       
       // Verify the screenshot belongs to a finding in an audit owned by this client
-      // Get all audits for this client
       const clientAudits = await storage.getAuditsByClient(req.clientId!);
       const clientAuditIds = Array.from(new Set(clientAudits.map(a => a.id)));
       
-      // Check if any finding with this screenshot path belongs to client's audits
       let authorized = false;
       for (const auditId of clientAuditIds) {
         const findings = await storage.getAuditFindings(auditId);
@@ -4154,14 +4151,14 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         return res.status(403).json({ success: false, error: "Access denied" });
       }
       
-      const path = await import("path");
-      const fs = await import("fs");
-      
-      if (!fs.existsSync(filePath)) {
+      const buffer = await getScreenshotBuffer(filePath);
+      if (!buffer) {
         return res.status(404).json({ success: false, error: "Screenshot not found" });
       }
-      
-      res.sendFile(path.resolve(filePath));
+
+      res.set("Content-Type", "image/png");
+      res.set("Cache-Control", "public, max-age=86400");
+      res.send(buffer);
     } catch (error) {
       console.error("Error serving client screenshot:", error);
       res.status(500).json({ success: false, error: "Failed to serve screenshot" });
