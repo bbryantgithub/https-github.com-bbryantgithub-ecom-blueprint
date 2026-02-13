@@ -635,7 +635,7 @@ export async function registerRoutes(
   }
   
   app.use(session({
-    cookie: { maxAge: 86400000, secure: process.env.NODE_ENV === "production", httpOnly: true },
+    cookie: { maxAge: 86400000, secure: process.env.NODE_ENV === "production", httpOnly: true, sameSite: "lax" },
     store: new PgSession({
       pool: pool,
       tableName: "session",
