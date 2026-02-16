@@ -41,7 +41,7 @@ export interface AutoScoreResult {
   score: number;
   maxScore: number;
   confidence: 'high' | 'medium' | 'low';
-  source: 'shopify' | 'ga4' | 'combined' | 'lighthouse' | 'builtwith' | 'frontend_crawl';
+  source: 'shopify' | 'ga4' | 'combined' | 'lighthouse' | 'builtwith' | 'frontend_crawl' | 'ai_claude' | 'ai_minimax';
   evidence: string;
   rawData?: Record<string, any>;
   autoScored: boolean;
@@ -55,6 +55,7 @@ export interface AutoScoringReport {
   lighthouseRan: boolean;
   builtWithRan: boolean;
   crawlRan: boolean;
+  aiScoringRan: boolean;
   totalFeaturesScored: number;
   scores: AutoScoreResult[];
   summary: {
@@ -64,6 +65,8 @@ export interface AutoScoringReport {
     lighthouseScored: number;
     builtWithScored: number;
     crawlScored: number;
+    aiScored: number;
+    aiCostUsd: number;
     avgConfidence: string;
   };
 }
@@ -5712,6 +5715,7 @@ export async function generateAutoScores(
     lighthouseRan: false,
     builtWithRan: false,
     crawlRan: false,
+    aiScoringRan: false,
     totalFeaturesScored: 0,
     scores: [],
     summary: {
@@ -5721,6 +5725,8 @@ export async function generateAutoScores(
       lighthouseScored: 0,
       builtWithScored: 0,
       crawlScored: 0,
+      aiScored: 0,
+      aiCostUsd: 0,
       avgConfidence: 'medium'
     }
   };
@@ -5838,15 +5844,14 @@ export async function generateAutoScores(
 }
 
 export function getAutoScoreableFeatures(): string[] {
-  return [
-    ...new Set([
-      ...Object.keys(SHOPIFY_FEATURE_MAPPINGS),
-      ...Object.keys(GA4_FEATURE_MAPPINGS),
-      ...getLighthouseScoreableFeatures(),
-      ...getBuiltWithScoreableFeatures(),
-      ...getCrawlScoreableFeatures(),
-    ])
+  const allFeatures = [
+    ...Object.keys(SHOPIFY_FEATURE_MAPPINGS),
+    ...Object.keys(GA4_FEATURE_MAPPINGS),
+    ...getLighthouseScoreableFeatures(),
+    ...getBuiltWithScoreableFeatures(),
+    ...getCrawlScoreableFeatures(),
   ];
+  return Array.from(new Set(allFeatures));
 }
 
 export function mergeAutoScoresWithFindings(

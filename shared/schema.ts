@@ -1461,3 +1461,32 @@ export const insertDocumentSchema = createInsertSchema(documents).omit({
 
 export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
+
+// =============================================================================
+// API USAGE / BILLING TRACKING
+// =============================================================================
+
+export const apiUsageLogs = pgTable("api_usage_logs", {
+  id: serial("id").primaryKey(),
+  integration: text("integration").notNull(),
+  endpoint: text("endpoint").notNull(),
+  model: text("model"),
+  inputTokens: integer("input_tokens").default(0).notNull(),
+  outputTokens: integer("output_tokens").default(0).notNull(),
+  totalTokens: integer("total_tokens").default(0).notNull(),
+  costUsd: text("cost_usd").default("0").notNull(),
+  auditId: integer("audit_id"),
+  clientId: integer("client_id"),
+  batchSize: integer("batch_size").default(1),
+  success: integer("success").default(1).notNull(),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertApiUsageLogSchema = createInsertSchema(apiUsageLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertApiUsageLog = z.infer<typeof insertApiUsageLogSchema>;
+export type ApiUsageLog = typeof apiUsageLogs.$inferSelect;

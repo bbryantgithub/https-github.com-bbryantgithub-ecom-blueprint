@@ -84,13 +84,30 @@ Separate from the main 547-feature audit. Supports .zip uploads of Shopify theme
 -   **GA4 Analytics (32 features):** Conversion rate tracking, funnel analysis (cart abandonment, checkout conversion, add-to-cart rate), mobile vs desktop performance parity, traffic source diversification, paid media attribution (Google Ads, retargeting, ROAS, cross-channel), business intelligence metrics (revenue, AOV, customer LTV).
 -   **BuiltWith API (18 features):** Automated tech stack detection for analytics tools, CDN, payment processors, email marketing, CRM, heatmaps, A/B testing, live chat, reviews, social proof, push notifications, personalization, affiliate marketing, retargeting, SMS, loyalty programs. Uses `BUILTWITH_API_KEY`.
 -   **Frontend Crawler (165 features):** HTTP-based HTML analysis (no browser required) crawling home page + up to 4 internal pages. Covers accessibility (WCAG 2.1 AA compliance), checkout UX, mobile optimization, CRO elements, customer experience, merchandising, delivery/returns, customer support, legal compliance, SEO schemas, internationalization, social/community, trust signals, performance indicators.
--   **Total Automation Coverage:** 441 unique feature IDs automatable across all integrations (~80% of total audit features), with multi-source deduplication preferring higher-confidence scores.
+-   **AI-Powered Scoring (Claude + MiniMax):** Fills scoring gaps after all other integrations run. Claude (Sonnet) handles complex UX reasoning tasks; MiniMax M2.5 handles bulk pattern-matching (8x cheaper). Features:
+    - Dual-provider architecture with automatic routing based on sector complexity
+    - Batch processing (15 features per batch) with rate limiting between requests
+    - Structured JSON output with score (0-4), confidence, evidence, and reasoning
+    - Full billing tracking: every API call logged with tokens, cost, audit ID
+    - API endpoints: `POST /api/admin/audits/:id/ai-score` (full audit), `POST /api/admin/audits/:id/ai-score-sector` (per sector)
+    - Uses Replit AI Integrations for Anthropic (AI_INTEGRATIONS_ANTHROPIC_API_KEY/BASE_URL)
+    - MiniMax uses MINIMAX_API_KEY secret
+-   **Total Automation Coverage:** 441+ unique feature IDs automatable across all integrations (~80% of total audit features), with multi-source deduplication preferring higher-confidence scores. AI scoring fills remaining gaps.
 -   **URL Validator:** SSRF protection module (`server/integrations/url-validator.ts`) validates all external URLs before server-side fetching, blocking private IPs, internal domains, and non-HTTP schemes.
+
+### Billing & Usage Tracking
+
+-   **API Usage Logging:** All integration API calls tracked in `api_usage_logs` table with: integration name, endpoint, model, token counts, cost (stored as micro-USD for precision), audit/client ID, success/failure status.
+-   **Billing Dashboard:** Admin UI at `/admin/billing` with daily/weekly/monthly cost breakdown per integration, per-audit cost analysis, recent API call logs with status indicators.
+-   **Tracked Integrations:** Claude AI, MiniMax AI, Lighthouse/PageSpeed, BuiltWith, Shopify Admin API, GA4, Frontend Crawler.
+-   **Helper Functions:** `trackLighthouseUsage()`, `trackBuiltWithUsage()`, `trackShopifyUsage()`, `trackGA4Usage()`, `trackCrawlerUsage()` for easy integration into existing code.
 
 ### Third-Party Services
 
 The project includes planned or partial integrations with:
--   OpenAI API and Google Generative AI (for AI-driven insights)
+-   Anthropic Claude API (via Replit AI Integrations - for AI-powered audit scoring)
+-   MiniMax M2.5 API (for cost-effective bulk AI scoring)
+-   OpenAI API and Google Generative AI (for AI-driven chatbot insights)
 -   Stripe (for payment processing)
 -   Nodemailer/SMTP2GO (for email notifications)
 -   WebSocket support

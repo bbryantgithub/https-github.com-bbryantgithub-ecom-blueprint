@@ -24,6 +24,8 @@ import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconn
 import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
+import { scoreWithAI, convertAIScoresToAutoScores, type AIScoreRequest } from "./integrations/ai-scorer";
+import { getUsageDashboard } from "./integrations/billing-tracker";
 import { runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./integrations/lighthouse";
 import { fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./integrations/builtwith";
 import { crawlSite, scoreFeaturesFromCrawl, getCrawlScoreableFeatures } from "./integrations/frontend-crawler";
@@ -6728,6 +6730,157 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     } catch (error) {
       console.error("Error downloading document:", error);
       res.status(500).json({ success: false, error: "Failed to download document" });
+    }
+  });
+
+  // ========================
+  // BILLING / USAGE TRACKING
+  // ========================
+
+  app.get("/api/admin/billing/usage", requireAdmin, async (req, res) => {
+    try {
+      const dashboard = await getUsageDashboard();
+      res.json({ success: true, data: dashboard });
+    } catch (error) {
+      console.error("Error fetching billing usage:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch usage data" });
+    }
+  });
+
+  // ========================
+  // AI SCORING ENDPOINTS
+  // ========================
+
+  app.post("/api/admin/audits/:auditId/ai-score", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      const unscoredFindings = findings.filter(f => 
+        !f.autoStatus || f.autoStatus === 'pending' || f.autoStatus === 'manual_only'
+      );
+
+      if (unscoredFindings.length === 0) {
+        return res.json({ success: true, message: "All findings already scored", scored: 0 });
+      }
+
+      const allMasterFeatures = await db.select().from(masterFeatures);
+      const featureMap = new Map(allMasterFeatures.map(f => [f.featureId, f]));
+
+      const aiRequests: AIScoreRequest[] = unscoredFindings.map(f => {
+        const master = featureMap.get(f.featureId);
+        return {
+          featureId: f.featureId,
+          featureName: f.featureName,
+          sector: f.sector,
+          description: master?.description || f.details || f.featureName,
+          scoringGuidelines: master?.scoringGuidelines ? JSON.stringify(master.scoringGuidelines) : undefined,
+          existingEvidence: f.evidence || undefined,
+          maxScore: f.maxScore || 4,
+        };
+      });
+
+      const result = await scoreWithAI(aiRequests, auditId);
+      const autoScores = convertAIScoresToAutoScores(result.results);
+
+      let updated = 0;
+      for (const score of autoScores) {
+        const finding = unscoredFindings.find(f => f.featureId === score.featureId);
+        if (finding) {
+          await storage.updateAuditFinding(finding.id, {
+            score: score.score,
+            evidence: score.evidence,
+            autoStatus: score.score > 0 ? 'detected' : 'not_detected',
+            integrationSource: score.source,
+            aiConfidenceScore: score.confidence === 'high' ? 90 : score.confidence === 'medium' ? 60 : 30,
+            aiConfidenceReason: score.rawData?.reasoning || 'AI-scored',
+          });
+          updated++;
+        }
+      }
+
+      res.json({
+        success: true,
+        scored: updated,
+        totalCostUsd: result.totalCostUsd,
+        totalTokens: result.totalTokens,
+        duration: result.duration,
+        provider: result.provider,
+      });
+    } catch (error) {
+      console.error("AI scoring error:", error);
+      res.status(500).json({ success: false, error: "AI scoring failed" });
+    }
+  });
+
+  app.post("/api/admin/audits/:auditId/ai-score-sector", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const { sectorName } = req.body;
+      if (!sectorName) {
+        return res.status(400).json({ success: false, error: "sectorName required" });
+      }
+
+      const findings = await storage.getAuditFindings(auditId);
+      const sectorFindings = findings.filter(f => 
+        f.sector === sectorName && 
+        (!f.autoStatus || f.autoStatus === 'pending' || f.autoStatus === 'manual_only')
+      );
+
+      if (sectorFindings.length === 0) {
+        return res.json({ success: true, message: "No unscored findings in this sector", scored: 0 });
+      }
+
+      const allMasterFeatures = await db.select().from(masterFeatures);
+      const featureMap = new Map(allMasterFeatures.map(f => [f.featureId, f]));
+
+      const aiRequests: AIScoreRequest[] = sectorFindings.map(f => {
+        const master = featureMap.get(f.featureId);
+        return {
+          featureId: f.featureId,
+          featureName: f.featureName,
+          sector: f.sector,
+          description: master?.description || f.details || f.featureName,
+          scoringGuidelines: master?.scoringGuidelines ? JSON.stringify(master.scoringGuidelines) : undefined,
+          existingEvidence: f.evidence || undefined,
+          maxScore: f.maxScore || 4,
+        };
+      });
+
+      const result = await scoreWithAI(aiRequests, auditId);
+      const autoScores = convertAIScoresToAutoScores(result.results);
+
+      let updated = 0;
+      for (const score of autoScores) {
+        const finding = sectorFindings.find(f => f.featureId === score.featureId);
+        if (finding) {
+          await storage.updateAuditFinding(finding.id, {
+            score: score.score,
+            evidence: score.evidence,
+            autoStatus: score.score > 0 ? 'detected' : 'not_detected',
+            integrationSource: score.source,
+            aiConfidenceScore: score.confidence === 'high' ? 90 : score.confidence === 'medium' ? 60 : 30,
+            aiConfidenceReason: score.rawData?.reasoning || 'AI-scored',
+          });
+          updated++;
+        }
+      }
+
+      res.json({
+        success: true,
+        sector: sectorName,
+        scored: updated,
+        totalCostUsd: result.totalCostUsd,
+        totalTokens: result.totalTokens,
+        duration: result.duration,
+      });
+    } catch (error) {
+      console.error("AI sector scoring error:", error);
+      res.status(500).json({ success: false, error: "AI sector scoring failed" });
     }
   });
 

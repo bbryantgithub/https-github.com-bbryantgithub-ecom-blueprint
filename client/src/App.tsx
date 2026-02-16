@@ -9,6 +9,7 @@ import Login from "@/pages/login";
 import Admin from "@/pages/admin";
 import ClientPortal from "@/pages/client";
 import ShopifySetup from "@/pages/shopify-setup";
+import BillingDashboard from "@/pages/billing";
 
 function Router() {
   return (
@@ -16,6 +17,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/login" component={Login} />
       <Route path="/admin" component={Admin} />
+      <Route path="/admin/billing" component={BillingDashboard} />
       <Route path="/client" component={ClientPortal} />
       <Route path="/shopify-setup" component={ShopifySetup} />
       <Route component={NotFound} />
