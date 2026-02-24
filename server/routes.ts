@@ -33,6 +33,7 @@ import { validateExternalUrl } from "./integrations/url-validator";
 import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
 import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
+import { runSectorAgentAnalysis, getSectorInsights, runSingleSectorAgent } from "./integrations/sector-agent-brain";
 
 // Database-backed session store
 const PgSession = connectPgSimple(session);
@@ -6744,6 +6745,65 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     } catch (error) {
       console.error("Error fetching billing usage:", error);
       res.status(500).json({ success: false, error: "Failed to fetch usage data" });
+    }
+  });
+
+  // ========================
+  // SECTOR AGENT BRAIN ENDPOINTS
+  // ========================
+
+  app.post("/api/admin/audits/:auditId/sector-insights", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const { sectorFilter } = req.body || {};
+
+      res.json({ success: true, message: "Sector agent analysis started", auditId });
+
+      runSectorAgentAnalysis(auditId, audit.targetUrl, sectorFilter).then(result => {
+        console.log(`[Sector Insights] Completed for audit ${auditId}: ${result.sectorsAnalyzed} sectors analyzed`);
+      }).catch(err => {
+        console.error(`[Sector Insights] Failed for audit ${auditId}:`, err.message);
+      });
+    } catch (error) {
+      console.error("Error starting sector insights:", error);
+      res.status(500).json({ success: false, error: "Failed to start sector analysis" });
+    }
+  });
+
+  app.get("/api/admin/audits/:auditId/sector-insights", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const data = await getSectorInsights(auditId);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error("Error fetching sector insights:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch sector insights" });
+    }
+  });
+
+  app.post("/api/admin/audits/:auditId/sector-insights/:sectorName", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const sectorName = decodeURIComponent(req.params.sectorName);
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const result = await runSingleSectorAgent(auditId, sectorName, audit.targetUrl);
+      if (!result.success) {
+        return res.status(404).json({ success: false, error: `Sector "${sectorName}" not found in audit findings` });
+      }
+
+      res.json({ success: true, message: `Analysis complete for ${sectorName}` });
+    } catch (error) {
+      console.error("Error running single sector agent:", error);
+      res.status(500).json({ success: false, error: "Failed to analyze sector" });
     }
   });
 

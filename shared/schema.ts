@@ -1463,6 +1463,96 @@ export type Document = typeof documents.$inferSelect;
 export type InsertDocument = z.infer<typeof insertDocumentSchema>;
 
 // =============================================================================
+// SECTOR AGENT BRAIN - AI INSIGHTS PER SECTOR
+// =============================================================================
+
+export const sectorAgentInsights = pgTable("sector_agent_insights", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  sectorName: text("sector_name").notNull(),
+  sectorScore: integer("sector_score"),
+  totalFeatures: integer("total_features").default(0),
+  passedFeatures: integer("passed_features").default(0),
+  failedFeatures: integer("failed_features").default(0),
+  strengths: jsonb("strengths").$type<string[]>().default([]),
+  weaknesses: jsonb("weaknesses").$type<string[]>().default([]),
+  aovInsights: jsonb("aov_insights").$type<SectorInsight[]>().default([]),
+  croInsights: jsonb("cro_insights").$type<SectorInsight[]>().default([]),
+  revenueInsights: jsonb("revenue_insights").$type<SectorInsight[]>().default([]),
+  trafficInsights: jsonb("traffic_insights").$type<SectorInsight[]>().default([]),
+  crossSectorLinks: jsonb("cross_sector_links").$type<CrossSectorLink[]>().default([]),
+  executiveSummary: text("executive_summary"),
+  priorityActions: jsonb("priority_actions").$type<PriorityAction[]>().default([]),
+  aiProvider: text("ai_provider"),
+  tokensUsed: integer("tokens_used").default(0),
+  costUsd: text("cost_usd").default("0"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export type SectorInsight = {
+  title: string;
+  description: string;
+  impact: "high" | "medium" | "low";
+  estimatedLift: string;
+  relatedFeatures: string[];
+  implementation: string;
+};
+
+export type CrossSectorLink = {
+  targetSector: string;
+  relationship: string;
+  combinedOpportunity: string;
+  impactArea: "aov" | "cro" | "revenue" | "traffic";
+  estimatedCombinedLift: string;
+};
+
+export type PriorityAction = {
+  rank: number;
+  action: string;
+  sector: string;
+  impactAreas: ("aov" | "cro" | "revenue" | "traffic")[];
+  effort: "low" | "medium" | "high";
+  expectedOutcome: string;
+};
+
+export const insertSectorAgentInsightSchema = createInsertSchema(sectorAgentInsights).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertSectorAgentInsight = z.infer<typeof insertSectorAgentInsightSchema>;
+export type SectorAgentInsight = typeof sectorAgentInsights.$inferSelect;
+
+// Cross-sector summary report for the full audit
+export const auditInsightReports = pgTable("audit_insight_reports", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  overallHealthScore: integer("overall_health_score"),
+  topAovOpportunities: jsonb("top_aov_opportunities").$type<PriorityAction[]>().default([]),
+  topCroOpportunities: jsonb("top_cro_opportunities").$type<PriorityAction[]>().default([]),
+  topRevenueOpportunities: jsonb("top_revenue_opportunities").$type<PriorityAction[]>().default([]),
+  topTrafficOpportunities: jsonb("top_traffic_opportunities").$type<PriorityAction[]>().default([]),
+  crossSectorSynergies: jsonb("cross_sector_synergies").$type<CrossSectorLink[]>().default([]),
+  executiveBrief: text("executive_brief"),
+  sectorsAnalyzed: integer("sectors_analyzed").default(0),
+  totalTokensUsed: integer("total_tokens_used").default(0),
+  totalCostUsd: text("total_cost_usd").default("0"),
+  status: text("status").$type<"pending" | "running" | "completed" | "failed">().default("pending"),
+  errorMessage: text("error_message"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertAuditInsightReportSchema = createInsertSchema(auditInsightReports).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAuditInsightReport = z.infer<typeof insertAuditInsightReportSchema>;
+export type AuditInsightReport = typeof auditInsightReports.$inferSelect;
+
+// =============================================================================
 // API USAGE / BILLING TRACKING
 // =============================================================================
 

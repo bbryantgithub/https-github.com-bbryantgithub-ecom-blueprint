@@ -10,6 +10,7 @@ import Admin from "@/pages/admin";
 import ClientPortal from "@/pages/client";
 import ShopifySetup from "@/pages/shopify-setup";
 import BillingDashboard from "@/pages/billing";
+import SectorInsights from "@/pages/sector-insights";
 
 function Router() {
   return (
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/login" component={Login} />
       <Route path="/admin" component={Admin} />
       <Route path="/admin/billing" component={BillingDashboard} />
+      <Route path="/admin/sector-insights" component={SectorInsights} />
       <Route path="/client" component={ClientPortal} />
       <Route path="/shopify-setup" component={ShopifySetup} />
       <Route component={NotFound} />
