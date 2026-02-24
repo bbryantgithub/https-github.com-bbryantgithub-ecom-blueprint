@@ -7851,7 +7851,7 @@ function IntegrationsPanel() {
               )}
 
               <div className="flex gap-2">
-                {(key === "ga4" || key === "builtwith" || key === "pagespeed") && service.configured && (
+                {(key === "ga4" || key === "builtwith" || key === "pagespeed" || key === "claude" || key === "minimax") && service.configured && (
                   <Button
                     size="sm"
                     variant="outline"

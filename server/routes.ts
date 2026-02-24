@@ -6159,6 +6159,29 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         status: openaiConfigured ? "connected" : "not_configured"
       };
 
+      // Claude (Anthropic)
+      const claudeConfigured = !!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY;
+      services.claude = {
+        name: "Claude AI (Anthropic)",
+        type: "managed",
+        configured: claudeConfigured,
+        connected: claudeConfigured,
+        description: "AI-powered audit scoring and sector analysis",
+        status: claudeConfigured ? "connected" : "not_configured"
+      };
+
+      // MiniMax
+      const minimaxConfigured = !!process.env.MINIMAX_API_KEY;
+      services.minimax = {
+        name: "MiniMax AI",
+        type: "api_key",
+        configured: minimaxConfigured,
+        connected: minimaxConfigured,
+        description: "Cost-efficient AI scoring for simpler audit sectors",
+        requiredSecrets: ["MINIMAX_API_KEY"],
+        status: minimaxConfigured ? "connected" : "not_configured"
+      };
+
       res.json({ 
         success: true, 
         services,
@@ -6238,6 +6261,55 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
           return res.json({ success: true, message: "PageSpeed connection verified" });
         }
         
+        case "claude": {
+          const key = process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY;
+          if (!key) {
+            return res.json({ success: false, error: "Claude API key not configured" });
+          }
+          const testResp = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-api-key": key,
+              "anthropic-version": "2023-06-01"
+            },
+            body: JSON.stringify({
+              model: "claude-sonnet-4-20250514",
+              max_tokens: 10,
+              messages: [{ role: "user", content: "Say OK" }]
+            })
+          });
+          if (!testResp.ok) {
+            const err = await testResp.text();
+            return res.json({ success: false, error: `Claude API error: ${testResp.status} - ${err.substring(0, 100)}` });
+          }
+          return res.json({ success: true, message: "Claude AI connection verified" });
+        }
+
+        case "minimax": {
+          const key = process.env.MINIMAX_API_KEY;
+          if (!key) {
+            return res.json({ success: false, error: "MiniMax API key not configured. Add MINIMAX_API_KEY to secrets." });
+          }
+          const testResp = await fetch("https://api.minimaxi.chat/v1/text/chatcompletion_v2", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": `Bearer ${key}`
+            },
+            body: JSON.stringify({
+              model: "MiniMax-Text-01",
+              messages: [{ role: "user", content: "Say OK" }],
+              max_tokens: 10
+            })
+          });
+          if (!testResp.ok) {
+            const err = await testResp.text();
+            return res.json({ success: false, error: `MiniMax API error: ${testResp.status} - ${err.substring(0, 100)}` });
+          }
+          return res.json({ success: true, message: "MiniMax AI connection verified" });
+        }
+
         default:
           return res.status(400).json({ success: false, error: "Unknown service" });
       }
