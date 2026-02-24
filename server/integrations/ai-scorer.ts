@@ -18,6 +18,7 @@ export interface AIScoreRequest {
   htmlContent?: string;
   crawlEvidence?: string;
   existingEvidence?: string;
+  targetUrl?: string;
   maxScore: number;
 }
 
@@ -28,6 +29,7 @@ export interface AIScoreResponse {
   confidence: "high" | "medium" | "low";
   evidence: string;
   reasoning: string;
+  recommendation?: string;
   provider: AIProvider;
   tokensUsed: number;
   costUsd: number;
@@ -76,6 +78,7 @@ export function selectProvider(sector: string): AIProvider {
 }
 
 function buildScoringPrompt(features: AIScoreRequest[]): string {
+  const targetUrl = features[0]?.targetUrl || 'the target website';
   const featureList = features.map((f, i) => `
 Feature ${i + 1}:
 - ID: ${f.featureId}
@@ -85,27 +88,37 @@ Feature ${i + 1}:
 - Max Score: ${f.maxScore}
 ${f.scoringGuidelines ? `- Scoring Guidelines: ${f.scoringGuidelines}` : ""}
 ${f.existingEvidence ? `- Existing Evidence: ${f.existingEvidence}` : ""}
-${f.htmlContent ? `- HTML Content (truncated): ${f.htmlContent.substring(0, 2000)}` : ""}
-${f.crawlEvidence ? `- Crawl Evidence: ${f.crawlEvidence}` : ""}
+${f.htmlContent ? `- Page HTML (truncated): ${f.htmlContent.substring(0, 3000)}` : ""}
+${f.crawlEvidence ? `- Crawl/Detection Evidence: ${f.crawlEvidence}` : ""}
 `).join("\n---\n");
 
-  return `You are an expert e-commerce auditor. Score each feature based on the evidence provided.
+  return `You are a senior e-commerce auditor conducting a comprehensive audit of ${targetUrl}. Analyze each feature thoroughly as if you were reviewing the site directly in a browser.
 
 For each feature, respond with a JSON array. Each element must have:
 - featureId: string (the feature ID)
 - score: number (0 to maxScore)
 - confidence: "high" | "medium" | "low"
-- evidence: string (concise factual evidence supporting the score, 1-3 sentences)
-- reasoning: string (brief explanation of why this score was given)
+- evidence: string (detailed factual evidence, 2-4 sentences. Mention specific elements, technologies, apps, or implementations you found. If HTML is provided, reference specific tags, classes, or content found.)
+- reasoning: string (explain WHY this score was given with specific justification. Reference best practices and industry standards.)
+- recommendation: string (actionable suggestion for improvement, even for high-scoring features. Be specific about what to implement and how.)
 
 Score meaning:
-- 0: Feature completely absent or critically broken
-- 1: Feature present but very poorly implemented
-- 2: Feature present with significant gaps
-- 3: Feature well implemented with minor improvements possible
-- 4: Feature excellently implemented, best practice
+- 0: Feature completely absent or critically broken — no implementation found
+- 1: Feature present but very poorly implemented — major issues that hurt user experience
+- 2: Feature present with significant gaps — functional but missing key elements
+- 3: Feature well implemented with minor improvements possible — meets industry standards
+- 4: Feature excellently implemented, best practice — exceptional implementation
 
-Base your scores ONLY on the evidence provided. If evidence is insufficient, give a "low" confidence score and explain what's missing.
+When analyzing HTML content:
+- Look for specific elements, CSS classes, JavaScript libraries, and third-party scripts
+- Identify Shopify apps, plugins, and integrations by their script tags, CSS, and DOM structure
+- Check for proper semantic HTML, accessibility attributes, and structured data
+- Evaluate implementation quality, not just presence
+
+When evidence is limited:
+- Use your knowledge of common e-commerce platforms (especially Shopify) to infer likely implementation
+- If a feature code suggests a specific capability (e.g., CHK-005 = Express Checkout), analyze whether the available evidence supports its presence
+- Give "low" confidence when evidence is insufficient, but still provide your best assessment
 
 Features to score:
 ${featureList}
@@ -164,6 +177,7 @@ async function scoreWithClaude(
       confidence: (["high", "medium", "low"].includes(r.confidence) ? r.confidence : "low") as "high" | "medium" | "low",
       evidence: r.evidence || "AI analysis completed",
       reasoning: r.reasoning || "",
+      recommendation: r.recommendation || "",
       provider: "claude" as AIProvider,
       tokensUsed: Math.round(totalTokens / features.length),
       costUsd: costUsd / features.length,
@@ -270,6 +284,7 @@ async function scoreWithMiniMax(
       confidence: (["high", "medium", "low"].includes(r.confidence) ? r.confidence : "low") as "high" | "medium" | "low",
       evidence: r.evidence || "AI analysis completed",
       reasoning: r.reasoning || "",
+      recommendation: r.recommendation || "",
       provider: "minimax" as AIProvider,
       tokensUsed: Math.round(totalTokens / features.length),
       costUsd: costUsd / features.length,
@@ -375,9 +390,9 @@ export function convertAIScoresToAutoScores(aiResults: AIScoreResponse[]): AutoS
     score: r.score,
     maxScore: r.maxScore,
     confidence: r.confidence,
-    source: "ai_claude" as any,
+    source: (r.provider === "minimax" ? "ai_minimax" : "ai_claude") as any,
     evidence: `[AI/${r.provider}] ${r.evidence}`,
-    rawData: { reasoning: r.reasoning, provider: r.provider, tokensUsed: r.tokensUsed },
+    rawData: { reasoning: r.reasoning, recommendation: r.recommendation, provider: r.provider, tokensUsed: r.tokensUsed },
     autoScored: true,
   }));
 }

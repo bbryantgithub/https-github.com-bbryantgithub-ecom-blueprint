@@ -25,6 +25,7 @@ import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
 import { scoreWithAI, convertAIScoresToAutoScores, selectProvider, type AIScoreRequest } from "./integrations/ai-scorer";
+import { resolveFeature, FEATURE_NAMES } from "./integrations/feature-map";
 import { getUsageDashboard } from "./integrations/billing-tracker";
 import { runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./integrations/lighthouse";
 import { fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./integrations/builtwith";
@@ -1304,36 +1305,55 @@ export async function registerRoutes(
       const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, urlForScanning);
       await addAuditProgressLog(auditId, `Auto-scoring complete: ${report.scores.filter(s => s.autoScored).length} features scored`);
       
-      const allMasterFeatures = await db.query.masterFeatures.findMany({
-        where: eq(masterFeatures.isActive, 1),
-      });
-      const allMasterSectors = await db.query.masterSectors.findMany();
+      let allMasterFeatures: any[] = [];
+      let allMasterSectors: any[] = [];
+      try {
+        allMasterFeatures = await db.query.masterFeatures.findMany({
+          where: eq(masterFeatures.isActive, 1),
+        });
+        allMasterSectors = await db.query.masterSectors.findMany();
+      } catch (dbErr) {
+        console.warn(`[Auto-Score] Could not load master config from DB, using built-in feature map:`, dbErr);
+      }
       const sectorMap = new Map(allMasterSectors.map(s => [s.id, s]));
       const masterFeatureMap = new Map(allMasterFeatures.map(mf => [mf.featureId, mf]));
       const excludedSectors = new Set(['Code Quality & Technical Debt']);
+      console.log(`[Auto-Score] Master config loaded: ${allMasterFeatures.length} features, ${allMasterSectors.length} sectors`);
+
+      function getFeatureInfo(featureId: string) {
+        const mf = masterFeatureMap.get(featureId);
+        const sector = mf ? sectorMap.get(mf.sectorId) : null;
+        const fallback = resolveFeature(featureId);
+        return {
+          name: mf?.name || fallback.name,
+          sector: sector?.name || fallback.sector,
+          sectorId: mf?.sectorId || fallback.sectorId,
+          tier: mf?.tier || "T1-AUTO",
+          maxScore: mf?.maxScore || 4,
+          definition: mf?.definition || null,
+        };
+      }
 
       if (report.scores.length > 0) {
         const findings = report.scores
           .filter(s => {
             if (!s.autoScored) return false;
-            const mf = masterFeatureMap.get(s.featureId);
-            const sector = mf ? sectorMap.get(mf.sectorId) : null;
-            return !excludedSectors.has(sector?.name || '');
+            const info = getFeatureInfo(s.featureId);
+            return !excludedSectors.has(info.sector);
           })
           .map(s => {
-            const mf = masterFeatureMap.get(s.featureId);
-            const sector = mf ? sectorMap.get(mf.sectorId) : null;
+            const info = getFeatureInfo(s.featureId);
             return {
               auditId,
               featureId: s.featureId,
-              featureName: mf?.name || s.featureId,
-              sector: sector?.name || 'Unknown',
-              sectorId: mf?.sectorId || 0,
+              featureName: info.name,
+              sector: info.sector,
+              sectorId: info.sectorId,
               passed: s.score >= 3 ? 1 : 0,
               score: s.score,
               maxScore: s.maxScore,
               impact: "medium" as const,
-              tier: mf?.tier || "T1-AUTO",
+              tier: info.tier,
               details: s.evidence,
               evidence: s.rawData ? JSON.stringify(s.rawData) : s.evidence,
               evidenceSource: "api_response" as const,
@@ -1349,32 +1369,36 @@ export async function registerRoutes(
         if (findings.length > 0) {
           await storage.createAuditFindings(findings as any);
           console.log(`[Auto-Score] Saved ${findings.length} auto-scored findings for audit ${auditId}`);
+          const sampleFinding = findings[0];
+          console.log(`[Auto-Score] Sample finding: ${sampleFinding.featureId} → "${sampleFinding.featureName}" in "${sampleFinding.sector}" (sectorId: ${sampleFinding.sectorId})`);
         }
       }
 
       const autoScoredFeatureIds = new Set(report.scores.filter((s: any) => s.autoScored).map((s: any) => s.featureId));
       try {
+        const allFeatureIds = allMasterFeatures.length > 0 
+          ? allMasterFeatures.filter(mf => !autoScoredFeatureIds.has(mf.featureId))
+          : Object.keys(FEATURE_NAMES).filter(fid => !autoScoredFeatureIds.has(fid)).map(fid => ({ featureId: fid }));
         
-        const manualFindings = allMasterFeatures
-          .filter(mf => {
-            if (autoScoredFeatureIds.has(mf.featureId)) return false;
-            const sector = sectorMap.get(mf.sectorId);
-            return !excludedSectors.has(sector?.name || '');
+        const manualFindings = allFeatureIds
+          .filter((mf: any) => {
+            const info = getFeatureInfo(mf.featureId);
+            return !excludedSectors.has(info.sector);
           })
-          .map(mf => {
-            const sector = sectorMap.get(mf.sectorId);
+          .map((mf: any) => {
+            const info = getFeatureInfo(mf.featureId);
             return {
               auditId,
               featureId: mf.featureId,
-              featureName: mf.name,
-              sector: sector?.name || 'Unknown',
-              sectorId: mf.sectorId,
+              featureName: info.name,
+              sector: info.sector,
+              sectorId: info.sectorId,
               passed: 0,
               score: 0,
-              maxScore: mf.maxScore || 4,
+              maxScore: info.maxScore,
               impact: "medium" as const,
-              tier: mf.tier || "T3-HUMAN",
-              details: mf.definition || null,
+              tier: mf.tier || info.tier || "T3-HUMAN",
+              details: mf.definition || info.definition || null,
               evidence: null,
               evidenceSource: null,
               integrationSource: "manual",
@@ -1415,14 +1439,21 @@ export async function registerRoutes(
           );
           
           if (unscoredFindings.length > 0) {
-            const allMasterFeaturesForAI = await db.select().from(masterFeatures);
+            let allMasterFeaturesForAI: any[] = [];
+            try {
+              allMasterFeaturesForAI = await db.select().from(masterFeatures);
+            } catch (e) {
+              console.warn(`[Auto-Score] Could not load master features for AI scoring`);
+            }
             const featureMapForAI = new Map(allMasterFeaturesForAI.map(f => [f.featureId, f]));
             
             const sectorGroups = new Map<string, typeof unscoredFindings>();
             for (const f of unscoredFindings) {
-              const existing = sectorGroups.get(f.sector) || [];
+              const info = resolveFeature(f.featureId);
+              const resolvedSector = (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector;
+              const existing = sectorGroups.get(resolvedSector) || [];
               existing.push(f);
-              sectorGroups.set(f.sector, existing);
+              sectorGroups.set(resolvedSector, existing);
             }
             
             let aiScoredCount = 0;
@@ -1436,13 +1467,15 @@ export async function registerRoutes(
               
               const aiRequests: AIScoreRequest[] = sectorFindings.map(f => {
                 const master = featureMapForAI.get(f.featureId);
+                const info = resolveFeature(f.featureId);
                 return {
                   featureId: f.featureId,
-                  featureName: f.featureName,
-                  sector: f.sector,
-                  description: (master as any)?.description || master?.definition || f.details || f.featureName,
+                  featureName: info.name,
+                  sector: sectorName,
+                  description: (master as any)?.description || master?.definition || f.details || info.name,
                   scoringGuidelines: master?.scoringGuidelines ? JSON.stringify(master.scoringGuidelines) : undefined,
                   existingEvidence: f.evidence || undefined,
+                  targetUrl: targetUrl || undefined,
                   maxScore: f.maxScore || 4,
                 };
               });
@@ -1454,14 +1487,25 @@ export async function registerRoutes(
                 for (const score of autoScores) {
                   const finding = sectorFindings.find(f => f.featureId === score.featureId);
                   if (finding) {
-                    await storage.updateAuditFinding(finding.id, {
+                    const info = resolveFeature(finding.featureId);
+                    const updateData: any = {
                       score: score.score,
+                      passed: score.score >= 3 ? 1 : 0,
                       evidence: score.evidence,
                       autoStatus: score.score > 0 ? 'detected' : 'not_detected',
                       integrationSource: score.source,
                       aiConfidenceScore: score.confidence === 'high' ? 90 : score.confidence === 'medium' ? 60 : 30,
                       aiConfidenceReason: score.rawData?.reasoning || 'AI-scored',
-                    });
+                    };
+                    if (finding.featureName === finding.featureId || finding.sector === 'Unknown') {
+                      updateData.featureName = info.name;
+                      updateData.sector = info.sector;
+                      updateData.sectorId = info.sectorId;
+                    }
+                    if (score.rawData?.recommendation) {
+                      updateData.recommendation = score.rawData.recommendation;
+                    }
+                    await storage.updateAuditFinding(finding.id, updateData);
                     aiScoredCount++;
                   }
                 }
@@ -7408,13 +7452,15 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
 
       const aiRequests: AIScoreRequest[] = unscoredFindings.map(f => {
         const master = featureMap.get(f.featureId);
+        const info = resolveFeature(f.featureId);
         return {
           featureId: f.featureId,
-          featureName: f.featureName,
-          sector: f.sector,
-          description: master?.description || f.details || f.featureName,
+          featureName: info.name,
+          sector: (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector,
+          description: master?.description || f.details || info.name,
           scoringGuidelines: master?.scoringGuidelines ? JSON.stringify(master.scoringGuidelines) : undefined,
           existingEvidence: f.evidence || undefined,
+          targetUrl: audit.targetUrl || undefined,
           maxScore: f.maxScore || 4,
         };
       });
@@ -7426,13 +7472,19 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       for (const score of autoScores) {
         const finding = unscoredFindings.find(f => f.featureId === score.featureId);
         if (finding) {
+          const info = resolveFeature(finding.featureId);
           await storage.updateAuditFinding(finding.id, {
             score: score.score,
+            passed: score.score >= 3 ? 1 : 0,
             evidence: score.evidence,
             autoStatus: score.score > 0 ? 'detected' : 'not_detected',
             integrationSource: score.source,
             aiConfidenceScore: score.confidence === 'high' ? 90 : score.confidence === 'medium' ? 60 : 30,
             aiConfidenceReason: score.rawData?.reasoning || 'AI-scored',
+            recommendation: score.rawData?.recommendation || undefined,
+            featureName: info.name,
+            sector: info.sector,
+            sectorId: info.sectorId,
           });
           updated++;
         }

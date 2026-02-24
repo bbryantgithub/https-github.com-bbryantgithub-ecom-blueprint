@@ -272,7 +272,7 @@ export async function runBrainReview(
     let scoresAdjusted = 0;
     let sectorsProcessed = 0;
 
-    for (const [sectorName, sectorFindings] of sectorGroups) {
+    for (const [sectorName, sectorFindings] of Array.from(sectorGroups.entries())) {
       sectorsProcessed++;
       await log(`AI Brain: Analyzing sector ${sectorsProcessed}/${sectorGroups.size} — ${sectorName} (${sectorFindings.length} features)...`);
 
