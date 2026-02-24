@@ -391,62 +391,71 @@ export async function runSectorAgentAnalysis(
     await db.delete(sectorAgentInsights)
       .where(eq(sectorAgentInsights.auditId, auditId));
 
-    for (const sector of sectorsToAnalyze) {
-      console.log(`[Agent Brain] Analyzing sector: ${sector.sectorName} (${sector.totalFeatures} features)`);
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < sectorsToAnalyze.length; i += BATCH_SIZE) {
+      const batch = sectorsToAnalyze.slice(i, i + BATCH_SIZE);
+      console.log(`[Agent Brain] Processing batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(sectorsToAnalyze.length / BATCH_SIZE)}: ${batch.map(s => s.sectorName).join(', ')}`);
 
-      const prompt = buildSectorAnalysisPrompt(sector, allSectorsContext, targetUrl);
-      const provider = selectProvider(sector.sectorName);
+      const batchResults = await Promise.allSettled(
+        batch.map(async (sector) => {
+          const prompt = buildSectorAnalysisPrompt(sector, allSectorsContext, targetUrl);
+          const provider = selectProvider(sector.sectorName);
 
-      try {
-        const aiResult = await callAI(prompt, provider, auditId, sector.sectorName);
-        totalTokens += aiResult.inputTokens + aiResult.outputTokens;
-        totalCost += aiResult.costUsd;
+          try {
+            const aiResult = await callAI(prompt, provider, auditId, sector.sectorName);
+            totalTokens += aiResult.inputTokens + aiResult.outputTokens;
+            totalCost += aiResult.costUsd;
 
-        const rawParsed = parseJSON<any>(aiResult.text, {});
-        const validated = validateSectorOutput(rawParsed);
+            const rawParsed = parseJSON<any>(aiResult.text, {});
+            const validated = validateSectorOutput(rawParsed);
 
-        await db.insert(sectorAgentInsights).values({
-          auditId,
-          sectorName: sector.sectorName,
-          sectorScore: sector.sectorScore,
-          totalFeatures: sector.totalFeatures,
-          passedFeatures: sector.passedFeatures,
-          failedFeatures: sector.failedFeatures,
-          strengths: validated.strengths,
-          weaknesses: validated.weaknesses,
-          aovInsights: validated.aovInsights,
-          croInsights: validated.croInsights,
-          revenueInsights: validated.revenueInsights,
-          trafficInsights: validated.trafficInsights,
-          crossSectorLinks: validated.crossSectorLinks,
-          executiveSummary: validated.executiveSummary,
-          priorityActions: validated.priorityActions,
-          aiProvider: provider,
-          tokensUsed: aiResult.inputTokens + aiResult.outputTokens,
-          costUsd: Math.round(aiResult.costUsd * 1_000_000).toString(),
-        });
+            await db.insert(sectorAgentInsights).values({
+              auditId,
+              sectorName: sector.sectorName,
+              sectorScore: sector.sectorScore,
+              totalFeatures: sector.totalFeatures,
+              passedFeatures: sector.passedFeatures,
+              failedFeatures: sector.failedFeatures,
+              strengths: validated.strengths,
+              weaknesses: validated.weaknesses,
+              aovInsights: validated.aovInsights,
+              croInsights: validated.croInsights,
+              revenueInsights: validated.revenueInsights,
+              trafficInsights: validated.trafficInsights,
+              crossSectorLinks: validated.crossSectorLinks,
+              executiveSummary: validated.executiveSummary,
+              priorityActions: validated.priorityActions,
+              aiProvider: provider,
+              tokensUsed: aiResult.inputTokens + aiResult.outputTokens,
+              costUsd: Math.round(aiResult.costUsd * 1_000_000).toString(),
+            });
 
-        sectorResults.push({ sectorName: sector.sectorName, output: validated });
-
-        await new Promise(r => setTimeout(r, provider === "claude" ? 1000 : 500));
-      } catch (err: any) {
-        console.error(`[Agent Brain] Error analyzing ${sector.sectorName}:`, err.message);
-        await trackApiUsage({
-          integration: provider === "claude" ? "claude" : "minimax",
-          endpoint: "sector-agent-brain",
-          model: provider === "claude" ? "claude-sonnet-4-5" : "MiniMax-Text-01",
-          inputTokens: 0,
-          outputTokens: 0,
+            sectorResults.push({ sectorName: sector.sectorName, output: validated });
+            console.log(`[Agent Brain] ✓ ${sector.sectorName} complete`);
+            return { success: true, sectorName: sector.sectorName };
+          } catch (err: any) {
+            console.error(`[Agent Brain] Error analyzing ${sector.sectorName}:`, err.message);
+            const provider = selectProvider(sector.sectorName);
+            await trackApiUsage({
+              integration: provider === "claude" ? "claude" : "minimax",
+              endpoint: "sector-agent-brain",
+              model: provider === "claude" ? "claude-sonnet-4-5" : "MiniMax-Text-01",
+              inputTokens: 0,
+              outputTokens: 0,
           totalTokens: 0,
           costUsd: 0,
           auditId,
           success: false,
           errorMessage: err.message,
         });
-      }
+            return { success: false, sectorName: sector.sectorName };
+          }
+        })
+      );
+      console.log(`[Agent Brain] Batch complete: ${batchResults.filter(r => r.status === 'fulfilled').length}/${batch.length} succeeded`);
     }
 
-    console.log(`[Agent Brain] All sectors analyzed. Running cross-sector synthesis...`);
+    console.log(`[Agent Brain] All sectors analyzed (${sectorResults.length} succeeded). Running cross-sector synthesis...`);
 
     if (sectorResults.length > 0) {
       const synthesisPrompt = buildCrossSectorSynthesisPrompt(sectorResults, targetUrl);
