@@ -1220,9 +1220,22 @@ export async function registerRoutes(
   // AUDIT ENDPOINTS
   // ========================
 
+  async function addAuditProgressLog(auditId: number, message: string) {
+    try {
+      const timestamp = new Date().toISOString().split('T')[1].split('.')[0];
+      const logEntry = `[${timestamp}] ${message}`;
+      const audit = await storage.getAudit(auditId);
+      const existingLogs = audit?.progressLogs || [];
+      await storage.updateAudit(auditId, { progressLogs: [...existingLogs, logEntry] });
+    } catch (e) {
+      console.error(`Failed to add progress log for audit ${auditId}:`, e);
+    }
+  }
+
   async function runAutoScoringForAudit(auditId: number, clientId: number, targetUrl: string, mode: string = 'standard') {
     try {
       console.log(`[Auto-Score] Starting ${mode} auto-scoring for audit ${auditId}, client ${clientId}`);
+      await addAuditProgressLog(auditId, `Starting auto-scoring integrations...`);
       
       let shopifyData: ShopifyAuditData | null = null;
       let ga4Client = null;
@@ -1234,10 +1247,13 @@ export async function registerRoutes(
 
       if (shopifyStore && shopifyStore.accessToken) {
         try {
+          await addAuditProgressLog(auditId, `Connecting to Shopify store: ${shopifyStore.shopDomain}`);
           const shopifyClient = new ShopifyClient(shopifyStore.shopDomain, shopifyStore.accessToken);
           shopifyData = await shopifyClient.getAutoScoreData();
+          await addAuditProgressLog(auditId, `Shopify data loaded: ${shopifyData.metrics.totalProducts} products found`);
           console.log(`[Auto-Score] Shopify data loaded: ${shopifyData.metrics.totalProducts} products`);
         } catch (err) {
+          await addAuditProgressLog(auditId, `Shopify connection failed - continuing without Shopify data`);
           console.warn(`[Auto-Score] Shopify data fetch failed:`, err);
         }
       }
@@ -1248,16 +1264,19 @@ export async function registerRoutes(
 
       if (ga4Connection && ga4Connection.propertyId) {
         try {
+          await addAuditProgressLog(auditId, `Connecting to GA4 Analytics...`);
           const oauthEmail = await getActiveOAuthEmail();
           if (oauthEmail) {
             const accessToken = await getValidOAuthToken(oauthEmail);
             if (accessToken) {
               ga4Client = await getGA4ClientWithOAuth(accessToken);
               ga4PropertyId = ga4Connection.propertyId;
+              await addAuditProgressLog(auditId, `GA4 connected: property ${ga4PropertyId}`);
               console.log(`[Auto-Score] GA4 connected: property ${ga4PropertyId}`);
             }
           }
         } catch (err) {
+          await addAuditProgressLog(auditId, `GA4 connection failed - continuing without analytics data`);
           console.warn(`[Auto-Score] GA4 client init failed:`, err);
         }
       }
@@ -1265,6 +1284,7 @@ export async function registerRoutes(
       const resolvedUrl = targetUrl || (shopifyStore?.shopDomain ? `https://${shopifyStore.shopDomain}` : null);
 
       if (!shopifyData && !ga4Client && !resolvedUrl) {
+        await addAuditProgressLog(auditId, `No integrations available, skipping auto-scoring`);
         console.log(`[Auto-Score] No integrations available for audit ${auditId}, skipping auto-scoring`);
         return;
       }
@@ -1274,9 +1294,14 @@ export async function registerRoutes(
       const skipBuiltWith = false;
       const urlForScanning = resolvedUrl;
       
+      await addAuditProgressLog(auditId, `Running Lighthouse performance scan...`);
       console.log(`[Auto-Score] Mode: ${mode} — Lighthouse: ${!skipLighthouse}, Crawler: ${!skipCrawler}, BuiltWith: ${!skipBuiltWith}`);
 
+      await addAuditProgressLog(auditId, `Running BuiltWith tech stack detection...`);
+      await addAuditProgressLog(auditId, `Running frontend crawler & HTML analysis...`);
+
       const report = await generateAutoScores(clientId, shopifyData, ga4Client, ga4PropertyId, urlForScanning);
+      await addAuditProgressLog(auditId, `Auto-scoring complete: ${report.scores.filter(s => s.autoScored).length} features scored`);
       
       const allMasterFeatures = await db.query.masterFeatures.findMany({
         where: eq(masterFeatures.isActive, 1),
@@ -1608,10 +1633,79 @@ export async function registerRoutes(
         return res.status(404).json({ success: false, error: "Audit not found" });
       }
 
+      const logs = audit.progressLogs || [];
+      let progressPercent = 0;
+      let currentStep = '';
+
+      if (audit.status === 'completed') {
+        progressPercent = 100;
+        currentStep = 'Audit complete';
+      } else if (audit.status === 'failed') {
+        progressPercent = 100;
+        currentStep = 'Audit failed';
+      } else if (audit.status === 'running') {
+        const totalSteps = 8;
+        let completedSteps = 0;
+        const logText = logs.join(' ').toLowerCase();
+
+        if (logText.includes('starting') || logText.includes('initializ')) {
+          completedSteps = 1;
+          currentStep = 'Initializing...';
+        }
+        if (logText.includes('shopify') || logText.includes('store data')) {
+          completedSteps = 2;
+          currentStep = 'Shopify analysis';
+        }
+        if (logText.includes('lighthouse') || logText.includes('pagespeed') || logText.includes('performance')) {
+          completedSteps = 3;
+          currentStep = 'Lighthouse scan';
+        }
+        if (logText.includes('builtwith') || logText.includes('tech stack') || logText.includes('technologies')) {
+          completedSteps = 4;
+          currentStep = 'Tech detection';
+        }
+        if (logText.includes('crawl') || logText.includes('frontend') || logText.includes('html analysis')) {
+          completedSteps = 5;
+          currentStep = 'Frontend crawl';
+        }
+        if (logText.includes('ga4') || logText.includes('analytics') || logText.includes('google analytics')) {
+          completedSteps = 6;
+          currentStep = 'GA4 analysis';
+        }
+        if (logText.includes('ai') || logText.includes('claude') || logText.includes('minimax') || logText.includes('scoring')) {
+          completedSteps = 7;
+          currentStep = 'AI scoring';
+        }
+        if (logText.includes('processing results') || logText.includes('saving') || logText.includes('uploading')) {
+          completedSteps = 7;
+          currentStep = 'Processing results';
+        }
+
+        const sectorMatches = logText.match(/checking sector|analyzing sector|sector \d+/g);
+        if (sectorMatches && sectorMatches.length > 0) {
+          const sectorProgress = Math.min(sectorMatches.length / 32, 1);
+          completedSteps = Math.max(completedSteps, Math.round(1 + sectorProgress * 6));
+          currentStep = `Scanning sectors (${Math.min(sectorMatches.length, 32)}/32)`;
+        }
+
+        const featureMatches = logText.match(/feature|checking|detected|completed.*\d+/g);
+        if (featureMatches && featureMatches.length > 10) {
+          completedSteps = Math.max(completedSteps, 4);
+        }
+
+        progressPercent = Math.min(Math.round((completedSteps / totalSteps) * 100), 95);
+        if (completedSteps === 0 && logs.length > 0) {
+          progressPercent = 5;
+          currentStep = 'Starting audit...';
+        }
+      }
+
       res.json({ 
         success: true, 
         status: audit.status,
-        progressLogs: audit.progressLogs || [],
+        progressPercent,
+        currentStep,
+        progressLogs: logs,
         startedAt: audit.startedAt,
         finishedAt: audit.finishedAt,
       });

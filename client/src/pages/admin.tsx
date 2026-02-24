@@ -4063,18 +4063,6 @@ function AuditsTable() {
     mode: "deep" as "quick" | "standard" | "deep",
   });
   
-  const { data: progressData } = useQuery({
-    queryKey: ["/api/admin/audits", progressAuditId, "progress"],
-    queryFn: async () => {
-      if (!progressAuditId) return null;
-      const res = await fetch(`/api/admin/audits/${progressAuditId}/progress`);
-      const data = await res.json();
-      return data as { status: string; progressLogs: string[]; startedAt: string; finishedAt: string | null };
-    },
-    enabled: !!progressAuditId,
-    refetchInterval: progressAuditId ? 2000 : false,
-  });
-
   const { data: audits, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/audits"],
     queryFn: async () => {
@@ -4084,6 +4072,29 @@ function AuditsTable() {
     },
     refetchInterval: 5000,
   });
+
+  const runningAuditIds = (audits || []).filter(a => a.status === 'running').map(a => a.id);
+  
+  const { data: allRunningProgress } = useQuery({
+    queryKey: ["/api/admin/audits/running-progress", ...runningAuditIds],
+    queryFn: async () => {
+      const ids = runningAuditIds.length > 0 ? runningAuditIds : (progressAuditId ? [progressAuditId] : []);
+      if (ids.length === 0) return {};
+      const results: Record<number, { status: string; progressPercent: number; currentStep: string; progressLogs: string[]; startedAt: string; finishedAt: string | null }> = {};
+      await Promise.all(ids.map(async (id) => {
+        try {
+          const res = await fetch(`/api/admin/audits/${id}/progress`);
+          const data = await res.json();
+          results[id] = data;
+        } catch {}
+      }));
+      return results;
+    },
+    enabled: runningAuditIds.length > 0 || !!progressAuditId,
+    refetchInterval: runningAuditIds.length > 0 || progressAuditId ? 2000 : false,
+  });
+  
+  const progressData = progressAuditId ? allRunningProgress?.[progressAuditId] || null : null;
 
   const { data: clients } = useQuery({
     queryKey: ["/api/admin/clients"],
@@ -4263,9 +4274,30 @@ function AuditsTable() {
                     </a>
                   </td>
                   <td className="p-3">
-                    <div className={`flex items-center gap-2 ${statusConfig[audit.status]?.color}`}>
-                      <StatusIcon className={`w-4 h-4 ${audit.status === "running" ? "animate-spin" : ""}`} />
-                      {statusConfig[audit.status]?.label}
+                    <div className={`flex flex-col gap-1`}>
+                      <div className={`flex items-center gap-2 ${statusConfig[audit.status]?.color}`}>
+                        <StatusIcon className={`w-4 h-4 ${audit.status === "running" ? "animate-spin" : ""}`} />
+                        {statusConfig[audit.status]?.label}
+                      </div>
+                      {audit.status === "running" && (() => {
+                        const progress = allRunningProgress?.[audit.id];
+                        const percent = progress?.progressPercent || 0;
+                        const step = progress?.currentStep || 'Starting...';
+                        return (
+                          <div className="space-y-1" data-testid={`progress-bar-audit-${audit.id}`}>
+                            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-700 ease-out"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">{step}</span>
+                              <span className="text-[10px] text-blue-400 font-mono">{percent}%</span>
+                            </div>
+                          </div>
+                        );
+                      })()}
                     </div>
                   </td>
                   <td className="p-3">
@@ -4532,6 +4564,20 @@ function AuditsTable() {
                     : 'Loading...'}
             </DialogDescription>
           </DialogHeader>
+          {progressData && progressData.status === 'running' && (
+            <div className="space-y-2 mb-2">
+              <div className="flex justify-between items-center text-sm">
+                <span className="text-muted-foreground">{progressData.currentStep || 'Processing...'}</span>
+                <span className="text-blue-400 font-mono font-bold">{progressData.progressPercent || 0}%</span>
+              </div>
+              <div className="w-full bg-white/10 rounded-full h-3 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-700 ease-out"
+                  style={{ width: `${progressData.progressPercent || 0}%` }}
+                />
+              </div>
+            </div>
+          )}
           <div className="bg-black/80 rounded-lg p-4 font-mono text-xs text-green-400 h-[400px] overflow-y-auto" data-testid="console-progress-logs">
             {progressData?.progressLogs && progressData.progressLogs.length > 0 ? (
               progressData.progressLogs.map((log, idx) => (
