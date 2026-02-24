@@ -70,6 +70,7 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 -   **Dashboard:** Admin "AI Brain" panel shows stats, review history with executive summaries, knowledge base viewer, and teaching interface.
 -   **Database Tables:** `brain_knowledge` (learned patterns/rules), `brain_audit_reviews` (review results per audit).
 -   **API Endpoints:** `/api/admin/brain/review/:auditId`, `/api/admin/brain/stats`, `/api/admin/brain/knowledge`, `/api/admin/brain/reviews`, `/api/admin/brain/feedback`.
+-   **Client Portal Integration:** `/api/client/audits/:auditId/brain-insights` serves brain recommendations to clients. Client portal "AI Insights" tab shows executive summary, high/medium/low priority recommendations with implementation guides, and sector-by-sector analytics.
 
 ### Billing & Usage Tracking
 

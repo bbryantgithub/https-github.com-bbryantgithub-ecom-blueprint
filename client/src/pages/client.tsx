@@ -14,7 +14,8 @@ import { useToast } from "@/hooks/use-toast";
 import { 
   LogOut, FileText, CheckCircle, XCircle, AlertTriangle, 
   Target, TrendingUp, Shield, Lightbulb, ChevronRight,
-  BarChart3, Building2, Globe, Calendar, Zap
+  BarChart3, Building2, Globe, Calendar, Zap, BrainCircuit,
+  ArrowRight, Sparkles, ChevronDown
 } from "lucide-react";
 import { BlueprintRadar } from "@/components/blueprint-radar";
 
@@ -154,6 +155,17 @@ export default function ClientPortal() {
     },
     enabled: !!selectedAuditId,
   });
+
+  const { data: brainInsightsData } = useQuery({
+    queryKey: ["/api/client/audits", selectedAuditId, "brain-insights"],
+    queryFn: async () => {
+      const res = await fetch(`/api/client/audits/${selectedAuditId}/brain-insights`);
+      return res.json();
+    },
+    enabled: !!selectedAuditId,
+  });
+
+  const [expandedInsightSector, setExpandedInsightSector] = useState<string | null>(null);
 
   if (isLoading) {
     return (
@@ -391,6 +403,12 @@ export default function ClientPortal() {
                     <TabsTrigger value="sectors" data-testid="tab-sectors">Sector Breakdown</TabsTrigger>
                     <TabsTrigger value="findings" data-testid="tab-findings">All Findings</TabsTrigger>
                     <TabsTrigger value="recommendations" data-testid="tab-recommendations">Top Recommendations</TabsTrigger>
+                    {brainInsightsData?.hasInsights && (
+                      <TabsTrigger value="ai-insights" data-testid="tab-ai-insights" className="gap-1.5">
+                        <BrainCircuit className="h-4 w-4" />
+                        AI Insights
+                      </TabsTrigger>
+                    )}
                   </TabsList>
                   
                   <TabsContent value="quick-wins">
@@ -797,6 +815,266 @@ export default function ClientPortal() {
                       </CardContent>
                     </Card>
                   </TabsContent>
+
+                  {brainInsightsData?.hasInsights && (
+                    <TabsContent value="ai-insights">
+                      {(() => {
+                        const insights = brainInsightsData.data;
+                        const priorityColors: Record<string, string> = {
+                          high: "bg-red-100 text-red-800 border-red-200",
+                          medium: "bg-yellow-100 text-yellow-800 border-yellow-200",
+                          low: "bg-green-100 text-green-800 border-green-200",
+                        };
+                        const priorityIcons: Record<string, typeof AlertTriangle> = {
+                          high: AlertTriangle,
+                          medium: Lightbulb,
+                          low: CheckCircle,
+                        };
+
+                        return (
+                          <div className="space-y-6">
+                            <div className="grid gap-4 md:grid-cols-4">
+                              <Card className="border-purple-200 bg-gradient-to-br from-purple-50 to-white">
+                                <CardContent className="pt-6">
+                                  <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-xl bg-purple-100 flex items-center justify-center">
+                                      <BrainCircuit className="h-6 w-6 text-purple-600" />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm text-muted-foreground">Features Reviewed</p>
+                                      <p className="text-2xl font-bold text-purple-700" data-testid="text-client-reviewed">{insights.totalReviewed}</p>
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                              <Card className="border-red-200 bg-gradient-to-br from-red-50 to-white">
+                                <CardContent className="pt-6">
+                                  <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-xl bg-red-100 flex items-center justify-center">
+                                      <AlertTriangle className="h-6 w-6 text-red-600" />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm text-muted-foreground">High Priority</p>
+                                      <p className="text-2xl font-bold text-red-700" data-testid="text-client-high">{insights.priorityBreakdown?.high || 0}</p>
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                              <Card className="border-yellow-200 bg-gradient-to-br from-yellow-50 to-white">
+                                <CardContent className="pt-6">
+                                  <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-xl bg-yellow-100 flex items-center justify-center">
+                                      <Lightbulb className="h-6 w-6 text-yellow-600" />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm text-muted-foreground">Medium Priority</p>
+                                      <p className="text-2xl font-bold text-yellow-700" data-testid="text-client-medium">{insights.priorityBreakdown?.medium || 0}</p>
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                              <Card className="border-green-200 bg-gradient-to-br from-green-50 to-white">
+                                <CardContent className="pt-6">
+                                  <div className="flex items-center gap-3">
+                                    <div className="h-12 w-12 rounded-xl bg-green-100 flex items-center justify-center">
+                                      <CheckCircle className="h-6 w-6 text-green-600" />
+                                    </div>
+                                    <div>
+                                      <p className="text-sm text-muted-foreground">Low Priority</p>
+                                      <p className="text-2xl font-bold text-green-700" data-testid="text-client-low">{insights.priorityBreakdown?.low || 0}</p>
+                                    </div>
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            </div>
+
+                            {insights.executiveSummary && (
+                              <Card className="border-purple-200">
+                                <CardHeader>
+                                  <CardTitle className="flex items-center gap-2">
+                                    <Sparkles className="h-5 w-5 text-purple-500" />
+                                    Executive Summary
+                                  </CardTitle>
+                                  <CardDescription>AI-powered analysis of your audit findings</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <p className="text-sm leading-relaxed whitespace-pre-wrap" data-testid="text-executive-summary">
+                                    {insights.executiveSummary}
+                                  </p>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            {insights.recommendations.high.length > 0 && (
+                              <Card className="border-red-200">
+                                <CardHeader>
+                                  <CardTitle className="flex items-center gap-2">
+                                    <AlertTriangle className="h-5 w-5 text-red-500" />
+                                    High Priority — Immediate Action Required
+                                  </CardTitle>
+                                  <CardDescription>These issues directly impact revenue and should be addressed first</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-4">
+                                    {insights.recommendations.high.map((rec: any, idx: number) => (
+                                      <div key={idx} className="p-4 border border-red-200 rounded-lg bg-red-50/50" data-testid={`insight-high-${idx}`}>
+                                        <div className="flex items-start gap-3">
+                                          <div className="h-8 w-8 rounded-full bg-red-100 flex items-center justify-center shrink-0">
+                                            <span className="text-sm font-bold text-red-600">{idx + 1}</span>
+                                          </div>
+                                          <div className="flex-1">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                              <h4 className="font-semibold">{rec.featureName}</h4>
+                                              <Badge variant="outline" className="text-xs">{rec.sector}</Badge>
+                                              <Badge className="bg-red-100 text-red-700 text-xs">High Priority</Badge>
+                                            </div>
+                                            <p className="text-sm text-muted-foreground mt-2">{rec.recommendation}</p>
+                                            {rec.implementation && (
+                                              <div className="mt-3 p-3 bg-white rounded border border-red-100">
+                                                <p className="text-xs font-semibold text-red-700 mb-1">How to implement:</p>
+                                                <p className="text-sm">{rec.implementation}</p>
+                                              </div>
+                                            )}
+                                            <div className="flex gap-4 mt-2 text-xs text-muted-foreground">
+                                              {rec.estimatedImpact && (
+                                                <span className="flex items-center gap-1">
+                                                  <TrendingUp className="h-3 w-3 text-green-500" /> {rec.estimatedImpact}
+                                                </span>
+                                              )}
+                                              {rec.bestDataSource && (
+                                                <span>Source: {rec.bestDataSource}</span>
+                                              )}
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            {insights.recommendations.medium.length > 0 && (
+                              <Card className="border-yellow-200">
+                                <CardHeader>
+                                  <CardTitle className="flex items-center gap-2">
+                                    <Lightbulb className="h-5 w-5 text-yellow-500" />
+                                    Medium Priority — Planned Improvements
+                                  </CardTitle>
+                                  <CardDescription>Important improvements with moderate implementation effort</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-3">
+                                    {insights.recommendations.medium.map((rec: any, idx: number) => (
+                                      <div key={idx} className="p-3 border border-yellow-200 rounded-lg bg-yellow-50/50" data-testid={`insight-medium-${idx}`}>
+                                        <div className="flex items-start gap-3">
+                                          <Lightbulb className="h-5 w-5 text-yellow-500 mt-0.5 shrink-0" />
+                                          <div className="flex-1">
+                                            <div className="flex items-center gap-2 flex-wrap">
+                                              <h4 className="font-medium">{rec.featureName}</h4>
+                                              <Badge variant="outline" className="text-xs">{rec.sector}</Badge>
+                                            </div>
+                                            <p className="text-sm text-muted-foreground mt-1">{rec.recommendation}</p>
+                                            {rec.implementation && (
+                                              <p className="text-xs text-muted-foreground mt-1">
+                                                <span className="font-medium">Implementation:</span> {rec.implementation}
+                                              </p>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            {insights.recommendations.low.length > 0 && (
+                              <Card className="border-green-200">
+                                <CardHeader>
+                                  <CardTitle className="flex items-center gap-2">
+                                    <CheckCircle className="h-5 w-5 text-green-500" />
+                                    Low Priority — Future Enhancements
+                                  </CardTitle>
+                                  <CardDescription>Nice-to-have improvements for long-term optimization</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-2">
+                                    {insights.recommendations.low.map((rec: any, idx: number) => (
+                                      <div key={idx} className="p-2 border border-green-200 rounded bg-green-50/50 flex items-start gap-2" data-testid={`insight-low-${idx}`}>
+                                        <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 shrink-0" />
+                                        <div className="flex-1">
+                                          <span className="text-sm font-medium">{rec.featureName}</span>
+                                          <span className="text-xs text-muted-foreground ml-2">{rec.sector}</span>
+                                          <p className="text-xs text-muted-foreground mt-0.5">{rec.recommendation}</p>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            {insights.sectorAnalytics && insights.sectorAnalytics.length > 0 && (
+                              <Card>
+                                <CardHeader>
+                                  <CardTitle className="flex items-center gap-2">
+                                    <BarChart3 className="h-5 w-5 text-blue-500" />
+                                    Sector-by-Sector Analytics
+                                  </CardTitle>
+                                  <CardDescription>Priority breakdown by business area — click to expand</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="space-y-2">
+                                    {insights.sectorAnalytics.map((sector: any) => (
+                                      <div key={sector.sector} className="border rounded-lg overflow-hidden">
+                                        <div
+                                          className="p-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 transition-colors"
+                                          onClick={() => setExpandedInsightSector(
+                                            expandedInsightSector === sector.sector ? null : sector.sector
+                                          )}
+                                          data-testid={`sector-analytics-${sector.sector}`}
+                                        >
+                                          <div className="flex items-center gap-3">
+                                            <span className="font-medium">{sector.sector}</span>
+                                            <div className="flex gap-1">
+                                              {sector.highCount > 0 && (
+                                                <Badge className="bg-red-100 text-red-700 text-xs">{sector.highCount} high</Badge>
+                                              )}
+                                              {sector.mediumCount > 0 && (
+                                                <Badge className="bg-yellow-100 text-yellow-700 text-xs">{sector.mediumCount} med</Badge>
+                                              )}
+                                              {sector.lowCount > 0 && (
+                                                <Badge className="bg-green-100 text-green-700 text-xs">{sector.lowCount} low</Badge>
+                                              )}
+                                            </div>
+                                          </div>
+                                          <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${expandedInsightSector === sector.sector ? "rotate-180" : ""}`} />
+                                        </div>
+                                        {expandedInsightSector === sector.sector && sector.topRecommendation && (
+                                          <div className="p-3 border-t bg-gray-50 text-sm text-muted-foreground">
+                                            <p className="font-medium text-foreground text-xs mb-1">Top recommendation:</p>
+                                            {sector.topRecommendation}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </CardContent>
+                              </Card>
+                            )}
+
+                            <div className="text-center text-xs text-muted-foreground py-2">
+                              AI analysis powered by eComBlueprint Intelligence Engine
+                              {insights.reviewedAt && (
+                                <span> — Last reviewed: {new Date(insights.reviewedAt).toLocaleDateString()}</span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </TabsContent>
+                  )}
                 </Tabs>
               </>
             )}

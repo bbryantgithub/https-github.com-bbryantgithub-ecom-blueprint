@@ -5285,6 +5285,106 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
   
+  app.get("/api/client/audits/:auditId/brain-insights", requireClient, async (req: ClientRequest, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+
+      if (!audit || audit.clientId !== req.clientId) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const reviews = await db.select()
+        .from(brainAuditReviews)
+        .where(and(
+          eq(brainAuditReviews.auditId, auditId),
+          eq(brainAuditReviews.status, "completed")
+        ))
+        .orderBy(desc(brainAuditReviews.createdAt))
+        .limit(1);
+
+      if (reviews.length === 0) {
+        return res.json({
+          success: true,
+          hasInsights: false,
+          data: null
+        });
+      }
+
+      const review = reviews[0];
+      const recs = (review.topRecommendations || []) as any[];
+
+      const highPriority = recs.filter((r: any) => r.priority === "high");
+      const mediumPriority = recs.filter((r: any) => r.priority === "medium");
+      const lowPriority = recs.filter((r: any) => r.priority === "low");
+
+      const sectorInsightMap = new Map<string, { high: number; medium: number; low: number; recs: any[] }>();
+      for (const rec of recs) {
+        const sector = rec.sector || "Other";
+        if (!sectorInsightMap.has(sector)) {
+          sectorInsightMap.set(sector, { high: 0, medium: 0, low: 0, recs: [] });
+        }
+        const entry = sectorInsightMap.get(sector)!;
+        entry[rec.priority as "high" | "medium" | "low"]++;
+        entry.recs.push(rec);
+      }
+
+      const sectorAnalytics = Array.from(sectorInsightMap.entries())
+        .map(([sector, data]) => ({
+          sector,
+          highCount: data.high,
+          mediumCount: data.medium,
+          lowCount: data.low,
+          totalIssues: data.high + data.medium + data.low,
+          topRecommendation: data.recs.sort((a: any, b: any) => {
+            const order: Record<string, number> = { high: 0, medium: 1, low: 2 };
+            return (order[a.priority] || 2) - (order[b.priority] || 2);
+          })[0]?.recommendation || "",
+        }))
+        .sort((a, b) => b.highCount - a.highCount || b.totalIssues - a.totalIssues);
+
+      res.json({
+        success: true,
+        hasInsights: true,
+        data: {
+          executiveSummary: review.executiveSummary,
+          priorityBreakdown: review.priorityBreakdown,
+          totalReviewed: review.totalReviewed,
+          scoresAdjusted: review.scoresAdjusted,
+          recommendations: {
+            high: highPriority.map((r: any) => ({
+              featureName: r.featureName,
+              sector: r.sector,
+              recommendation: r.recommendation,
+              implementation: r.implementation,
+              estimatedImpact: r.estimatedImpact,
+              bestDataSource: r.bestDataSource,
+              currentScore: r.currentScore,
+              suggestedScore: r.suggestedScore,
+            })),
+            medium: mediumPriority.map((r: any) => ({
+              featureName: r.featureName,
+              sector: r.sector,
+              recommendation: r.recommendation,
+              implementation: r.implementation,
+              estimatedImpact: r.estimatedImpact,
+            })),
+            low: lowPriority.map((r: any) => ({
+              featureName: r.featureName,
+              sector: r.sector,
+              recommendation: r.recommendation,
+            })),
+          },
+          sectorAnalytics,
+          reviewedAt: review.finishedAt,
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching brain insights for client:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch insights" });
+    }
+  });
+
   // Get client's roadmap items
   app.get("/api/client/audits/:auditId/roadmap", requireClient, async (req: ClientRequest, res) => {
     try {
