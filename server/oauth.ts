@@ -5,7 +5,10 @@ import { storage } from "./storage";
 export function initializeGoogleOAuth() {
   const clientID = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const callbackURL = process.env.GOOGLE_CALLBACK_URL || `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/api/auth/google/callback`;
+  const rawCallbackURL = process.env.GOOGLE_CALLBACK_URL || `${process.env.REPLIT_DEV_DOMAIN ? `https://${process.env.REPLIT_DEV_DOMAIN}` : 'http://localhost:5000'}/api/auth/google/callback`;
+  const callbackURL = rawCallbackURL.replace(/\\n/g, '').trim();
+
+  console.log(`Google OAuth callback URL: ${callbackURL}`);
 
   if (!clientID || !clientSecret) {
     console.warn("Google OAuth credentials not configured - GA4 OAuth integration will be unavailable");
