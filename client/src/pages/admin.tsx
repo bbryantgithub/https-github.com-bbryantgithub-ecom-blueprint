@@ -154,6 +154,7 @@ type Audit = {
   errorMessage: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  progressLogs: string[] | null;
   createdAt: string;
 };
 
@@ -4068,24 +4069,25 @@ function AuditsTable() {
   const { data: audits, isLoading, refetch } = useQuery({
     queryKey: ["/api/admin/audits"],
     queryFn: async () => {
-      const res = await fetch("/api/admin/audits");
+      const res = await fetch("/api/admin/audits", { credentials: "include" });
       const data = await res.json();
       return data.audits as Audit[];
     },
-    refetchInterval: 5000,
+    refetchInterval: 3000,
+    staleTime: 0,
   });
 
   const runningAuditIds = (audits || []).filter(a => a.status === 'running').map(a => a.id);
   
   const { data: allRunningProgress } = useQuery({
-    queryKey: ["/api/admin/audits/running-progress", ...runningAuditIds],
+    queryKey: ["/api/admin/audits/running-progress", ...runningAuditIds, progressAuditId],
     queryFn: async () => {
       const ids = runningAuditIds.length > 0 ? runningAuditIds : (progressAuditId ? [progressAuditId] : []);
       if (ids.length === 0) return {};
       const results: Record<number, { status: string; progressPercent: number; currentStep: string; progressLogs: string[]; startedAt: string; finishedAt: string | null }> = {};
       await Promise.all(ids.map(async (id) => {
         try {
-          const res = await fetch(`/api/admin/audits/${id}/progress`);
+          const res = await fetch(`/api/admin/audits/${id}/progress`, { credentials: "include" });
           const data = await res.json();
           results[id] = data;
         } catch {}
@@ -4094,6 +4096,7 @@ function AuditsTable() {
     },
     enabled: runningAuditIds.length > 0 || !!progressAuditId,
     refetchInterval: runningAuditIds.length > 0 || progressAuditId ? 2000 : false,
+    staleTime: 0,
   });
   
   const progressData = progressAuditId ? allRunningProgress?.[progressAuditId] || null : null;
@@ -4283,19 +4286,34 @@ function AuditsTable() {
                       </div>
                       {audit.status === "running" && (() => {
                         const progress = allRunningProgress?.[audit.id];
-                        const percent = progress?.progressPercent || 0;
-                        const step = progress?.currentStep || 'Starting...';
+                        let percent = progress?.progressPercent || 0;
+                        let step = progress?.currentStep || '';
+                        if (!percent && audit.progressLogs && audit.progressLogs.length > 0) {
+                          const logText = audit.progressLogs.join(' ').toLowerCase();
+                          let steps = 0;
+                          if (logText.includes('starting') || logText.includes('initializ')) steps = 1;
+                          if (logText.includes('shopify') || logText.includes('store data')) steps = 2;
+                          if (logText.includes('lighthouse') || logText.includes('pagespeed')) steps = 3;
+                          if (logText.includes('builtwith') || logText.includes('tech stack')) steps = 4;
+                          if (logText.includes('crawl') || logText.includes('frontend')) steps = 5;
+                          if (logText.includes('ga4') || logText.includes('analytics')) steps = 6;
+                          if (logText.includes('ai') || logText.includes('claude') || logText.includes('scoring')) steps = 7;
+                          percent = Math.min(Math.round((steps / 8) * 100), 95) || 5;
+                          const lastLog = audit.progressLogs[audit.progressLogs.length - 1] || '';
+                          step = lastLog.replace(/^\[.*?\]\s*/, '') || 'Processing...';
+                        }
+                        if (!step) step = 'Starting...';
                         return (
-                          <div className="space-y-1" data-testid={`progress-bar-audit-${audit.id}`}>
-                            <div className="w-full bg-white/10 rounded-full h-2 overflow-hidden">
+                          <div className="mt-2 space-y-1" data-testid={`progress-bar-audit-${audit.id}`}>
+                            <div className="w-full bg-white/20 rounded-full h-2.5 overflow-hidden">
                               <div
                                 className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-700 ease-out"
-                                style={{ width: `${percent}%` }}
+                                style={{ width: `${Math.max(percent, 3)}%` }}
                               />
                             </div>
                             <div className="flex justify-between items-center">
-                              <span className="text-[10px] text-muted-foreground truncate max-w-[120px]">{step}</span>
-                              <span className="text-[10px] text-blue-400 font-mono">{percent}%</span>
+                              <span className="text-xs text-blue-300 truncate max-w-[150px]">{step}</span>
+                              <span className="text-xs text-blue-400 font-mono font-bold">{percent}%</span>
                             </div>
                           </div>
                         );
