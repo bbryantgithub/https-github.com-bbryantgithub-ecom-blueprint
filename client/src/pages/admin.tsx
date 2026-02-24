@@ -1944,11 +1944,12 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       data-testid="checkbox-select-all"
                     />
                   </th>
-                  <th className="text-left p-3 font-medium">Test</th>
+                  <th className="text-left p-3 font-medium">Test Name</th>
+                  <th className="text-left p-3 font-medium">Test Code</th>
+                  <th className="text-left p-3 font-medium">Sector</th>
                   <th className="text-left p-3 font-medium text-center">Status</th>
                   <th className="text-left p-3 font-medium">Score</th>
                   <th className="text-left p-3 font-medium">Evidence</th>
-                  <th className="text-left p-3 font-medium">Sector</th>
                   <th className="text-left p-3 font-medium">Source</th>
                   <th className="text-left p-3 font-medium">Actions</th>
                 </tr>
@@ -1974,10 +1975,13 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       />
                     </td>
                     <td className="p-3">
-                      <div className="flex flex-col">
-                        <span className="font-medium">{finding.featureName}</span>
-                        <span className="text-xs text-muted-foreground">{finding.featureId}</span>
-                      </div>
+                      <span className="font-medium">{finding.featureName}</span>
+                    </td>
+                    <td className="p-3">
+                      <span className="text-xs text-muted-foreground font-mono">{finding.featureId}</span>
+                    </td>
+                    <td className="p-3">
+                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
                     </td>
                     <td className="p-3 text-center">
                       {isTested ? (
@@ -2012,9 +2016,6 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                       <EvidenceCell finding={finding} compact />
                     </td>
                     <td className="p-3">
-                      <Badge variant="outline" className="text-xs">{finding.sector}</Badge>
-                    </td>
-                    <td className="p-3">
                       {finding.integrationSource ? (
                         <Badge variant="outline" className={`text-xs ${
                           finding.integrationSource === 'shopify' ? 'border-green-500/50 text-green-400' :
@@ -2024,6 +2025,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                           finding.integrationSource === 'frontend_crawl' ? 'border-cyan-500/50 text-cyan-400' :
                           finding.integrationSource === 'combined' ? 'border-yellow-500/50 text-yellow-400' :
                           finding.integrationSource === 'manual' ? 'border-gray-500/50 text-gray-400' :
+                          finding.integrationSource === 'ai_claude' ? 'border-violet-500/50 text-violet-400' :
+                          finding.integrationSource === 'ai_minimax' ? 'border-pink-500/50 text-pink-400' :
                           'border-white/20 text-muted-foreground'
                         }`}>
                           {finding.integrationSource === 'frontend_crawl' ? 'Crawl' :
@@ -2033,6 +2036,8 @@ function FindingsViewer({ auditId, onBack }: { auditId: number; onBack: () => vo
                            finding.integrationSource === 'builtwith' ? 'BuiltWith' :
                            finding.integrationSource === 'combined' ? 'Combined' :
                            finding.integrationSource === 'manual' ? 'Manual' :
+                           finding.integrationSource === 'ai_claude' ? 'Claude AI' :
+                           finding.integrationSource === 'ai_minimax' ? 'MiniMax AI' :
                            finding.integrationSource}
                         </Badge>
                       ) : (

@@ -1867,10 +1867,49 @@ export async function registerRoutes(
       }
 
       const findings = await storage.getAuditFindings(auditId);
-      res.json({ success: true, findings, audit });
+      const resolvedFindings = findings.map(f => {
+        const info = resolveFeature(f.featureId);
+        return {
+          ...f,
+          featureName: (f.featureName && f.featureName !== f.featureId) ? f.featureName : info.name,
+          sector: (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector,
+          sectorId: (f.sectorId && f.sectorId > 0) ? f.sectorId : info.sectorId,
+        };
+      });
+      res.json({ success: true, findings: resolvedFindings, audit });
     } catch (error) {
       console.error("Error fetching audit findings:", error);
       res.status(500).json({ success: false, error: "Failed to fetch audit findings" });
+    }
+  });
+
+  // Fix all findings with Unknown sectors/names using feature-map
+  app.post("/api/admin/fix-findings-metadata", requireAdmin, async (req, res) => {
+    try {
+      const allAudits = await storage.getAllAudits();
+      let totalFixed = 0;
+      for (const audit of allAudits) {
+        const findings = await storage.getAuditFindings(audit.id);
+        for (const f of findings) {
+          const needsNameFix = !f.featureName || f.featureName === f.featureId;
+          const needsSectorFix = !f.sector || f.sector === 'Unknown';
+          if (needsNameFix || needsSectorFix) {
+            const info = resolveFeature(f.featureId);
+            const updateData: any = {};
+            if (needsNameFix) updateData.featureName = info.name;
+            if (needsSectorFix) {
+              updateData.sector = info.sector;
+              updateData.sectorId = info.sectorId;
+            }
+            await storage.updateAuditFinding(f.id, updateData);
+            totalFixed++;
+          }
+        }
+      }
+      res.json({ success: true, fixed: totalFixed });
+    } catch (error) {
+      console.error("Error fixing findings metadata:", error);
+      res.status(500).json({ success: false, error: "Failed to fix findings" });
     }
   });
 
@@ -1893,8 +1932,17 @@ export async function registerRoutes(
       const client = audit.clientId ? await storage.getClient(audit.clientId) : null;
 
       const sectorMap = new Map<string, { passed: number; failed: number; avgScore: number; scores: number[]; critical: string[] }>();
-      for (const f of findings) {
-        const isPassed = f.passed === 1 || f.passed === true;
+      const resolvedFindings = findings.map(f => {
+        const info = resolveFeature(f.featureId);
+        return {
+          ...f,
+          featureName: (f.featureName && f.featureName !== f.featureId) ? f.featureName : info.name,
+          sector: (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector,
+        };
+      });
+
+      for (const f of resolvedFindings) {
+        const isPassed = f.passed === 1 || (f.passed as any) === true;
         if (!sectorMap.has(f.sector)) {
           sectorMap.set(f.sector, { passed: 0, failed: 0, avgScore: 0, scores: [], critical: [] });
         }
@@ -1907,14 +1955,14 @@ export async function registerRoutes(
         }
       }
 
-      for (const [, s] of sectorMap) {
-        s.avgScore = s.scores.length > 0 ? Math.round(s.scores.reduce((a, b) => a + b, 0) / s.scores.length) : 0;
+      for (const [, s] of Array.from(sectorMap.entries())) {
+        s.avgScore = s.scores.length > 0 ? Math.round(s.scores.reduce((a: number, b: number) => a + b, 0) / s.scores.length) : 0;
       }
 
-      const totalPassed = findings.filter(f => f.passed === 1 || f.passed === true).length;
-      const totalFailed = findings.filter(f => f.passed !== 1 && f.passed !== true).length;
-      const criticalIssues = findings.filter(f => f.impact === 'critical' && f.passed !== 1 && f.passed !== true);
-      const highImpactIssues = findings.filter(f => f.impact === 'high' && f.passed !== 1 && f.passed !== true);
+      const totalPassed = resolvedFindings.filter(f => f.passed === 1 || (f.passed as any) === true).length;
+      const totalFailed = resolvedFindings.filter(f => f.passed !== 1 && (f.passed as any) !== true).length;
+      const criticalIssues = resolvedFindings.filter(f => f.impact === 'critical' && f.passed !== 1 && (f.passed as any) !== true);
+      const highImpactIssues = resolvedFindings.filter(f => f.impact === 'high' && f.passed !== 1 && (f.passed as any) !== true);
 
       const sectorSummary = Array.from(sectorMap.entries())
         .map(([name, data]) => `- ${name}: ${data.passed}/${data.passed + data.failed} passed (avg score: ${data.avgScore}/4)${data.critical.length > 0 ? ` | Critical gaps: ${data.critical.join(', ')}` : ''}`)
@@ -4419,12 +4467,13 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       // Format findings with fix guidance (hide internal reviewer notes)
       const clientFindings = findings.map(f => {
         const masterFeature = featureMap.get(f.featureId);
+        const info = resolveFeature(f.featureId);
         
         return {
           id: f.id,
-          sector: f.sector,
+          sector: (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector,
           featureId: f.featureId,
-          featureName: f.featureName,
+          featureName: (f.featureName && f.featureName !== f.featureId) ? f.featureName : info.name,
           passed: f.passed === 1,
           score: f.score,
           maxScore: f.maxScore,

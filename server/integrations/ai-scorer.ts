@@ -92,38 +92,44 @@ ${f.htmlContent ? `- Page HTML (truncated): ${f.htmlContent.substring(0, 3000)}`
 ${f.crawlEvidence ? `- Crawl/Detection Evidence: ${f.crawlEvidence}` : ""}
 `).join("\n---\n");
 
-  return `You are a senior e-commerce auditor conducting a comprehensive audit of ${targetUrl}. Analyze each feature thoroughly as if you were reviewing the site directly in a browser.
+  return `You are an expert e-commerce auditor acting as an advanced browser extension, conducting a deep technical audit of ${targetUrl}.
 
-For each feature, respond with a JSON array. Each element must have:
-- featureId: string (the feature ID)
-- score: number (0 to maxScore)
+AUDIT TARGET: ${targetUrl}
+
+YOUR ROLE: Analyze this e-commerce website as if you are a Chrome DevTools extension with access to the page DOM, network requests, scripts, stylesheets, and all page elements. Use your deep knowledge of:
+- Shopify themes, apps, and Liquid templates
+- Common e-commerce platforms and their tech stacks
+- Third-party integrations (Klarna, Afterpay, Yotpo, Klaviyo, Judge.me, etc.)
+- JavaScript libraries, tracking pixels, and analytics implementations
+- Accessibility standards (WCAG 2.1), SEO best practices, Core Web Vitals
+- E-commerce UX patterns, conversion optimization, and industry benchmarks
+
+For each feature below, provide a thorough analysis. Respond with a JSON array where each element has:
+- featureId: string (the feature ID exactly as given)
+- score: number (0 to maxScore, integer only)
 - confidence: "high" | "medium" | "low"
-- evidence: string (detailed factual evidence, 2-4 sentences. Mention specific elements, technologies, apps, or implementations you found. If HTML is provided, reference specific tags, classes, or content found.)
-- reasoning: string (explain WHY this score was given with specific justification. Reference best practices and industry standards.)
-- recommendation: string (actionable suggestion for improvement, even for high-scoring features. Be specific about what to implement and how.)
+- evidence: string (3-5 sentences of detailed factual evidence. Name specific apps, scripts, HTML elements, CSS classes, meta tags, or implementations found. Example: "Found Klarna on-site messaging widget loaded via klarna-placement script tag. The checkout page includes express payment buttons for Shop Pay, Apple Pay, and Google Pay via Shopify's dynamic checkout buttons.")
+- reasoning: string (2-3 sentences explaining the score. Reference specific industry standards, best practices, or benchmarks. Example: "Score of 3 because BNPL is present via Klarna but lacks Afterpay/Zip integration which is standard for AU/NZ markets.")
+- recommendation: string (1-3 actionable sentences. Be specific about WHAT to implement and HOW. Example: "Install Afterpay Shopify app and enable it as a payment method. Add BNPL messaging widgets on product pages showing installment amounts. Consider adding PayPal Pay in 4 for US customers.")
 
-Score meaning:
-- 0: Feature completely absent or critically broken — no implementation found
-- 1: Feature present but very poorly implemented — major issues that hurt user experience
-- 2: Feature present with significant gaps — functional but missing key elements
-- 3: Feature well implemented with minor improvements possible — meets industry standards
-- 4: Feature excellently implemented, best practice — exceptional implementation
+SCORING RUBRIC:
+- 0: Feature completely absent — no evidence of implementation whatsoever
+- 1: Minimal/broken implementation — present in code but non-functional or severely lacking
+- 2: Basic implementation with significant gaps — works but missing key components
+- 3: Good implementation — meets industry standards with room for improvement
+- 4: Excellent implementation — best-in-class, exceeds industry standards
 
-When analyzing HTML content:
-- Look for specific elements, CSS classes, JavaScript libraries, and third-party scripts
-- Identify Shopify apps, plugins, and integrations by their script tags, CSS, and DOM structure
-- Check for proper semantic HTML, accessibility attributes, and structured data
-- Evaluate implementation quality, not just presence
+ANALYSIS APPROACH:
+1. For each feature, first determine if the evidence (HTML, crawl data, Shopify data) confirms its presence
+2. If evidence is available, evaluate implementation quality and completeness
+3. If no direct evidence, use your knowledge of the platform and common patterns to assess likelihood
+4. Always provide specific, actionable recommendations even for well-scoring features
+5. Reference specific Shopify apps, tools, or implementations by name when relevant
 
-When evidence is limited:
-- Use your knowledge of common e-commerce platforms (especially Shopify) to infer likely implementation
-- If a feature code suggests a specific capability (e.g., CHK-005 = Express Checkout), analyze whether the available evidence supports its presence
-- Give "low" confidence when evidence is insufficient, but still provide your best assessment
-
-Features to score:
+Features to analyze:
 ${featureList}
 
-Respond ONLY with a valid JSON array. No markdown, no explanation outside JSON.`;
+Respond ONLY with a valid JSON array. No markdown, no code fences, no explanation outside JSON.`;
 }
 
 async function scoreWithClaude(
@@ -134,9 +140,15 @@ async function scoreWithClaude(
   const prompt = buildScoringPrompt(features);
 
   try {
+    const targetUrl = features[0]?.targetUrl || '';
+    const systemPrompt = targetUrl
+      ? `You are eComBlueprint AI — a Chrome extension-style e-commerce auditor. You have been installed on ${targetUrl} and have full access to analyze the DOM, network requests, scripts, stylesheets, cookies, localStorage, and all page elements. You analyze Shopify stores with the precision of a browser DevTools expert. Always be specific and reference actual technologies, apps, and implementations by name.`
+      : `You are eComBlueprint AI — an expert e-commerce auditor specializing in Shopify store analysis. You evaluate implementations with the precision of a browser DevTools expert. Always be specific and reference actual technologies, apps, and implementations by name.`;
+
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-5",
       max_tokens: 4096,
+      system: systemPrompt,
       messages: [{ role: "user", content: prompt }],
     });
 
@@ -227,7 +239,9 @@ async function scoreWithMiniMax(
     return scoreWithClaude(features, auditId);
   }
 
+  const targetUrl = features[0]?.targetUrl || 'the target website';
   const prompt = buildScoringPrompt(features);
+  const systemMsg = `You are an e-commerce website auditor. You are analyzing ${targetUrl}. You can browse this URL and inspect its pages, HTML structure, scripts, and technologies. Analyze each feature with specific evidence from the website. Reference actual apps, scripts, and implementations by name. Be thorough and specific in your evidence and recommendations.`;
 
   try {
     const response = await fetch("https://api.minimax.io/v1/text/chatcompletion_v2", {
@@ -238,7 +252,10 @@ async function scoreWithMiniMax(
       },
       body: JSON.stringify({
         model: "MiniMax-Text-01",
-        messages: [{ role: "user", content: prompt }],
+        messages: [
+          { role: "system", content: systemMsg },
+          { role: "user", content: prompt }
+        ],
         max_tokens: 4096,
         temperature: 0.1,
       }),
