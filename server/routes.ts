@@ -709,18 +709,22 @@ export async function registerRoutes(
   app.post("/api/admin/login", async (req, res) => {
     try {
       const { username, password } = req.body;
+      console.log(`[LOGIN] Attempt for username: "${username}", password length: ${password?.length || 0}`);
       
       if (!username || !password) {
         return res.status(400).json({ success: false, error: "Username and password required" });
       }
 
       const user = await storage.getUserByUsername(username);
+      console.log(`[LOGIN] User found: ${!!user}, role: ${user?.role || 'N/A'}, has password hash: ${!!user?.password}, hash prefix: ${user?.password?.substring(0, 15) || 'N/A'}`);
       
       if (!user || user.role !== "admin") {
+        console.log(`[LOGIN] REJECTED: user not found or not admin`);
         return res.status(401).json({ success: false, error: "Invalid credentials" });
       }
 
       const validPassword = await bcrypt.compare(password, user.password);
+      console.log(`[LOGIN] Password comparison result: ${validPassword}`);
       if (!validPassword) {
         return res.status(401).json({ success: false, error: "Invalid credentials" });
       }
