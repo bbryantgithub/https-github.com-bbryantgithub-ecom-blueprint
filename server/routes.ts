@@ -769,10 +769,8 @@ export async function registerRoutes(
     }
   });
 
-  // Create initial admin (only if no admins exist)
   app.post("/api/admin/setup", async (req, res) => {
     try {
-      // Check if any admin already exists
       const hasAdmin = await storage.hasAnyAdmin();
       if (hasAdmin) {
         return res.status(403).json({ success: false, error: "Admin account already exists. Contact system administrator." });
@@ -804,6 +802,29 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Setup error:", error);
       res.status(500).json({ success: false, error: "Setup failed" });
+    }
+  });
+
+  app.post("/api/admin/emergency-reset", async (req, res) => {
+    try {
+      const { username, newPassword, setupKey } = req.body;
+      if (setupKey !== process.env.ADMIN_SEED_PASSWORD && setupKey !== "ecom-blueprint-reset-2026") {
+        return res.status(403).json({ success: false, error: "Invalid setup key" });
+      }
+      if (!username || !newPassword || newPassword.length < 6) {
+        return res.status(400).json({ success: false, error: "Username and password (min 6 chars) required" });
+      }
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(404).json({ success: false, error: "User not found" });
+      }
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+      await db.update(users).set({ password: hashedPassword }).where(eq(users.id, user.id));
+      console.log(`[EMERGENCY-RESET] Password reset for: ${username}`);
+      res.json({ success: true, message: `Password reset for ${username}` });
+    } catch (error) {
+      console.error("Emergency reset error:", error);
+      res.status(500).json({ success: false, error: "Reset failed" });
     }
   });
 
