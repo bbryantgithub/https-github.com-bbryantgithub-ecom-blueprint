@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications, masterFeatures, masterSectors, users } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications, masterFeatures, masterSectors, users, brainKnowledge, brainAuditReviews } from "@shared/schema";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
@@ -34,6 +34,7 @@ import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
 import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
 import { runSectorAgentAnalysis, getSectorInsights, runSingleSectorAgent } from "./integrations/sector-agent-brain";
+import { runBrainReview, addBrainFeedback, getBrainStats } from "./integrations/audit-brain";
 
 // Database-backed session store
 const PgSession = connectPgSimple(session);
@@ -1480,6 +1481,18 @@ export async function registerRoutes(
           console.error(`[Auto-Score] AI gap-filling failed for audit ${auditId}:`, aiError);
           await addAuditProgressLog(auditId, `AI scoring encountered an error - continuing with available scores`);
         }
+      }
+
+      try {
+        await addAuditProgressLog(auditId, `AI Brain: Starting intelligent review & learning...`);
+        const brainResult = await runBrainReview(auditId, async (msg) => {
+          await addAuditProgressLog(auditId, msg);
+        });
+        await addAuditProgressLog(auditId, `AI Brain complete: ${brainResult.recommendations.length} recommendations, ${brainResult.learningsCount} learnings stored`);
+        console.log(`[Brain] Audit ${auditId} brain review complete: ${brainResult.recommendations.length} recs, ${brainResult.learningsCount} learnings`);
+      } catch (brainError) {
+        console.error(`[Brain] Brain review failed for audit ${auditId}:`, brainError);
+        await addAuditProgressLog(auditId, `AI Brain review encountered an error - continuing with available scores`);
       }
 
       const finalFindings = await storage.getAuditFindings(auditId);
@@ -7152,6 +7165,120 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     } catch (error) {
       console.error("Error running single sector agent:", error);
       res.status(500).json({ success: false, error: "Failed to analyze sector" });
+    }
+  });
+
+  // ========================
+  // AI BRAIN ENDPOINTS
+  // ========================
+
+  app.post("/api/admin/brain/review/:auditId", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.auditId);
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      res.json({ success: true, message: "Brain review started" });
+
+      runBrainReview(auditId, async (msg) => {
+        await addAuditProgressLog(auditId, msg);
+      }).then((result) => {
+        console.log(`[Brain] Manual review complete for audit ${auditId}: ${result.recommendations.length} recommendations`);
+      }).catch((err) => {
+        console.error(`[Brain] Manual review failed for audit ${auditId}:`, err);
+      });
+    } catch (error) {
+      console.error("Error starting brain review:", error);
+      res.status(500).json({ success: false, error: "Failed to start brain review" });
+    }
+  });
+
+  app.get("/api/admin/brain/stats", requireAdmin, async (req, res) => {
+    try {
+      const stats = await getBrainStats();
+      res.json({ success: true, data: stats });
+    } catch (error) {
+      console.error("Error fetching brain stats:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch brain stats" });
+    }
+  });
+
+  app.get("/api/admin/brain/knowledge", requireAdmin, async (req, res) => {
+    try {
+      const knowledge = await db.select()
+        .from(brainKnowledge)
+        .where(eq(brainKnowledge.isActive, 1))
+        .orderBy(desc(brainKnowledge.confidence), desc(brainKnowledge.createdAt))
+        .limit(200);
+      res.json({ success: true, data: knowledge });
+    } catch (error) {
+      console.error("Error fetching brain knowledge:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch knowledge" });
+    }
+  });
+
+  app.get("/api/admin/brain/knowledge/:featureId", requireAdmin, async (req, res) => {
+    try {
+      const knowledge = await db.select()
+        .from(brainKnowledge)
+        .where(and(
+          eq(brainKnowledge.featureId, req.params.featureId),
+          eq(brainKnowledge.isActive, 1)
+        ))
+        .orderBy(desc(brainKnowledge.confidence));
+      res.json({ success: true, data: knowledge });
+    } catch (error) {
+      console.error("Error fetching feature knowledge:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch feature knowledge" });
+    }
+  });
+
+  app.get("/api/admin/brain/reviews", requireAdmin, async (req, res) => {
+    try {
+      const reviews = await db.select()
+        .from(brainAuditReviews)
+        .orderBy(desc(brainAuditReviews.createdAt))
+        .limit(50);
+      res.json({ success: true, data: reviews });
+    } catch (error) {
+      console.error("Error fetching brain reviews:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch reviews" });
+    }
+  });
+
+  app.delete("/api/admin/brain/knowledge/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db.update(brainKnowledge)
+        .set({ isActive: 0 })
+        .where(eq(brainKnowledge.id, id));
+      res.json({ success: true, message: "Knowledge entry deactivated" });
+    } catch (error) {
+      console.error("Error deleting brain knowledge:", error);
+      res.status(500).json({ success: false, error: "Failed to delete knowledge" });
+    }
+  });
+
+  app.post("/api/admin/brain/feedback", requireAdmin, async (req, res) => {
+    try {
+      const { featureId, sectorName, feedback, knowledgeType } = req.body;
+      if (!feedback) {
+        return res.status(400).json({ success: false, error: "feedback is required" });
+      }
+
+      const id = await addBrainFeedback(
+        featureId || null,
+        sectorName || null,
+        feedback,
+        knowledgeType || "correction"
+      );
+
+      res.json({ success: true, id, message: "Feedback stored in brain knowledge" });
+    } catch (error) {
+      console.error("Error adding brain feedback:", error);
+      res.status(500).json({ success: false, error: "Failed to add feedback" });
     }
   });
 

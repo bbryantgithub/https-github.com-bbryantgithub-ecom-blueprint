@@ -58,6 +58,19 @@ Session-based authentication using `express-session` and `connect-pg-simple` wit
 
 A multi-agent AI system where each of 32 sectors has an AI agent for analyzing audit findings, communicating cross-sector insights, and generating a unified report with top opportunities and health scores.
 
+### Self-Improving AI Audit Brain
+
+A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) that automatically runs after every audit:
+-   **Automatic Review:** Reviews all audit findings to verify scores, determine best data sources, and classify priority (high/medium/low).
+-   **Score Adjustments:** Automatically corrects scores when evidence doesn't support the current score (respects manual overrides).
+-   **Knowledge Learning:** Extracts patterns, scoring rules, data source preferences, and corrections from each audit into a persistent `brain_knowledge` table.
+-   **Cross-Audit Memory:** Knowledge base grows with each audit — learned rules are injected into future AI prompts, making the brain smarter over time.
+-   **Admin Feedback:** Admins can manually teach the brain via the "Teach Brain" interface, providing corrections and scoring rules.
+-   **Zero Intervention:** Runs fully automatically as part of the audit pipeline after AI scoring completes.
+-   **Dashboard:** Admin "AI Brain" panel shows stats, review history with executive summaries, knowledge base viewer, and teaching interface.
+-   **Database Tables:** `brain_knowledge` (learned patterns/rules), `brain_audit_reviews` (review results per audit).
+-   **API Endpoints:** `/api/admin/brain/review/:auditId`, `/api/admin/brain/stats`, `/api/admin/brain/knowledge`, `/api/admin/brain/reviews`, `/api/admin/brain/feedback`.
+
 ### Billing & Usage Tracking
 
 Logs all integration API calls (Claude AI, MiniMax AI, Lighthouse/PageSpeed, BuiltWith, Shopify Admin API, GA4, Frontend Crawler) to `api_usage_logs` table, tracking costs and usage, with an Admin UI for monitoring.

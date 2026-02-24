@@ -101,7 +101,9 @@ import {
   ChevronLeft,
   ClipboardCopy,
   Key,
-  Shield
+  Shield,
+  BrainCircuit,
+  Lightbulb
 } from "lucide-react";
 
 type Lead = {
@@ -10986,6 +10988,413 @@ function UserManagementPanel() {
   );
 }
 
+function AIBrainPanel() {
+  const queryClient = useQueryClient();
+  const [feedbackText, setFeedbackText] = useState("");
+  const [feedbackFeatureId, setFeedbackFeatureId] = useState("");
+  const [feedbackSector, setFeedbackSector] = useState("");
+  const [feedbackType, setFeedbackType] = useState<string>("correction");
+  const [selectedReview, setSelectedReview] = useState<any>(null);
+
+  const { data: statsData, isLoading: statsLoading } = useQuery({
+    queryKey: ["/api/admin/brain/stats"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/brain/stats", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  const { data: knowledgeData, isLoading: knowledgeLoading } = useQuery({
+    queryKey: ["/api/admin/brain/knowledge"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/brain/knowledge", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  const { data: reviewsData, isLoading: reviewsLoading } = useQuery({
+    queryKey: ["/api/admin/brain/reviews"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/brain/reviews", { credentials: "include" });
+      return res.json();
+    },
+  });
+
+  const deleteKnowledge = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/admin/brain/knowledge/${id}`, { method: "DELETE", credentials: "include" });
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/admin/brain/knowledge"] }),
+  });
+
+  const submitFeedback = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/brain/feedback", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          featureId: feedbackFeatureId || null,
+          sectorName: feedbackSector || null,
+          feedback: feedbackText,
+          knowledgeType: feedbackType,
+        }),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      setFeedbackText("");
+      setFeedbackFeatureId("");
+      setFeedbackSector("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/brain/knowledge"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/brain/stats"] });
+    },
+  });
+
+  const stats = statsData?.data;
+  const knowledge = knowledgeData?.data || [];
+  const reviews = reviewsData?.data || [];
+
+  const priorityColors: Record<string, string> = {
+    high: "bg-red-500/20 text-red-400 border-red-500/30",
+    medium: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30",
+    low: "bg-green-500/20 text-green-400 border-green-500/30",
+  };
+
+  const knowledgeTypeColors: Record<string, string> = {
+    scoring_rule: "bg-blue-500/20 text-blue-400",
+    data_source_preference: "bg-purple-500/20 text-purple-400",
+    correction: "bg-orange-500/20 text-orange-400",
+    pattern: "bg-cyan-500/20 text-cyan-400",
+    recommendation_template: "bg-green-500/20 text-green-400",
+    integration_insight: "bg-pink-500/20 text-pink-400",
+  };
+
+  return (
+    <div className="space-y-6" data-testid="ai-brain-panel">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="bg-gradient-to-br from-purple-500/10 to-blue-500/10 border-purple-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-purple-500/20">
+                <BrainCircuit className="w-5 h-5 text-purple-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Knowledge Base</p>
+                <p className="text-2xl font-bold" data-testid="text-knowledge-count">{statsLoading ? "..." : stats?.totalKnowledge || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-br from-blue-500/10 to-cyan-500/10 border-blue-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-blue-500/20">
+                <Eye className="w-5 h-5 text-blue-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Audits Reviewed</p>
+                <p className="text-2xl font-bold" data-testid="text-reviews-count">{statsLoading ? "..." : stats?.totalReviews || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-br from-green-500/10 to-emerald-500/10 border-green-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-green-500/20">
+                <Lightbulb className="w-5 h-5 text-green-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Recommendations</p>
+                <p className="text-2xl font-bold" data-testid="text-recs-count">{statsLoading ? "..." : stats?.totalRecommendations || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-br from-amber-500/10 to-orange-500/10 border-amber-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-amber-500/20">
+                <Sparkles className="w-5 h-5 text-amber-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Avg. Confidence</p>
+                <p className="text-2xl font-bold" data-testid="text-confidence">{statsLoading ? "..." : `${stats?.avgConfidence || 0}%`}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Tabs defaultValue="reviews" className="w-full">
+        <TabsList className="bg-card/50">
+          <TabsTrigger value="reviews" data-testid="tab-brain-reviews">Reviews</TabsTrigger>
+          <TabsTrigger value="knowledge" data-testid="tab-brain-knowledge">Knowledge Base</TabsTrigger>
+          <TabsTrigger value="feedback" data-testid="tab-brain-feedback">Teach Brain</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="reviews" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <History className="w-5 h-5" />
+                Brain Audit Reviews
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {reviewsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : reviews.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <BrainCircuit className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No brain reviews yet. Run an audit to see the brain in action.</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((review: any) => (
+                    <div
+                      key={review.id}
+                      className="p-4 rounded-lg border border-white/10 bg-card/30 hover:bg-card/50 transition-colors cursor-pointer"
+                      onClick={() => setSelectedReview(selectedReview?.id === review.id ? null : review)}
+                      data-testid={`review-card-${review.id}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <Badge variant="outline" className={review.status === "completed" ? "border-green-500/30 text-green-400" : review.status === "running" ? "border-blue-500/30 text-blue-400" : "border-red-500/30 text-red-400"}>
+                            {review.status}
+                          </Badge>
+                          <span className="text-sm font-medium">Audit #{review.auditId}</span>
+                        </div>
+                        <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                          <span>{review.totalReviewed || 0} reviewed</span>
+                          <span>{review.scoresAdjusted || 0} adjusted</span>
+                          <span>{review.recommendationsGenerated || 0} recs</span>
+                          <span>{review.learningsExtracted || 0} learnings</span>
+                          {review.costUsd && <span>${parseFloat(review.costUsd).toFixed(4)}</span>}
+                        </div>
+                      </div>
+
+                      {review.priorityBreakdown && (
+                        <div className="flex gap-2 mt-2">
+                          <Badge className={priorityColors.high}>{review.priorityBreakdown.high || 0} High</Badge>
+                          <Badge className={priorityColors.medium}>{review.priorityBreakdown.medium || 0} Medium</Badge>
+                          <Badge className={priorityColors.low}>{review.priorityBreakdown.low || 0} Low</Badge>
+                        </div>
+                      )}
+
+                      {selectedReview?.id === review.id && (
+                        <div className="mt-4 space-y-4">
+                          {review.executiveSummary && (
+                            <div className="p-3 rounded bg-card/50 text-sm">
+                              <p className="font-medium mb-1 text-purple-400">Executive Summary</p>
+                              <p className="text-muted-foreground whitespace-pre-wrap">{review.executiveSummary}</p>
+                            </div>
+                          )}
+
+                          {review.topRecommendations && review.topRecommendations.length > 0 && (
+                            <div>
+                              <p className="font-medium mb-2 text-sm">Top Recommendations</p>
+                              <div className="space-y-2">
+                                {review.topRecommendations.slice(0, 10).map((rec: any, idx: number) => (
+                                  <div key={idx} className="p-3 rounded border border-white/5 bg-card/30 text-sm">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <Badge className={priorityColors[rec.priority] || priorityColors.medium}>{rec.priority}</Badge>
+                                      <span className="font-medium">{rec.featureName}</span>
+                                      <span className="text-xs text-muted-foreground">{rec.sector}</span>
+                                    </div>
+                                    <p className="text-muted-foreground">{rec.recommendation}</p>
+                                    {rec.implementation && (
+                                      <p className="text-xs text-muted-foreground mt-1">
+                                        <span className="text-blue-400">Implementation:</span> {rec.implementation}
+                                      </p>
+                                    )}
+                                    <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
+                                      <span>Source: <span className="text-purple-400">{rec.bestDataSource}</span></span>
+                                      {rec.estimatedImpact && <span>Impact: {rec.estimatedImpact}</span>}
+                                      {rec.suggestedScore !== undefined && rec.suggestedScore !== null && (
+                                        <span>Score: {rec.currentScore} → {rec.suggestedScore}</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="knowledge" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Database className="w-5 h-5" />
+                Knowledge Base ({knowledge.length} entries)
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {knowledgeLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : knowledge.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <Lightbulb className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No knowledge yet. The brain learns from each audit it reviews.</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {knowledge.map((k: any) => (
+                    <div key={k.id} className="p-3 rounded-lg border border-white/10 bg-card/30 flex items-start gap-3" data-testid={`knowledge-entry-${k.id}`}>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge className={knowledgeTypeColors[k.knowledgeType] || "bg-gray-500/20 text-gray-400"}>
+                            {k.knowledgeType?.replace(/_/g, " ")}
+                          </Badge>
+                          <span className="text-sm font-medium truncate">{k.title}</span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                          {k.sectorName && <span>Sector: {k.sectorName}</span>}
+                          {k.featureId && <span>Feature: {k.featureId}</span>}
+                          <span>Confidence: {k.confidence}%</span>
+                          <span>Applied: {k.appliedCount}x</span>
+                          {k.sourceAuditId && <span>From audit #{k.sourceAuditId}</span>}
+                        </div>
+                        {k.content && (
+                          <p className="text-xs text-muted-foreground mt-1 truncate">
+                            {k.content.rule || k.content.correction || k.content.pattern || k.content.reasoning || ""}
+                          </p>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-400 hover:text-red-300 shrink-0"
+                        onClick={() => deleteKnowledge.mutate(k.id)}
+                        data-testid={`btn-delete-knowledge-${k.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="feedback" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Send className="w-5 h-5" />
+                Teach the Brain
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Provide corrections or rules that the brain should learn and apply to future audits.
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <Label>Knowledge Type</Label>
+                  <Select value={feedbackType} onValueChange={setFeedbackType}>
+                    <SelectTrigger data-testid="select-feedback-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="correction">Correction</SelectItem>
+                      <SelectItem value="scoring_rule">Scoring Rule</SelectItem>
+                      <SelectItem value="data_source_preference">Data Source Preference</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Feature ID (optional)</Label>
+                  <Input
+                    placeholder="e.g., UX_001"
+                    value={feedbackFeatureId}
+                    onChange={(e) => setFeedbackFeatureId(e.target.value)}
+                    data-testid="input-feedback-feature"
+                  />
+                </div>
+                <div>
+                  <Label>Sector (optional)</Label>
+                  <Input
+                    placeholder="e.g., UX & Design"
+                    value={feedbackSector}
+                    onChange={(e) => setFeedbackSector(e.target.value)}
+                    data-testid="input-feedback-sector"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <Label>Your feedback / rule / correction</Label>
+                <Textarea
+                  placeholder="e.g., Feature UX_001 should always score 5/5 on Shopify stores with Oberlo installed because..."
+                  value={feedbackText}
+                  onChange={(e) => setFeedbackText(e.target.value)}
+                  rows={4}
+                  data-testid="textarea-feedback"
+                />
+              </div>
+
+              <Button
+                onClick={() => submitFeedback.mutate()}
+                disabled={!feedbackText || submitFeedback.isPending}
+                data-testid="btn-submit-feedback"
+              >
+                {submitFeedback.isPending ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</>
+                ) : (
+                  <><BrainCircuit className="w-4 h-4 mr-2" /> Teach Brain</>
+                )}
+              </Button>
+
+              {submitFeedback.isSuccess && (
+                <p className="text-sm text-green-400">Feedback stored in brain knowledge base.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          {stats?.topSectors && stats.topSectors.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <BarChart3 className="w-5 h-5" />
+                  Top Learning Sectors
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {stats.topSectors.map((s: any, i: number) => (
+                    <div key={i} className="flex items-center justify-between p-2 rounded bg-card/30">
+                      <span className="text-sm">{s.sector}</span>
+                      <Badge variant="outline">{s.count} learnings</Badge>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -11079,6 +11488,14 @@ export default function AdminPage() {
       ],
     },
     {
+      id: "intelligence",
+      label: "Intelligence",
+      icon: BrainCircuit,
+      items: [
+        { id: "ai-brain", label: "AI Brain", icon: BrainCircuit },
+      ],
+    },
+    {
       id: "resources",
       label: "Resources",
       icon: BookOpen,
@@ -11114,6 +11531,7 @@ export default function AdminPage() {
       case "testing": return <IntegrationTestingPanel />;
       case "documents": return <DocumentsPanel />;
       case "user-management": return <UserManagementPanel />;
+      case "ai-brain": return <AIBrainPanel />;
       default: return <LeadsTable />;
     }
   };

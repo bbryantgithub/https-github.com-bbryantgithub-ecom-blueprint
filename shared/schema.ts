@@ -1580,3 +1580,88 @@ export const insertApiUsageLogSchema = createInsertSchema(apiUsageLogs).omit({
 
 export type InsertApiUsageLog = z.infer<typeof insertApiUsageLogSchema>;
 export type ApiUsageLog = typeof apiUsageLogs.$inferSelect;
+
+// =============================================================================
+// AI AUDIT BRAIN - KNOWLEDGE & LEARNING SYSTEM
+// =============================================================================
+
+export const brainKnowledge = pgTable("brain_knowledge", {
+  id: serial("id").primaryKey(),
+  featureId: text("feature_id"),
+  sectorName: text("sector_name"),
+  knowledgeType: text("knowledge_type").$type<
+    "scoring_rule" | "data_source_preference" | "correction" | "pattern" | "recommendation_template" | "integration_insight"
+  >().notNull(),
+  title: text("title").notNull(),
+  content: jsonb("content").$type<{
+    rule?: string;
+    preferredSource?: string;
+    reasoning?: string;
+    beforeScore?: number;
+    afterScore?: number;
+    correction?: string;
+    pattern?: string;
+    priority?: "high" | "medium" | "low";
+    recommendationTemplate?: string;
+    integrationData?: Record<string, any>;
+  }>().notNull(),
+  sourceAuditId: integer("source_audit_id"),
+  confidence: integer("confidence").default(50).notNull(),
+  appliedCount: integer("applied_count").default(0).notNull(),
+  successRate: integer("success_rate").default(100),
+  isActive: integer("is_active").default(1).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertBrainKnowledgeSchema = createInsertSchema(brainKnowledge).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertBrainKnowledge = z.infer<typeof insertBrainKnowledgeSchema>;
+export type BrainKnowledge = typeof brainKnowledge.$inferSelect;
+
+export const brainAuditReviews = pgTable("brain_audit_reviews", {
+  id: serial("id").primaryKey(),
+  auditId: integer("audit_id").notNull(),
+  status: text("status").$type<"pending" | "running" | "completed" | "failed">().default("pending").notNull(),
+  totalReviewed: integer("total_reviewed").default(0),
+  scoresAdjusted: integer("scores_adjusted").default(0),
+  recommendationsGenerated: integer("recommendations_generated").default(0),
+  learningsExtracted: integer("learnings_extracted").default(0),
+  dataSourceChanges: integer("data_source_changes").default(0),
+  priorityBreakdown: jsonb("priority_breakdown").$type<{
+    high: number;
+    medium: number;
+    low: number;
+  }>(),
+  executiveSummary: text("executive_summary"),
+  topRecommendations: jsonb("top_recommendations").$type<Array<{
+    featureId: string;
+    featureName: string;
+    sector: string;
+    priority: "high" | "medium" | "low";
+    currentScore: number;
+    suggestedScore?: number;
+    recommendation: string;
+    implementation: string;
+    estimatedImpact: string;
+    bestDataSource: string;
+    reasoning: string;
+  }>>(),
+  costUsd: text("cost_usd").default("0"),
+  totalTokens: integer("total_tokens").default(0),
+  startedAt: timestamp("started_at"),
+  finishedAt: timestamp("finished_at"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertBrainAuditReviewSchema = createInsertSchema(brainAuditReviews).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertBrainAuditReview = z.infer<typeof insertBrainAuditReviewSchema>;
+export type BrainAuditReview = typeof brainAuditReviews.$inferSelect;
