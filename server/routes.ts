@@ -24,7 +24,7 @@ import { initializeGoogleOAuth, getActiveOAuthEmail, getValidOAuthToken, disconn
 import { discoverGA4Properties } from "./adminApi";
 import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
-import { scoreWithAI, convertAIScoresToAutoScores, type AIScoreRequest } from "./integrations/ai-scorer";
+import { scoreWithAI, convertAIScoresToAutoScores, selectProvider, type AIScoreRequest } from "./integrations/ai-scorer";
 import { getUsageDashboard } from "./integrations/billing-tracker";
 import { runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./integrations/lighthouse";
 import { fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./integrations/builtwith";
@@ -1401,10 +1401,93 @@ export async function registerRoutes(
       if (report.crawlRan) sources.push(`Crawler(${report.summary.crawlScored})`);
       console.log(`[Auto-Score] Audit ${auditId} complete: ${report.totalFeaturesScored} auto-scored + manual review items created`);
 
-      const totalScored = report.scores.filter((s: any) => s.autoScored).length;
-      const totalPassed = report.scores.filter((s: any) => s.autoScored && s.score >= 3).length;
-      const totalCritical = report.scores.filter((s: any) => s.autoScored && s.score === 0).length;
-      const totalWarnings = report.scores.filter((s: any) => s.autoScored && s.score > 0 && s.score < 3).length;
+      const hasClaudeKey = !!process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY;
+      const hasMiniMaxKey = !!process.env.MINIMAX_API_KEY;
+      if (hasClaudeKey || hasMiniMaxKey) {
+        try {
+          await addAuditProgressLog(auditId, `Starting AI scoring (Claude + MiniMax) for unscored features...`);
+          console.log(`[Auto-Score] Starting AI gap-filling for audit ${auditId}`);
+          
+          const allFindings = await storage.getAuditFindings(auditId);
+          const unscoredFindings = allFindings.filter(f => 
+            !f.autoStatus || f.autoStatus === 'pending' || f.autoStatus === 'manual_only'
+          );
+          
+          if (unscoredFindings.length > 0) {
+            const allMasterFeaturesForAI = await db.select().from(masterFeatures);
+            const featureMapForAI = new Map(allMasterFeaturesForAI.map(f => [f.featureId, f]));
+            
+            const sectorGroups = new Map<string, typeof unscoredFindings>();
+            for (const f of unscoredFindings) {
+              const existing = sectorGroups.get(f.sector) || [];
+              existing.push(f);
+              sectorGroups.set(f.sector, existing);
+            }
+            
+            let aiScoredCount = 0;
+            let aiTotalCost = 0;
+            const sectorEntries = Array.from(sectorGroups.entries());
+            
+            for (let i = 0; i < sectorEntries.length; i++) {
+              const [sectorName, sectorFindings] = sectorEntries[i];
+              const provider = selectProvider(sectorName);
+              await addAuditProgressLog(auditId, `AI scoring sector ${i + 1}/${sectorEntries.length}: ${sectorName} (${provider})`);
+              
+              const aiRequests: AIScoreRequest[] = sectorFindings.map(f => {
+                const master = featureMapForAI.get(f.featureId);
+                return {
+                  featureId: f.featureId,
+                  featureName: f.featureName,
+                  sector: f.sector,
+                  description: (master as any)?.description || master?.definition || f.details || f.featureName,
+                  scoringGuidelines: master?.scoringGuidelines ? JSON.stringify(master.scoringGuidelines) : undefined,
+                  existingEvidence: f.evidence || undefined,
+                  maxScore: f.maxScore || 4,
+                };
+              });
+              
+              try {
+                const result = await scoreWithAI(aiRequests, auditId);
+                const autoScores = convertAIScoresToAutoScores(result.results);
+                
+                for (const score of autoScores) {
+                  const finding = sectorFindings.find(f => f.featureId === score.featureId);
+                  if (finding) {
+                    await storage.updateAuditFinding(finding.id, {
+                      score: score.score,
+                      evidence: score.evidence,
+                      autoStatus: score.score > 0 ? 'detected' : 'not_detected',
+                      integrationSource: score.source,
+                      aiConfidenceScore: score.confidence === 'high' ? 90 : score.confidence === 'medium' ? 60 : 30,
+                      aiConfidenceReason: score.rawData?.reasoning || 'AI-scored',
+                    });
+                    aiScoredCount++;
+                  }
+                }
+                aiTotalCost += result.totalCostUsd;
+              } catch (sectorErr) {
+                console.error(`[Auto-Score] AI scoring failed for sector ${sectorName}:`, sectorErr);
+                await addAuditProgressLog(auditId, `AI scoring failed for ${sectorName} - skipping`);
+              }
+            }
+            
+            await addAuditProgressLog(auditId, `AI scoring complete: ${aiScoredCount} features scored, cost: $${aiTotalCost.toFixed(4)}`);
+            console.log(`[Auto-Score] AI gap-filling complete: ${aiScoredCount} features, cost: $${aiTotalCost.toFixed(4)}`);
+          } else {
+            await addAuditProgressLog(auditId, `No unscored features - AI scoring not needed`);
+          }
+        } catch (aiError) {
+          console.error(`[Auto-Score] AI gap-filling failed for audit ${auditId}:`, aiError);
+          await addAuditProgressLog(auditId, `AI scoring encountered an error - continuing with available scores`);
+        }
+      }
+
+      const finalFindings = await storage.getAuditFindings(auditId);
+      const scoredFindings = finalFindings.filter(f => f.autoStatus === 'detected' || f.autoStatus === 'not_detected' || f.autoStatus === 'partial');
+      const totalScored = scoredFindings.length || report.scores.filter((s: any) => s.autoScored).length;
+      const totalPassed = scoredFindings.filter(f => (f.score ?? 0) >= 3).length || report.scores.filter((s: any) => s.autoScored && s.score >= 3).length;
+      const totalCritical = scoredFindings.filter(f => (f.score ?? 0) === 0).length;
+      const totalWarnings = scoredFindings.filter(f => (f.score ?? 0) > 0 && (f.score ?? 0) < 3).length;
       const overallScore = totalScored > 0 ? Math.round((totalPassed / totalScored) * 100) : 0;
       const grade = overallScore >= 90 ? 'A+' : overallScore >= 80 ? 'A' : overallScore >= 70 ? 'B+' : overallScore >= 60 ? 'B' : overallScore >= 50 ? 'C+' : overallScore >= 40 ? 'C' : overallScore >= 30 ? 'D+' : overallScore >= 20 ? 'D' : 'F';
 
@@ -1422,6 +1505,7 @@ export async function registerRoutes(
         updateData.finishedAt = new Date();
       }
       await storage.updateAudit(auditId, updateData);
+      await addAuditProgressLog(auditId, `Audit complete! Score: ${overallScore}% (${grade}) — ${totalPassed}/${totalScored} passed`);
       console.log(`[Auto-Score] Audit ${auditId} updated: score=${overallScore}%, grade=${grade}, ${totalPassed}/${totalScored} passed`);
       
       return report;
