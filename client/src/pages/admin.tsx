@@ -99,7 +99,9 @@ import {
   Search,
   Sparkles,
   ChevronLeft,
-  ClipboardCopy
+  ClipboardCopy,
+  Key,
+  Shield
 } from "lucide-react";
 
 type Lead = {
@@ -10739,6 +10741,205 @@ function CoverageAnalysisPanel() {
   );
 }
 
+function UserManagementPanel() {
+  const [users, setUsers] = useState<Array<{id: string; username: string; role: string; email: string | null; createdAt: string}>>([]);
+  const [loading, setLoading] = useState(true);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState("admin");
+  const [newEmail, setNewEmail] = useState("");
+  const [resetPasswordId, setResetPasswordId] = useState<string | null>(null);
+  const [resetPassword, setResetPassword] = useState("");
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const fetchUsers = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/users");
+      const data = await res.json();
+      if (data.success) setUsers(data.users);
+    } catch (e) {
+      console.error("Failed to fetch users:", e);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchUsers(); }, []);
+
+  const handleCreate = async () => {
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: newUsername, password: newPassword, role: newRole, email: newEmail || null }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSuccess(`User "${newUsername}" created successfully`);
+        setNewUsername("");
+        setNewPassword("");
+        setNewEmail("");
+        setShowCreate(false);
+        fetchUsers();
+      } else {
+        setError(data.error || "Failed to create user");
+      }
+    } catch (e) {
+      setError("Failed to create user");
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError("");
+    setSuccess("");
+    if (!resetPasswordId) return;
+    try {
+      const res = await fetch(`/api/admin/users/${resetPasswordId}/password`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: resetPassword }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSuccess("Password updated successfully");
+        setResetPasswordId(null);
+        setResetPassword("");
+      } else {
+        setError(data.error || "Failed to update password");
+      }
+    } catch (e) {
+      setError("Failed to update password");
+    }
+  };
+
+  const handleDelete = async (id: string, username: string) => {
+    if (!confirm(`Are you sure you want to delete user "${username}"?`)) return;
+    setError("");
+    setSuccess("");
+    try {
+      const res = await fetch(`/api/admin/users/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        setSuccess(`User "${username}" deleted`);
+        fetchUsers();
+      } else {
+        setError(data.error || "Failed to delete user");
+      }
+    } catch (e) {
+      setError("Failed to delete user");
+    }
+  };
+
+  if (loading) return <div className="flex items-center justify-center p-8"><Loader2 className="w-6 h-6 animate-spin" /></div>;
+
+  return (
+    <div className="space-y-4">
+      {error && <div className="bg-red-500/10 border border-red-500/30 rounded-lg p-3 text-red-400 text-sm" data-testid="text-user-error">{error}</div>}
+      {success && <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 text-green-400 text-sm" data-testid="text-user-success">{success}</div>}
+      
+      <div className="flex items-center justify-between">
+        <h3 className="text-lg font-semibold">All Users ({users.length})</h3>
+        <Button onClick={() => setShowCreate(!showCreate)} data-testid="btn-create-user">
+          <UserPlus className="w-4 h-4 mr-2" /> Create User
+        </Button>
+      </div>
+
+      {showCreate && (
+        <Card className="border-primary/30">
+          <CardContent className="pt-4 space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Username / Email</Label>
+                <Input value={newUsername} onChange={e => setNewUsername(e.target.value)} placeholder="user@example.com" data-testid="input-new-username" />
+              </div>
+              <div>
+                <Label>Password</Label>
+                <Input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="Min 6 characters" data-testid="input-new-password" />
+              </div>
+              <div>
+                <Label>Role</Label>
+                <Select value={newRole} onValueChange={setNewRole}>
+                  <SelectTrigger data-testid="select-new-role"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="admin">Admin</SelectItem>
+                    <SelectItem value="client">Client</SelectItem>
+                    <SelectItem value="auditor">Auditor</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Email (optional)</Label>
+                <Input value={newEmail} onChange={e => setNewEmail(e.target.value)} placeholder="email@domain.com" data-testid="input-new-email" />
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button onClick={handleCreate} disabled={!newUsername || !newPassword} data-testid="btn-submit-create">
+                <Plus className="w-4 h-4 mr-2" /> Create
+              </Button>
+              <Button variant="outline" onClick={() => setShowCreate(false)}>Cancel</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {resetPasswordId && (
+        <Card className="border-yellow-500/30">
+          <CardContent className="pt-4 space-y-3">
+            <h4 className="font-medium">Reset Password for: {users.find(u => u.id === resetPasswordId)?.username}</h4>
+            <div className="flex gap-3">
+              <Input type="password" value={resetPassword} onChange={e => setResetPassword(e.target.value)} placeholder="New password (min 6 chars)" className="max-w-xs" data-testid="input-reset-password" />
+              <Button onClick={handleResetPassword} disabled={resetPassword.length < 6} data-testid="btn-submit-reset">
+                <Key className="w-4 h-4 mr-2" /> Update Password
+              </Button>
+              <Button variant="outline" onClick={() => { setResetPasswordId(null); setResetPassword(""); }}>Cancel</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Username</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {users.map(user => (
+                <TableRow key={user.id} data-testid={`row-user-${user.id}`}>
+                  <TableCell className="font-medium">{user.username}</TableCell>
+                  <TableCell>
+                    <Badge variant={user.role === "admin" ? "default" : user.role === "client" ? "secondary" : "outline"}>
+                      {user.role}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{user.email || "—"}</TableCell>
+                  <TableCell className="text-right space-x-2">
+                    <Button size="sm" variant="outline" onClick={() => { setResetPasswordId(user.id); setResetPassword(""); }} data-testid={`btn-reset-pwd-${user.id}`}>
+                      <Key className="w-3 h-3 mr-1" /> Reset Password
+                    </Button>
+                    <Button size="sm" variant="destructive" onClick={() => handleDelete(user.id, user.username)} data-testid={`btn-delete-user-${user.id}`}>
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function AdminPage() {
   const [, setLocation] = useLocation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
@@ -10757,6 +10958,7 @@ export default function AdminPage() {
     configuration: true,
     automation: true,
     resources: true,
+    system: true,
   });
 
   useEffect(() => {
@@ -10838,6 +11040,14 @@ export default function AdminPage() {
         { id: "documents", label: "Documents", icon: FileText },
       ],
     },
+    {
+      id: "system",
+      label: "System",
+      icon: Shield,
+      items: [
+        { id: "user-management", label: "Users", icon: Users },
+      ],
+    },
   ];
 
   const renderContent = () => {
@@ -10857,6 +11067,7 @@ export default function AdminPage() {
       case "coverage": return <CoverageAnalysisPanel />;
       case "testing": return <IntegrationTestingPanel />;
       case "documents": return <DocumentsPanel />;
+      case "user-management": return <UserManagementPanel />;
       default: return <LeadsTable />;
     }
   };
@@ -10880,6 +11091,7 @@ export default function AdminPage() {
     "test-validator": "Test audit features against real URLs to verify detection accuracy. Run validation checks before deploying to live audits.",
     testing: "Test individual integration endpoints (Shopify, GA4, Lighthouse, etc.) against a URL to verify they return valid data.",
     documents: "Sales deck content, marketing briefs, and brand guidelines. Copy, download, or edit documents for your team.",
+    "user-management": "Create, manage, and reset passwords for admin and client users.",
   };
 
   const activeDescription = pageDescriptions[activeSection] || "";
