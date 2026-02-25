@@ -259,6 +259,7 @@ export const audits = pgTable("audits", {
   jsonReportPath: text("json_report_path"),
   errorMessage: text("error_message"),
   triggeredBy: varchar("triggered_by"),
+  previousAuditId: integer("previous_audit_id"),
   startedAt: timestamp("started_at"),
   finishedAt: timestamp("finished_at"),
   progressLogs: text("progress_logs").array(),

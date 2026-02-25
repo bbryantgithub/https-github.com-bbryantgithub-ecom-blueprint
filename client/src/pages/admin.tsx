@@ -152,6 +152,7 @@ type Audit = {
     impact: string;
   }> | null;
   errorMessage: string | null;
+  previousAuditId: number | null;
   startedAt: string | null;
   finishedAt: string | null;
   progressLogs: string[] | null;
@@ -757,6 +758,75 @@ function ValidationPanel({
         </Tabs>
       </SheetContent>
     </Sheet>
+  );
+}
+
+function AuditComparisonChart({ auditId }: { auditId: number }) {
+  const { data: comparison, isLoading } = useQuery({
+    queryKey: [`/api/admin/audits/${auditId}/compare`],
+    queryFn: async () => {
+      const res = await fetch(`/api/admin/audits/${auditId}/compare`, { credentials: "include" });
+      const data = await res.json();
+      if (!data.success) return null;
+      return data;
+    },
+    staleTime: 30000,
+  });
+
+  if (isLoading) return <div className="text-center py-4 text-muted-foreground">Loading comparison...</div>;
+  if (!comparison) return null;
+
+  const chartData = comparison.comparison.slice(0, 16).map((c: any) => ({
+    sector: c.sector.length > 15 ? c.sector.substring(0, 13) + "..." : c.sector,
+    fullSector: c.sector,
+    current: c.current,
+    previous: c.previous,
+  }));
+
+  return (
+    <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+      <h3 className="font-medium mb-1 flex items-center gap-2">
+        <TrendingUp className="w-4 h-4 text-cyan-400" />
+        Audit Comparison: Legacy vs Current
+      </h3>
+      <div className="flex items-center gap-4 text-xs text-muted-foreground mb-3">
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-cyan-400 inline-block" />
+          Current ({comparison.currentAudit.grade || '-'} — {comparison.currentAudit.score || 0}%)
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="w-2 h-2 rounded-full bg-orange-400 inline-block" />
+          Legacy ({comparison.previousAudit.grade || '-'} — {comparison.previousAudit.score || 0}%)
+        </span>
+        <span className="ml-auto">
+          {comparison.summary.improved} improved · {comparison.summary.declined} declined · {comparison.summary.unchanged} unchanged
+        </span>
+      </div>
+      <div className="w-full" style={{ height: 350 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <RadarChart data={chartData}>
+            <PolarGrid stroke="#333" />
+            <PolarAngleAxis dataKey="sector" tick={{ fill: '#aaa', fontSize: 9 }} />
+            <PolarRadiusAxis angle={30} domain={[0, 100]} tick={{ fill: '#666', fontSize: 9 }} />
+            <Radar name="Current" dataKey="current" stroke="#22d3ee" fill="#22d3ee" fillOpacity={0.3} />
+            <Radar name="Legacy" dataKey="previous" stroke="#fb923c" fill="#fb923c" fillOpacity={0.15} strokeDasharray="5 5" />
+          </RadarChart>
+        </ResponsiveContainer>
+      </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mt-3">
+        {comparison.comparison.map((c: any) => {
+          const change = c.change;
+          return (
+            <div key={c.sector} className="bg-black/20 rounded px-2 py-1 text-xs flex justify-between items-center">
+              <span className="truncate mr-1">{c.sector}</span>
+              <span className={change > 0 ? 'text-green-400' : change < 0 ? 'text-rose-400' : 'text-gray-400'}>
+                {change > 0 ? `+${change}` : change === 0 ? '=' : change}%
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -4131,6 +4201,22 @@ function AuditsTable() {
     },
   });
 
+  const rerunAuditMutation = useMutation({
+    mutationFn: async (auditId: number) => {
+      const res = await fetch(`/api/admin/audits/${auditId}/rerun`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.error || "Failed to re-run audit");
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/audits"] });
+    },
+  });
+
   const deleteAuditMutation = useMutation({
     mutationFn: async (auditId: number) => {
       const res = await fetch(`/api/admin/audits/${auditId}`, {
@@ -4397,6 +4483,23 @@ function AuditsTable() {
                     >
                       <FileSearch className="w-4 h-4" />
                     </Button>
+                    {(audit.status === "completed" || audit.status === "failed") && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          if (confirm("Re-run this audit? A new audit will be created and compared against this one.")) {
+                            rerunAuditMutation.mutate(audit.id);
+                          }
+                        }}
+                        disabled={rerunAuditMutation.isPending}
+                        className="text-cyan-400 hover:text-cyan-300"
+                        data-testid={`button-rerun-audit-${audit.id}`}
+                        title="Re-run audit (compare with previous)"
+                      >
+                        <RefreshCw className="w-4 h-4" />
+                      </Button>
+                    )}
                     <Button
                       variant="ghost"
                       size="sm"
@@ -4489,7 +4592,7 @@ function AuditsTable() {
                     </Card>
                   </div>
 
-                  <div className="flex justify-center">
+                  <div className="flex justify-center gap-3">
                     <Button 
                       onClick={() => {
                         setSelectedAudit(null);
@@ -4500,7 +4603,25 @@ function AuditsTable() {
                       <Eye className="w-4 h-4 mr-2" />
                       Review All Findings ({selectedAudit.featuresChecked || 0} checks)
                     </Button>
+                    <Button 
+                      variant="outline"
+                      onClick={() => {
+                        if (confirm("Re-run this audit? A new audit will be created and compared against this one.")) {
+                          rerunAuditMutation.mutate(selectedAudit.id);
+                          setSelectedAudit(null);
+                        }
+                      }}
+                      disabled={rerunAuditMutation.isPending}
+                      data-testid="button-rerun-from-detail"
+                    >
+                      <RefreshCw className="w-4 h-4 mr-2" />
+                      Re-run Audit
+                    </Button>
                   </div>
+
+                  {selectedAudit.previousAuditId && (
+                    <AuditComparisonChart auditId={selectedAudit.id} />
+                  )}
 
                   {selectedAudit.issuesCritical !== null && selectedAudit.issuesCritical > 0 && (
                     <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4">

@@ -82,7 +82,7 @@ export async function runAudit(
     args.push("--deep");
   }
 
-  const TIMEOUT_MS = 5 * 60 * 1000;
+  const TIMEOUT_MS = 10 * 60 * 1000;
   const pythonProcess = spawn("python3", args, {
     cwd: auditToolPath,
     env: { ...process.env }
@@ -93,11 +93,22 @@ export async function runAudit(
     timedOut = true;
     console.warn(`Audit ${auditId} Python process timed out after ${TIMEOUT_MS / 1000}s, killing...`);
     pythonProcess.kill('SIGKILL');
-    await storage.updateAudit(auditId, {
-      status: "failed",
-      errorMessage: `Python audit scanner timed out after ${TIMEOUT_MS / 1000}s`,
-      finishedAt: new Date(),
-    });
+    const currentAudit = await storage.getAudit(auditId);
+    const hasData = currentAudit && (currentAudit.featuresChecked || 0) > 0;
+    if (hasData) {
+      console.log(`Audit ${auditId} timed out but has ${currentAudit.featuresChecked} features — marking as completed with warning`);
+      await storage.updateAudit(auditId, {
+        status: "completed",
+        errorMessage: `Completed with timeout — some AI analysis steps may have been skipped`,
+        finishedAt: new Date(),
+      });
+    } else {
+      await storage.updateAudit(auditId, {
+        status: "failed",
+        errorMessage: `Python audit scanner timed out after ${TIMEOUT_MS / 1000}s`,
+        finishedAt: new Date(),
+      });
+    }
   }, TIMEOUT_MS);
 
   let stdout = "";
@@ -154,6 +165,13 @@ export async function runAudit(
     clearTimeout(timeout);
     try {
       if (code !== 0) {
+        const currentAudit = await storage.getAudit(auditId);
+        const hasData = currentAudit && (currentAudit.featuresChecked || 0) > 0;
+        if (hasData && code === null) {
+          console.log(`Audit ${auditId} process killed (code null) but has ${currentAudit.featuresChecked} features — keeping as completed`);
+          await addProgressLog(`Process interrupted but audit data preserved (${currentAudit.featuresChecked} features scored)`);
+          return;
+        }
         await addProgressLog(`Audit failed with exit code ${code}`);
         await storage.updateAudit(auditId, {
           status: "failed",

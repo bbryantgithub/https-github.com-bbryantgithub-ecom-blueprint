@@ -1610,6 +1610,112 @@ export async function registerRoutes(
     }
   });
 
+  // Re-run an audit (creates new audit linked to previous for comparison)
+  app.post("/api/admin/audits/:id/rerun", requireAdmin, async (req, res) => {
+    try {
+      const previousAuditId = parseInt(req.params.id);
+      const previousAudit = await storage.getAudit(previousAuditId);
+      if (!previousAudit) {
+        return res.status(404).json({ success: false, error: "Previous audit not found" });
+      }
+
+      const newAudit = await storage.createAudit({
+        clientId: previousAudit.clientId,
+        targetUrl: previousAudit.targetUrl,
+        mode: previousAudit.mode || "deep",
+        status: "pending",
+        triggeredBy: req.session.userId,
+        previousAuditId,
+      });
+
+      runAudit(newAudit.id, previousAudit.targetUrl, (previousAudit.mode as any) || "deep").catch(err => {
+        console.error(`Background re-run audit ${newAudit.id} failed:`, err);
+      });
+
+      runAutoScoringForAudit(newAudit.id, previousAudit.clientId, previousAudit.targetUrl, (previousAudit.mode as any) || "deep").catch(err => {
+        console.error(`Background auto-scoring for re-run audit ${newAudit.id} failed:`, err);
+      });
+
+      res.status(201).json({ success: true, audit: newAudit, previousAuditId });
+    } catch (error) {
+      console.error("Error re-running audit:", error);
+      res.status(500).json({ success: false, error: "Failed to re-run audit" });
+    }
+  });
+
+  // Compare two audits — returns sector scores for spider chart overlay
+  app.get("/api/admin/audits/:id/compare", requireAdmin, async (req, res) => {
+    try {
+      const auditId = parseInt(req.params.id);
+      const audit = await storage.getAudit(auditId);
+      if (!audit) {
+        return res.status(404).json({ success: false, error: "Audit not found" });
+      }
+
+      const compareToId = audit.previousAuditId || parseInt(req.query.compareWith as string || "0");
+      if (!compareToId) {
+        return res.status(400).json({ success: false, error: "No previous audit to compare with" });
+      }
+
+      const previousAudit = await storage.getAudit(compareToId);
+      if (!previousAudit) {
+        return res.status(404).json({ success: false, error: "Previous audit not found" });
+      }
+
+      const currentFindings = await storage.getAuditFindings(auditId);
+      const previousFindings = await storage.getAuditFindings(compareToId);
+
+      const buildSectorScores = (findings: any[]) => {
+        const sectors: Record<string, { total: number; scored: number; passed: number; avgScore: number; scores: number[] }> = {};
+        for (const f of findings) {
+          const info = resolveFeature(f.featureId);
+          const sector = (f.sector && f.sector !== 'Unknown') ? f.sector : info.sector;
+          if (!sectors[sector]) sectors[sector] = { total: 0, scored: 0, passed: 0, avgScore: 0, scores: [] };
+          sectors[sector].total++;
+          if (f.score !== null && f.score !== undefined) {
+            sectors[sector].scored++;
+            sectors[sector].scores.push(f.score);
+            if (f.score >= 3) sectors[sector].passed++;
+          }
+        }
+        for (const s of Object.values(sectors)) {
+          s.avgScore = s.scores.length > 0 ? Math.round((s.scores.reduce((a, b) => a + b, 0) / s.scores.length) * 25) : 0;
+        }
+        return sectors;
+      };
+
+      const currentSectors = buildSectorScores(currentFindings);
+      const previousSectors = buildSectorScores(previousFindings);
+
+      const allSectorNames = [...new Set([...Object.keys(currentSectors), ...Object.keys(previousSectors)])].sort();
+      const comparison = allSectorNames.map(sector => ({
+        sector,
+        current: currentSectors[sector]?.avgScore || 0,
+        previous: previousSectors[sector]?.avgScore || 0,
+        change: (currentSectors[sector]?.avgScore || 0) - (previousSectors[sector]?.avgScore || 0),
+        currentPassed: currentSectors[sector]?.passed || 0,
+        previousPassed: previousSectors[sector]?.passed || 0,
+        currentTotal: currentSectors[sector]?.total || 0,
+        previousTotal: previousSectors[sector]?.total || 0,
+      }));
+
+      const improved = comparison.filter(c => c.change > 0).length;
+      const declined = comparison.filter(c => c.change < 0).length;
+      const unchanged = comparison.filter(c => c.change === 0).length;
+
+      res.json({
+        success: true,
+        currentAudit: { id: auditId, date: audit.createdAt, score: audit.overallScore, grade: audit.grade },
+        previousAudit: { id: compareToId, date: previousAudit.createdAt, score: previousAudit.overallScore, grade: previousAudit.grade },
+        comparison,
+        summary: { improved, declined, unchanged, totalSectors: allSectorNames.length },
+      });
+    } catch (error) {
+      console.error("Error comparing audits:", error);
+      res.status(500).json({ success: false, error: "Failed to compare audits" });
+    }
+  });
+
   // Get all audits
   app.get("/api/admin/audits", requireAdmin, async (req, res) => {
     try {
