@@ -1548,6 +1548,18 @@ export async function registerRoutes(
       const overallScore = totalScored > 0 ? Math.round((totalPassed / totalScored) * 100) : 0;
       const grade = overallScore >= 90 ? 'A+' : overallScore >= 80 ? 'A' : overallScore >= 70 ? 'B+' : overallScore >= 60 ? 'B' : overallScore >= 50 ? 'C+' : overallScore >= 40 ? 'C' : overallScore >= 30 ? 'D+' : overallScore >= 20 ? 'D' : 'F';
 
+      const sectorTotals: Record<string, { total: number; passed: number }> = {};
+      for (const f of finalFindings) {
+        const sector = f.sector || 'Unknown';
+        if (!sectorTotals[sector]) sectorTotals[sector] = { total: 0, passed: 0 };
+        sectorTotals[sector].total++;
+        if ((f.score ?? 0) >= 3) sectorTotals[sector].passed++;
+      }
+      const sectorScoresObj: Record<string, number> = {};
+      for (const [sector, data] of Object.entries(sectorTotals)) {
+        sectorScoresObj[sector] = data.total > 0 ? Math.round((data.passed / data.total) * 100) : 0;
+      }
+
       const currentAudit = await storage.getAudit(auditId);
       const updateData: any = {
         featuresChecked: totalScored,
@@ -1556,6 +1568,7 @@ export async function registerRoutes(
         issuesWarning: totalWarnings,
         overallScore,
         grade,
+        sectorScores: sectorScoresObj,
       };
       if (currentAudit && currentAudit.status !== 'completed' && currentAudit.status !== 'failed') {
         updateData.status = "completed";

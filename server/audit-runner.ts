@@ -225,7 +225,9 @@ export async function runAudit(
         featuresPassed: result.features_passed,
         issuesCritical: result.issues_critical,
         issuesWarning: result.issues_warning,
-        sectorScores: result.sector_scores,
+        sectorScores: Object.fromEntries(
+          Object.entries(result.sector_scores || {}).map(([k, v]) => [k, Math.round(v as number)])
+        ),
         technologies: result.technologies || {},
         topRecommendations: result.top_recommendations || [],
         fullResults: result,

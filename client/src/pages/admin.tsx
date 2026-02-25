@@ -4643,7 +4643,7 @@ function AuditsTable() {
                           <div key={sector} className="bg-white/5 rounded-lg p-3 flex justify-between items-center">
                             <span className="text-sm">{sector}</span>
                             <Badge variant="outline" className={score >= 70 ? "text-green-400" : score >= 40 ? "text-yellow-400" : "text-rose-400"}>
-                              {score}%
+                              {Math.round(score)}%
                             </Badge>
                           </div>
                         ))}

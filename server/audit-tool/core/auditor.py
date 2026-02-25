@@ -1088,7 +1088,7 @@ class EcomAuditor:
         for sector_name in sector_scores:
             max_score = sector_max_scores[sector_name]
             if max_score > 0:
-                sector_percentages[sector_name] = (sector_scores[sector_name] / max_score) * 100
+                sector_percentages[sector_name] = round((sector_scores[sector_name] / max_score) * 100)
             else:
                 sector_percentages[sector_name] = 0
         
