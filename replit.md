@@ -76,6 +76,19 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 
 Logs all integration API calls (Claude AI, MiniMax AI, Lighthouse/PageSpeed, BuiltWith, Shopify Admin API, GA4, Frontend Crawler) to `api_usage_logs` table, tracking costs and usage, with an Admin UI for monitoring.
 
+### Sector Expertise System
+
+A comprehensive PhD-level domain knowledge module (`server/integrations/sector-expertise.ts`) providing deep expertise across all 32+ e-commerce audit sectors. Each sector entry includes:
+-   **Page Context:** Which URLs/pages to check for each feature type
+-   **Best Data Sources:** Priority-ordered list of integrations to use (Shopify API, GA4, Lighthouse, BuiltWith, Frontend Crawler)
+-   **Industry Benchmarks:** Specific metrics, conversion rates, and performance targets with citations
+-   **Scoring Philosophy:** How to evaluate features in each sector (what constitutes score 0-4)
+-   **Expert Knowledge:** Platform-specific deep knowledge (Shopify architecture, app ecosystem, technical details)
+-   **Common Mistakes:** Scoring anti-patterns to avoid (e.g., scoring checkout 0 because it can't be crawled)
+-   **Top Tools:** Named Shopify apps and third-party tools relevant to each sector
+
+Integrated into: AI Scorer prompts (Claude/MiniMax), Audit Brain review system, auto-scorer evidence metadata. Every feature gets `checkedUrl` and `evidenceMethod` metadata from the centralized `getPageContextForFeature()` function.
+
 ### Third-Party Services
 
 -   Anthropic Claude API (via Replit AI Integrations)

@@ -8,6 +8,7 @@ import {
 import type { AuditFinding, BrainKnowledge } from "@shared/schema";
 import { eq, and, desc, sql, inArray } from "drizzle-orm";
 import { trackApiUsage } from "./billing-tracker";
+import { buildSectorExpertisePrompt } from "./sector-expertise";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -277,7 +278,8 @@ export async function runBrainReview(
       await log(`AI Brain: Analyzing sector ${sectorsProcessed}/${sectorGroups.size} — ${sectorName} (${sectorFindings.length} features)...`);
 
       const knowledge = await loadKnowledgeBase(sectorName);
-      const systemPrompt = buildBrainSystemPrompt(knowledge);
+      const sectorExpertise = buildSectorExpertisePrompt(sectorName);
+      const systemPrompt = buildBrainSystemPrompt(knowledge) + (sectorExpertise ? `\n\n${sectorExpertise}` : '');
 
       for (let i = 0; i < sectorFindings.length; i += BATCH_SIZE) {
         const batch = sectorFindings.slice(i, i + BATCH_SIZE);

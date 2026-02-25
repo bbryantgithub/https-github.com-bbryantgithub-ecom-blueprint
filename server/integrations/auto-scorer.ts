@@ -5,6 +5,7 @@ import { LighthouseData, runLighthouseAnalysis, scoreFeaturesFromLighthouse, get
 import { BuiltWithData, fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./builtwith";
 import { CrawlData, crawlSite, scoreFeaturesFromCrawl, getCrawlScoreableFeatures } from "./frontend-crawler";
 import { validateExternalUrl } from "./url-validator";
+import { getPageContextForFeature } from "./sector-expertise";
 
 function safeGet<T>(obj: any, path: string, defaultValue: T): T {
   try {
@@ -5841,23 +5842,11 @@ export async function generateAutoScores(
     }
   }
 
-  const FEATURE_URL_MAP: Record<string, { checkedUrl: string; evidenceMethod: string }> = {
-    'CHK-': { checkedUrl: '/checkout', evidenceMethod: 'shopify_admin_api' },
-    'DEL-': { checkedUrl: '/checkout (shipping step)', evidenceMethod: 'shopify_admin_api' },
-    'PAY-': { checkedUrl: '/checkout (payment step)', evidenceMethod: 'shopify_admin_api' },
-    'CRT-': { checkedUrl: '/cart', evidenceMethod: 'shopify_admin_api' },
-    'TYP-': { checkedUrl: '/thank-you', evidenceMethod: 'shopify_admin_api' },
-  };
-
   for (const score of scores) {
-    if (score.autoScored && !score.checkedUrl && score.source === 'shopify') {
-      for (const [prefix, meta] of Object.entries(FEATURE_URL_MAP)) {
-        if (score.featureId.startsWith(prefix)) {
-          score.checkedUrl = meta.checkedUrl;
-          if (!score.evidenceMethod) score.evidenceMethod = meta.evidenceMethod;
-          break;
-        }
-      }
+    if (score.autoScored && !score.checkedUrl) {
+      const pageCtx = getPageContextForFeature(score.featureId);
+      score.checkedUrl = pageCtx.checkedUrl;
+      if (!score.evidenceMethod) score.evidenceMethod = pageCtx.evidenceMethod;
     }
   }
 

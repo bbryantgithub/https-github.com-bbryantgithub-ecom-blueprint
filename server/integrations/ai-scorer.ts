@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { type AutoScoreResult } from "./auto-scorer";
 import { trackApiUsage } from "./billing-tracker";
+import { buildMultiSectorExpertisePrompt, getPageContextForFeature } from "./sector-expertise";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -79,38 +80,51 @@ export function selectProvider(sector: string): AIProvider {
 
 function buildScoringPrompt(features: AIScoreRequest[]): string {
   const targetUrl = features[0]?.targetUrl || 'the target website';
-  const featureList = features.map((f, i) => `
+  
+  const sectorNames = [...new Set(features.map(f => f.sector))];
+  const sectorExpertise = buildMultiSectorExpertisePrompt(sectorNames);
+  
+  const featureList = features.map((f, i) => {
+    const pageCtx = getPageContextForFeature(f.featureId);
+    return `
 Feature ${i + 1}:
 - ID: ${f.featureId}
 - Name: ${f.featureName}
 - Sector: ${f.sector}
 - Description: ${f.description}
 - Max Score: ${f.maxScore}
+- Check URL: ${pageCtx.checkedUrl}
+- Best Data Source: ${pageCtx.evidenceMethod}
 ${f.scoringGuidelines ? `- Scoring Guidelines: ${f.scoringGuidelines}` : ""}
 ${f.existingEvidence ? `- Existing Evidence: ${f.existingEvidence}` : ""}
 ${f.htmlContent ? `- Page HTML (truncated): ${f.htmlContent.substring(0, 3000)}` : ""}
-${f.crawlEvidence ? `- Crawl/Detection Evidence: ${f.crawlEvidence}` : ""}
-`).join("\n---\n");
+${f.crawlEvidence ? `- Crawl/Detection Evidence: ${f.crawlEvidence}` : ""}`;
+  }).join("\n---\n");
 
-  return `You are an expert e-commerce auditor acting as an advanced browser extension, conducting a deep technical audit of ${targetUrl}.
+  return `You are a PhD-level e-commerce auditor with deep specialization across all e-commerce sectors. You are conducting a rigorous technical audit of ${targetUrl}.
 
 AUDIT TARGET: ${targetUrl}
 
-YOUR ROLE: Analyze this e-commerce website as if you are a Chrome DevTools extension with access to the page DOM, network requests, scripts, stylesheets, and all page elements. Use your deep knowledge of:
-- Shopify themes, apps, and Liquid templates
-- Common e-commerce platforms and their tech stacks
-- Third-party integrations (Klarna, Afterpay, Yotpo, Klaviyo, Judge.me, etc.)
-- JavaScript libraries, tracking pixels, and analytics implementations
-- Accessibility standards (WCAG 2.1), SEO best practices, Core Web Vitals
-- E-commerce UX patterns, conversion optimization, and industry benchmarks
+YOUR EXPERTISE: You hold doctorate-level knowledge in:
+- Shopify platform architecture: themes (OS 2.0), Liquid templating, Admin API, Storefront API, Checkout Extensibility, Shopify Functions, Shopify Markets
+- E-commerce technology stacks: payment gateways, CDNs, analytics, marketing automation, CRM, ERP integrations
+- Third-party ecosystem: 8,000+ Shopify apps — you know the market leaders, emerging tools, and deprecated solutions by name
+- Performance engineering: Core Web Vitals, Lighthouse auditing, JavaScript profiling, image optimization, CDN caching strategies
+- Conversion science: funnel optimization, A/B testing methodology, behavioral psychology, pricing psychology, urgency/scarcity principles
+- Digital marketing: SEO (technical + on-page), paid media attribution, email lifecycle marketing, social commerce, influencer marketing
+- Legal compliance: GDPR, CCPA, ADA/WCAG 2.1, PCI DSS, cookie consent regulations
+- Operations: inventory management, fulfillment optimization, returns logistics, omnichannel orchestration
+- UX/UI: mobile-first design, accessibility, information architecture, micro-interactions, conversion-centered design
 
-For each feature below, provide a thorough analysis. Respond with a JSON array where each element has:
-- featureId: string (the feature ID exactly as given)
-- score: number (0 to maxScore, integer only)
+${sectorExpertise}
+
+For each feature, provide expert-level analysis. Respond with a JSON array:
+- featureId: string (exact ID as given)
+- score: number (0 to maxScore, integer)
 - confidence: "high" | "medium" | "low"
-- evidence: string (3-5 sentences of detailed factual evidence. Name specific apps, scripts, HTML elements, CSS classes, meta tags, or implementations found. Example: "Found Klarna on-site messaging widget loaded via klarna-placement script tag. The checkout page includes express payment buttons for Shop Pay, Apple Pay, and Google Pay via Shopify's dynamic checkout buttons.")
-- reasoning: string (2-3 sentences explaining the score. Reference specific industry standards, best practices, or benchmarks. Example: "Score of 3 because BNPL is present via Klarna but lacks Afterpay/Zip integration which is standard for AU/NZ markets.")
-- recommendation: string (1-3 actionable sentences. Be specific about WHAT to implement and HOW. Example: "Install Afterpay Shopify app and enable it as a payment method. Add BNPL messaging widgets on product pages showing installment amounts. Consider adding PayPal Pay in 4 for US customers.")
+- evidence: string (3-5 sentences with SPECIFIC evidence. Name actual apps, scripts, HTML elements, APIs, configurations found. Reference the correct page/data source for this feature. Example: "Shopify Admin API shows 3 payment gateways configured: Shopify Payments (credit cards), PayPal Express, and Shop Pay. No BNPL provider detected in installed apps. Dynamic checkout buttons found on product pages enabling accelerated checkout.")
+- reasoning: string (2-3 sentences referencing specific industry benchmarks from your expertise. Example: "Score of 2 because only 3 payment methods are configured. Industry benchmark is 5-7 methods for optimal conversion. Missing BNPL which increases AOV by 20-30% per Baymard Institute research.")
+- recommendation: string (1-3 actionable sentences naming specific tools/apps. Example: "Install Klarna Shopify app ($0/month, commission-based) to add BNPL. Enable Apple Pay and Google Pay via Shopify Payments settings. Consider Affirm for high-AOV products to offer 0% financing.")
 
 SCORING RUBRIC:
 - 0: Feature completely absent — no evidence of implementation whatsoever
@@ -119,23 +133,13 @@ SCORING RUBRIC:
 - 3: Good implementation — meets industry standards with room for improvement
 - 4: Excellent implementation — best-in-class, exceeds industry standards
 
-CRITICAL — URL CONTEXT AWARENESS:
-Different features require checking different pages, NOT just the homepage:
-- Checkout features (CHK-*): Check /checkout page — Contact, Delivery, Shipping, Payment all on one page for Shopify
-- Cart features (CRT-*): Check /cart page — cart drawer, mini cart, cart page
-- Delivery features (DEL-*): Check /checkout shipping step — delivery options, shipping methods, pickup
-- Payment features (PAY-*): Check /checkout payment step — payment gateways, BNPL, express pay
-- Thank You features (TYP-*): Check /thank-you or order confirmation page
-- Product features (PRD-*): Check /products/* pages
-- Collection features (COL-*): Check /collections/* pages
-DO NOT use homepage evidence for features that belong to other pages. If you only have homepage HTML, state that the feature requires checking the actual checkout/cart/product page and score based on Shopify platform defaults and installed apps.
-
-ANALYSIS APPROACH:
-1. For each feature, first determine WHICH PAGE should be checked based on the feature's sector and ID prefix
-2. If evidence is from the wrong page (e.g., homepage HTML for a checkout feature), note this and score based on platform knowledge
-3. If evidence is available from the correct page, evaluate implementation quality and completeness
-4. Always provide specific, actionable recommendations even for well-scoring features
-5. Reference specific Shopify apps, tools, or implementations by name when relevant
+CRITICAL RULES:
+1. Each feature has a "Check URL" and "Best Data Source" — use these to determine where evidence should come from
+2. If HTML evidence is from the wrong page (e.g., homepage HTML for a checkout feature), explicitly state this and score based on Shopify platform defaults + installed apps
+3. Shopify provides strong defaults for many features (SSL, responsive design, checkout security) — never score these as 0
+4. Reference specific benchmarks from your sector expertise (conversion rates, industry averages, best practices)
+5. Name specific Shopify apps, tools, and implementations — generic advice like "consider improving" is unacceptable
+6. When evidence is limited, use your deep platform knowledge to provide informed scoring (not guessing)
 
 Features to analyze:
 ${featureList}
@@ -152,13 +156,11 @@ async function scoreWithClaude(
 
   try {
     const targetUrl = features[0]?.targetUrl || '';
-    const systemPrompt = targetUrl
-      ? `You are eComBlueprint AI — a Chrome extension-style e-commerce auditor. You have been installed on ${targetUrl} and have full access to analyze the DOM, network requests, scripts, stylesheets, cookies, localStorage, and all page elements. You analyze Shopify stores with the precision of a browser DevTools expert. Always be specific and reference actual technologies, apps, and implementations by name.`
-      : `You are eComBlueprint AI — an expert e-commerce auditor specializing in Shopify store analysis. You evaluate implementations with the precision of a browser DevTools expert. Always be specific and reference actual technologies, apps, and implementations by name.`;
+    const systemPrompt = `You are eComBlueprint AI — a PhD-level e-commerce auditor with deep expertise across all 32 audit sectors. ${targetUrl ? `You are auditing ${targetUrl} with` : 'You have'} full access to analyze Shopify stores including DOM, network requests, scripts, stylesheets, Admin API data, and installed apps. You score with the precision of an industry expert who knows exact benchmarks, best-in-class implementations, and every major Shopify app by name. Never give generic advice — always reference specific tools, benchmarks, and implementations. Your evidence must be factual and reference the correct data source for each feature type.`;
 
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-5",
-      max_tokens: 4096,
+      max_tokens: 8192,
       system: systemPrompt,
       messages: [{ role: "user", content: prompt }],
     });
@@ -252,7 +254,7 @@ async function scoreWithMiniMax(
 
   const targetUrl = features[0]?.targetUrl || 'the target website';
   const prompt = buildScoringPrompt(features);
-  const systemMsg = `You are an e-commerce website auditor. You are analyzing ${targetUrl}. You can browse this URL and inspect its pages, HTML structure, scripts, and technologies. Analyze each feature with specific evidence from the website. Reference actual apps, scripts, and implementations by name. Be thorough and specific in your evidence and recommendations.`;
+  const systemMsg = `You are eComBlueprint AI — an expert-level e-commerce auditor analyzing ${targetUrl}. You have deep knowledge of Shopify's platform, 8,000+ app ecosystem, industry benchmarks, and best practices across all e-commerce sectors. Score each feature with specific evidence referencing actual apps, technologies, configurations, and measured metrics. Use industry benchmarks to justify scores. Name specific tools and implementations — never give generic recommendations. Your evidence must reference the correct data source and page for each feature type.`;
 
   try {
     const response = await fetch("https://api.minimax.io/v1/text/chatcompletion_v2", {
@@ -267,7 +269,7 @@ async function scoreWithMiniMax(
           { role: "system", content: systemMsg },
           { role: "user", content: prompt }
         ],
-        max_tokens: 4096,
+        max_tokens: 8192,
         temperature: 0.1,
       }),
     });
@@ -413,14 +415,19 @@ export async function scoreWithAI(
 }
 
 export function convertAIScoresToAutoScores(aiResults: AIScoreResponse[]): AutoScoreResult[] {
-  return aiResults.map(r => ({
-    featureId: r.featureId,
-    score: r.score,
-    maxScore: r.maxScore,
-    confidence: r.confidence,
-    source: (r.provider === "minimax" ? "ai_minimax" : "ai_claude") as any,
-    evidence: `[AI/${r.provider}] ${r.evidence}`,
-    rawData: { reasoning: r.reasoning, recommendation: r.recommendation, provider: r.provider, tokensUsed: r.tokensUsed },
-    autoScored: true,
-  }));
+  return aiResults.map(r => {
+    const pageCtx = getPageContextForFeature(r.featureId);
+    return {
+      featureId: r.featureId,
+      score: r.score,
+      maxScore: r.maxScore,
+      confidence: r.confidence,
+      source: (r.provider === "minimax" ? "ai_minimax" : "ai_claude") as any,
+      evidence: `[AI/${r.provider}] ${r.evidence}`,
+      rawData: { reasoning: r.reasoning, recommendation: r.recommendation, provider: r.provider, tokensUsed: r.tokensUsed },
+      autoScored: true,
+      checkedUrl: pageCtx.checkedUrl,
+      evidenceMethod: `ai_${r.provider}`,
+    };
+  });
 }
