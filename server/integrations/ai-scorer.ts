@@ -360,6 +360,16 @@ export async function scoreWithAI(
     return { results: [], totalTokens: 0, totalCostUsd: 0, provider: "claude", duration: 0 };
   }
 
+  const { checkAllBudgets } = await import("./billing-tracker");
+
+  if (auditId) {
+    const budgetCheck = await checkAllBudgets(auditId, "claude");
+    if (!budgetCheck.allowed) {
+      console.warn(`[AI-Scorer] BUDGET LIMIT — ${budgetCheck.reason}. Skipping AI scoring.`);
+      return { results: [], totalTokens: 0, totalCostUsd: 0, provider: "claude", duration: 0 };
+    }
+  }
+
   const claudeFeatures: AIScoreRequest[] = [];
   const minimaxFeatures: AIScoreRequest[] = [];
 
@@ -380,6 +390,14 @@ export async function scoreWithAI(
   const BATCH_SIZE = 15;
 
   for (let i = 0; i < claudeFeatures.length; i += BATCH_SIZE) {
+    if (auditId) {
+      const batchBudget = await checkAllBudgets(auditId, "claude");
+      if (!batchBudget.allowed) {
+        console.warn(`[AI-Scorer] Budget limit reached after ${allResults.length} features. Stopping.`);
+        break;
+      }
+    }
+
     const batch = claudeFeatures.slice(i, i + BATCH_SIZE);
     const result = await scoreWithClaude(batch, auditId);
     allResults.push(...result.results);

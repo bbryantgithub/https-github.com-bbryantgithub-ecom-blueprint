@@ -2,6 +2,121 @@ import { db } from "../db";
 import { apiUsageLogs } from "@shared/schema";
 import { eq, and, gte, lte, sql, desc } from "drizzle-orm";
 
+const BUDGET_LIMITS = {
+  perAuditMaxUsd: 15.00,
+  dailyMaxUsd: 50.00,
+  monthlyMaxUsd: 500.00,
+  perBrainReviewMaxUsd: 8.00,
+  perAiScoringMaxUsd: 10.00,
+};
+
+export function getBudgetLimits() {
+  return { ...BUDGET_LIMITS };
+}
+
+export interface BudgetCheck {
+  allowed: boolean;
+  reason?: string;
+  currentSpend: number;
+  limit: number;
+}
+
+export async function checkAuditBudget(auditId: number): Promise<BudgetCheck> {
+  const [result] = await db.select({
+    totalMicro: sql<string>`coalesce(sum(${apiUsageLogs.costUsd}::bigint), 0)::text`,
+  }).from(apiUsageLogs)
+    .where(eq(apiUsageLogs.auditId, auditId));
+
+  const currentSpend = parseInt(result?.totalMicro || "0") / 1_000_000;
+  if (currentSpend >= BUDGET_LIMITS.perAuditMaxUsd) {
+    return { allowed: false, reason: `Audit budget exceeded: $${currentSpend.toFixed(2)} / $${BUDGET_LIMITS.perAuditMaxUsd} limit`, currentSpend, limit: BUDGET_LIMITS.perAuditMaxUsd };
+  }
+  return { allowed: true, currentSpend, limit: BUDGET_LIMITS.perAuditMaxUsd };
+}
+
+export async function checkIntegrationBudget(auditId: number, integration: string): Promise<BudgetCheck> {
+  const limitKey = integration === "claude_brain" ? "perBrainReviewMaxUsd" : "perAiScoringMaxUsd";
+  const limit = BUDGET_LIMITS[limitKey];
+
+  const [result] = await db.select({
+    totalMicro: sql<string>`coalesce(sum(${apiUsageLogs.costUsd}::bigint), 0)::text`,
+  }).from(apiUsageLogs)
+    .where(and(
+      eq(apiUsageLogs.auditId, auditId),
+      eq(apiUsageLogs.integration, integration)
+    ));
+
+  const currentSpend = parseInt(result?.totalMicro || "0") / 1_000_000;
+  if (currentSpend >= limit) {
+    return { allowed: false, reason: `${integration} budget for audit ${auditId}: $${currentSpend.toFixed(2)} / $${limit} limit`, currentSpend, limit };
+  }
+  return { allowed: true, currentSpend, limit };
+}
+
+export async function checkDailyBudget(): Promise<BudgetCheck> {
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+
+  const [result] = await db.select({
+    totalMicro: sql<string>`coalesce(sum(${apiUsageLogs.costUsd}::bigint), 0)::text`,
+  }).from(apiUsageLogs)
+    .where(gte(apiUsageLogs.createdAt, todayStart));
+
+  const currentSpend = parseInt(result?.totalMicro || "0") / 1_000_000;
+  if (currentSpend >= BUDGET_LIMITS.dailyMaxUsd) {
+    return { allowed: false, reason: `Daily budget exceeded: $${currentSpend.toFixed(2)} / $${BUDGET_LIMITS.dailyMaxUsd} limit`, currentSpend, limit: BUDGET_LIMITS.dailyMaxUsd };
+  }
+  return { allowed: true, currentSpend, limit: BUDGET_LIMITS.dailyMaxUsd };
+}
+
+export async function checkMonthlyBudget(): Promise<BudgetCheck> {
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
+  const [result] = await db.select({
+    totalMicro: sql<string>`coalesce(sum(${apiUsageLogs.costUsd}::bigint), 0)::text`,
+  }).from(apiUsageLogs)
+    .where(gte(apiUsageLogs.createdAt, monthStart));
+
+  const currentSpend = parseInt(result?.totalMicro || "0") / 1_000_000;
+  if (currentSpend >= BUDGET_LIMITS.monthlyMaxUsd) {
+    return { allowed: false, reason: `Monthly budget exceeded: $${currentSpend.toFixed(2)} / $${BUDGET_LIMITS.monthlyMaxUsd} limit`, currentSpend, limit: BUDGET_LIMITS.monthlyMaxUsd };
+  }
+  return { allowed: true, currentSpend, limit: BUDGET_LIMITS.monthlyMaxUsd };
+}
+
+export async function checkAllBudgets(auditId: number, integration?: string): Promise<BudgetCheck> {
+  const daily = await checkDailyBudget();
+  if (!daily.allowed) {
+    console.warn(`[Budget] BLOCKED: ${daily.reason}`);
+    return daily;
+  }
+
+  const monthly = await checkMonthlyBudget();
+  if (!monthly.allowed) {
+    console.warn(`[Budget] BLOCKED: ${monthly.reason}`);
+    return monthly;
+  }
+
+  const audit = await checkAuditBudget(auditId);
+  if (!audit.allowed) {
+    console.warn(`[Budget] BLOCKED: ${audit.reason}`);
+    return audit;
+  }
+
+  if (integration) {
+    const intBudget = await checkIntegrationBudget(auditId, integration);
+    if (!intBudget.allowed) {
+      console.warn(`[Budget] BLOCKED: ${intBudget.reason}`);
+      return intBudget;
+    }
+    return intBudget;
+  }
+
+  return audit;
+}
+
 export interface ApiUsageEntry {
   integration: string;
   endpoint: string;

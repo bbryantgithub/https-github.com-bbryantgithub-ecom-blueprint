@@ -233,12 +233,52 @@ Respond with JSON:
 
 export async function runBrainReview(
   auditId: number,
-  progressCallback?: (msg: string) => Promise<void>
+  progressCallback?: (msg: string) => Promise<void>,
+  forceRerun: boolean = false
 ): Promise<{ reviewId: number; recommendations: BrainRecommendation[]; learningsCount: number }> {
   const log = async (msg: string) => {
     console.log(`[Brain] ${msg}`);
     if (progressCallback) await progressCallback(msg);
   };
+
+  const { checkAllBudgets } = await import("./billing-tracker");
+
+  const existingReviews = await db.select()
+    .from(brainAuditReviews)
+    .where(and(
+      eq(brainAuditReviews.auditId, auditId),
+      eq(brainAuditReviews.status, "completed")
+    ));
+
+  if (existingReviews.length > 0 && !forceRerun) {
+    await log(`AI Brain: Review already completed for audit ${auditId} (review #${existingReviews[0].id}). Use force-rerun to override.`);
+    return { reviewId: existingReviews[0].id, recommendations: [], learningsCount: 0 };
+  }
+
+  const runningReviews = await db.select()
+    .from(brainAuditReviews)
+    .where(and(
+      eq(brainAuditReviews.auditId, auditId),
+      eq(brainAuditReviews.status, "running")
+    ));
+
+  if (runningReviews.length > 0) {
+    const staleMinutes = (Date.now() - new Date(runningReviews[0].startedAt!).getTime()) / 60000;
+    if (staleMinutes < 90) {
+      await log(`AI Brain: Review already in progress for audit ${auditId} (started ${Math.round(staleMinutes)}min ago). Skipping duplicate.`);
+      return { reviewId: runningReviews[0].id, recommendations: [], learningsCount: 0 };
+    }
+    await db.update(brainAuditReviews)
+      .set({ status: "failed", executiveSummary: "Timed out after 90 minutes" })
+      .where(eq(brainAuditReviews.id, runningReviews[0].id));
+    await log(`AI Brain: Previous review timed out. Starting fresh.`);
+  }
+
+  const budgetCheck = await checkAllBudgets(auditId, "claude_brain");
+  if (!budgetCheck.allowed) {
+    await log(`AI Brain: BUDGET LIMIT — ${budgetCheck.reason}`);
+    throw new Error(`Budget limit reached: ${budgetCheck.reason}`);
+  }
 
   const [review] = await db.insert(brainAuditReviews).values({
     auditId,
@@ -286,6 +326,12 @@ export async function runBrainReview(
 
       for (let i = 0; i < sectorFindings.length; i += BATCH_SIZE) {
         const batch = sectorFindings.slice(i, i + BATCH_SIZE);
+
+        const batchBudget = await checkAllBudgets(auditId, "claude_brain");
+        if (!batchBudget.allowed) {
+          await log(`AI Brain: Budget limit reached mid-review ($${batchBudget.currentSpend.toFixed(2)}/$${batchBudget.limit}). Stopping with partial results.`);
+          break;
+        }
 
         try {
           const result = await callClaude(

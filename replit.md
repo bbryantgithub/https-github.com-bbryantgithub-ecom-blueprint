@@ -76,6 +76,19 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 
 Logs all integration API calls (Claude AI, MiniMax AI, Lighthouse/PageSpeed, BuiltWith, Shopify Admin API, GA4, Frontend Crawler) to `api_usage_logs` table, tracking costs and usage, with an Admin UI for monitoring.
 
+### Spending Controls & Budget System
+
+Enforced in `server/integrations/billing-tracker.ts` with hard limits checked before every AI API call:
+-   **Per-audit cap:** $15.00 max total spend per audit
+-   **Per-brain-review cap:** $8.00 max for brain review per audit
+-   **Per-AI-scoring cap:** $10.00 max for AI scoring per audit
+-   **Daily cap:** $50.00 max across all audits per day
+-   **Monthly cap:** $500.00 max across all audits per month
+-   **Duplicate prevention:** Brain review blocks if a completed review already exists for the audit (unless `forceRerun: true`)
+-   **Concurrent run guard:** Blocks if a brain review is already running for the audit (with 90-minute stale timeout)
+-   **Mid-batch circuit breaker:** Budget checked before each batch in both AI scorer and brain — stops gracefully with partial results if limit hit
+-   **API Endpoint:** `GET /api/admin/billing/budget` returns current spend vs limits
+
 ### Sector Expertise System
 
 A comprehensive PhD-level domain knowledge module (`server/integrations/sector-expertise.ts`) providing deep expertise across all 32+ e-commerce audit sectors. Each sector entry includes:

@@ -26,7 +26,7 @@ import OpenAI from "openai";
 import { generateAutoScores, getAutoScoreableFeatures, type AutoScoringReport } from "./integrations/auto-scorer";
 import { scoreWithAI, convertAIScoresToAutoScores, selectProvider, type AIScoreRequest } from "./integrations/ai-scorer";
 import { resolveFeature, FEATURE_NAMES } from "./integrations/feature-map";
-import { getUsageDashboard } from "./integrations/billing-tracker";
+import { getUsageDashboard, checkDailyBudget, checkMonthlyBudget, getBudgetLimits } from "./integrations/billing-tracker";
 import { runLighthouseAnalysis, scoreFeaturesFromLighthouse, getLighthouseScoreableFeatures } from "./integrations/lighthouse";
 import { fetchBuiltWithData, scoreFeaturesFromBuiltWith, getBuiltWithScoreableFeatures } from "./integrations/builtwith";
 import { crawlSite, scoreFeaturesFromCrawl, getCrawlScoreableFeatures } from "./integrations/frontend-crawler";
@@ -7425,6 +7425,27 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     }
   });
 
+  app.get("/api/admin/billing/budget", requireAdmin, async (req, res) => {
+    try {
+      const [daily, monthly] = await Promise.all([
+        checkDailyBudget(),
+        checkMonthlyBudget(),
+      ]);
+      const limits = getBudgetLimits();
+      res.json({
+        success: true,
+        data: {
+          limits,
+          daily: { spent: daily.currentSpend, limit: daily.limit, allowed: daily.allowed },
+          monthly: { spent: monthly.currentSpend, limit: monthly.limit, allowed: monthly.allowed },
+        }
+      });
+    } catch (error) {
+      console.error("Error fetching budget status:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch budget status" });
+    }
+  });
+
   // ========================
   // SECTOR AGENT BRAIN ENDPOINTS
   // ========================
@@ -7491,6 +7512,7 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
   app.post("/api/admin/brain/review/:auditId", requireAdmin, async (req, res) => {
     try {
       const auditId = parseInt(req.params.auditId);
+      const forceRerun = req.body?.forceRerun === true;
       const audit = await storage.getAudit(auditId);
       if (!audit) {
         return res.status(404).json({ success: false, error: "Audit not found" });
@@ -7500,7 +7522,7 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
 
       runBrainReview(auditId, async (msg) => {
         await addAuditProgressLog(auditId, msg);
-      }).then((result) => {
+      }, forceRerun).then((result) => {
         console.log(`[Brain] Manual review complete for audit ${auditId}: ${result.recommendations.length} recommendations`);
       }).catch((err) => {
         console.error(`[Brain] Manual review failed for audit ${auditId}:`, err);
