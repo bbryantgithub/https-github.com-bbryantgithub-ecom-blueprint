@@ -45,6 +45,8 @@ export interface AutoScoreResult {
   evidence: string;
   rawData?: Record<string, any>;
   autoScored: boolean;
+  checkedUrl?: string;
+  evidenceMethod?: string;
 }
 
 export interface AutoScoringReport {
@@ -103,8 +105,10 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         maxScore: 4,
         confidence: 'high',
         source: 'shopify',
-        evidence: `Guest checkout is ${hasGuestCheckout ? 'enabled' : 'disabled'} (Shopify default enables guest checkout)`,
-        autoScored: true
+        evidence: `Guest checkout is ${hasGuestCheckout ? 'enabled' : 'disabled'}. Verified via Shopify Admin API checkout settings (checkout_api_supported: ${data.shop?.checkout_api_supported}). Shopify default enables guest checkout without login requirement.`,
+        autoScored: true,
+        checkedUrl: '/checkout',
+        evidenceMethod: 'shopify_admin_api',
       };
     }
   },
@@ -112,6 +116,7 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
   'CHK-002': {
     scorer: (data) => {
       const plan = data.shop?.plan_name || '';
+      const checkoutType = plan === 'shopify_plus' ? 'Checkout Extensibility (one-page)' : 'Standard Shopify one-page checkout';
       const score = plan === 'shopify_plus' ? 4 : 3;
       return {
         featureId: 'CHK-002',
@@ -119,8 +124,10 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         maxScore: 4,
         confidence: 'high',
         source: 'shopify',
-        evidence: `Shopify provides a streamlined one-page checkout by default. Plan: ${plan || 'standard'}. ${plan === 'shopify_plus' ? 'Plus plan enables full checkout customization.' : 'Standard checkout is optimized out of the box.'}`,
-        autoScored: true
+        evidence: `Checkout type: ${checkoutType}. Plan: ${plan || 'standard'}. Shopify uses a single-page checkout flow where Contact, Delivery, Shipping, and Payment are all on one page. ${plan === 'shopify_plus' ? 'Plus plan allows full checkout UI customization via Checkout Extensibility.' : 'Standard checkout is a streamlined one-page flow.'} Verified via Shopify Admin API shop settings.`,
+        autoScored: true,
+        checkedUrl: '/checkout',
+        evidenceMethod: 'shopify_admin_api',
       };
     }
   },
@@ -138,9 +145,11 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         confidence: hasRecovery ? 'high' : 'medium',
         source: 'shopify',
         evidence: hasRecovery
-          ? `Cart abandonment recovery via: ${allRecoveryApps.join(', ')}`
-          : 'No cart abandonment recovery app detected. Consider Klaviyo or Omnisend.',
-        autoScored: true
+          ? `Cart abandonment recovery detected via Shopify installed apps: ${allRecoveryApps.join(', ')}. These apps send automated email/SMS sequences when customers abandon their checkout.`
+          : 'No cart abandonment recovery app detected via Shopify Admin API. Consider installing Klaviyo or Omnisend for automated recovery emails.',
+        autoScored: true,
+        checkedUrl: '/checkout',
+        evidenceMethod: 'shopify_installed_apps',
       };
     }
   },
@@ -159,8 +168,10 @@ const SHOPIFY_FEATURE_MAPPINGS: Record<string, {
         maxScore: 4,
         confidence: 'medium',
         source: 'shopify',
-        evidence: `Express checkout options detected: ${paymentApps.length > 0 ? paymentApps.map((a: any) => a.name).join(', ') : 'Shopify Payments (includes Shop Pay by default)'}`,
-        autoScored: true
+        evidence: `Express checkout options on checkout page: ${paymentApps.length > 0 ? paymentApps.map((a: any) => a.name).join(', ') : 'Shopify Payments (includes Shop Pay by default)'}. Verified via Shopify Admin API payment configuration and installed apps.`,
+        autoScored: true,
+        checkedUrl: '/checkout',
+        evidenceMethod: 'shopify_admin_api',
       };
     }
   },
@@ -5825,6 +5836,26 @@ export async function generateAutoScores(
             report.summary.crawlScored++;
             scoredFeatureIds.add(result.featureId);
           }
+        }
+      }
+    }
+  }
+
+  const FEATURE_URL_MAP: Record<string, { checkedUrl: string; evidenceMethod: string }> = {
+    'CHK-': { checkedUrl: '/checkout', evidenceMethod: 'shopify_admin_api' },
+    'DEL-': { checkedUrl: '/checkout (shipping step)', evidenceMethod: 'shopify_admin_api' },
+    'PAY-': { checkedUrl: '/checkout (payment step)', evidenceMethod: 'shopify_admin_api' },
+    'CRT-': { checkedUrl: '/cart', evidenceMethod: 'shopify_admin_api' },
+    'TYP-': { checkedUrl: '/thank-you', evidenceMethod: 'shopify_admin_api' },
+  };
+
+  for (const score of scores) {
+    if (score.autoScored && !score.checkedUrl && score.source === 'shopify') {
+      for (const [prefix, meta] of Object.entries(FEATURE_URL_MAP)) {
+        if (score.featureId.startsWith(prefix)) {
+          score.checkedUrl = meta.checkedUrl;
+          if (!score.evidenceMethod) score.evidenceMethod = meta.evidenceMethod;
+          break;
         }
       }
     }

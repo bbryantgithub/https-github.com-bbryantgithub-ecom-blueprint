@@ -119,10 +119,21 @@ SCORING RUBRIC:
 - 3: Good implementation — meets industry standards with room for improvement
 - 4: Excellent implementation — best-in-class, exceeds industry standards
 
+CRITICAL — URL CONTEXT AWARENESS:
+Different features require checking different pages, NOT just the homepage:
+- Checkout features (CHK-*): Check /checkout page — Contact, Delivery, Shipping, Payment all on one page for Shopify
+- Cart features (CRT-*): Check /cart page — cart drawer, mini cart, cart page
+- Delivery features (DEL-*): Check /checkout shipping step — delivery options, shipping methods, pickup
+- Payment features (PAY-*): Check /checkout payment step — payment gateways, BNPL, express pay
+- Thank You features (TYP-*): Check /thank-you or order confirmation page
+- Product features (PRD-*): Check /products/* pages
+- Collection features (COL-*): Check /collections/* pages
+DO NOT use homepage evidence for features that belong to other pages. If you only have homepage HTML, state that the feature requires checking the actual checkout/cart/product page and score based on Shopify platform defaults and installed apps.
+
 ANALYSIS APPROACH:
-1. For each feature, first determine if the evidence (HTML, crawl data, Shopify data) confirms its presence
-2. If evidence is available, evaluate implementation quality and completeness
-3. If no direct evidence, use your knowledge of the platform and common patterns to assess likelihood
+1. For each feature, first determine WHICH PAGE should be checked based on the feature's sector and ID prefix
+2. If evidence is from the wrong page (e.g., homepage HTML for a checkout feature), note this and score based on platform knowledge
+3. If evidence is available from the correct page, evaluate implementation quality and completeness
 4. Always provide specific, actionable recommendations even for well-scoring features
 5. Reference specific Shopify apps, tools, or implementations by name when relevant
 

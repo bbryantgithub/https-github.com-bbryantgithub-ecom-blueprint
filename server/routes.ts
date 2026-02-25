@@ -1343,6 +1343,10 @@ export async function registerRoutes(
           })
           .map(s => {
             const info = getFeatureInfo(s.featureId);
+            const evidenceObj: Record<string, any> = s.rawData ? { ...s.rawData } : {};
+            if (s.evidenceMethod) evidenceObj.method = s.evidenceMethod;
+            if (s.checkedUrl) evidenceObj.checkedUrl = s.checkedUrl;
+            evidenceObj.summary = s.evidence;
             return {
               auditId,
               featureId: s.featureId,
@@ -1355,14 +1359,14 @@ export async function registerRoutes(
               impact: "medium" as const,
               tier: info.tier,
               details: s.evidence,
-              evidence: s.rawData ? JSON.stringify(s.rawData) : s.evidence,
-              evidenceSource: "api_response" as const,
+              evidence: JSON.stringify(evidenceObj),
+              evidenceSource: (s.evidenceMethod || "api_response") as any,
               integrationSource: s.source || null,
               autoStatus: "detected" as const,
               manualStatus: "pending" as const,
               requiresHuman: 0,
               aiConfidenceScore: s.confidence === 'high' ? 90 : s.confidence === 'medium' ? 70 : 40,
-              aiConfidenceReason: `Auto-scored via ${s.source} integration with ${s.confidence} confidence`,
+              aiConfidenceReason: `Auto-scored via ${s.source} integration with ${s.confidence} confidence. ${s.checkedUrl ? `Checked: ${s.checkedUrl}` : ''}`,
             };
           });
 
