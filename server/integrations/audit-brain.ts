@@ -70,7 +70,7 @@ async function callClaude(
   const startTime = Date.now();
   try {
     const response = await anthropic.messages.create({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-5",
       max_tokens: 4096,
       temperature: 0.2,
       system: systemPrompt,
@@ -89,7 +89,7 @@ async function callClaude(
     await trackApiUsage({
       integration: "claude_brain",
       endpoint: "messages.create",
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-5",
       inputTokens,
       outputTokens,
       totalTokens: inputTokens + outputTokens,
@@ -104,7 +104,7 @@ async function callClaude(
     await trackApiUsage({
       integration: "claude_brain",
       endpoint: "messages.create",
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-5",
       inputTokens: 0,
       outputTokens: 0,
       totalTokens: 0,

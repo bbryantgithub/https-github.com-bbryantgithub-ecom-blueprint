@@ -165,12 +165,26 @@ export async function runAudit(
     clearTimeout(timeout);
     try {
       if (code !== 0) {
-        const currentAudit = await storage.getAudit(auditId);
-        const hasData = currentAudit && (currentAudit.featuresChecked || 0) > 0;
-        if (hasData && code === null) {
-          console.log(`Audit ${auditId} process killed (code null) but has ${currentAudit.featuresChecked} features — keeping as completed`);
-          await addProgressLog(`Process interrupted but audit data preserved (${currentAudit.featuresChecked} features scored)`);
-          return;
+        if (code === null) {
+          await new Promise(r => setTimeout(r, 5000));
+          const currentAudit = await storage.getAudit(auditId);
+          const hasData = currentAudit && (currentAudit.featuresChecked || 0) > 0;
+          const alreadyCompleted = currentAudit && (currentAudit.status === 'completed');
+          if (alreadyCompleted) {
+            console.log(`Audit ${auditId} process killed (code null) but already completed — ignoring`);
+            return;
+          }
+          if (hasData) {
+            console.log(`Audit ${auditId} process killed (code null) but has ${currentAudit.featuresChecked} features — keeping as completed`);
+            await addProgressLog(`Process interrupted but audit data preserved (${currentAudit.featuresChecked} features scored)`);
+            return;
+          }
+          const findings = await storage.getAuditFindings(auditId);
+          if (findings.length > 0) {
+            console.log(`Audit ${auditId} process killed (code null) but has ${findings.length} findings in DB — keeping as running for auto-scoring to finish`);
+            await addProgressLog(`Process interrupted but ${findings.length} findings exist — auto-scoring will complete the audit`);
+            return;
+          }
         }
         await addProgressLog(`Audit failed with exit code ${code}`);
         await storage.updateAudit(auditId, {
