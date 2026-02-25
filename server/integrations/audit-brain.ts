@@ -235,7 +235,10 @@ export async function runBrainReview(
   auditId: number,
   progressCallback?: (msg: string) => Promise<void>
 ): Promise<{ reviewId: number; recommendations: BrainRecommendation[]; learningsCount: number }> {
-  const log = progressCallback || (async () => {});
+  const log = async (msg: string) => {
+    console.log(`[Brain] ${msg}`);
+    if (progressCallback) await progressCallback(msg);
+  };
 
   const [review] = await db.insert(brainAuditReviews).values({
     auditId,
