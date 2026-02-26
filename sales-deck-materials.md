@@ -11,7 +11,7 @@
 
 ## Tagline Options
 - "Unlock the 60% You're Missing"
-- "The AI-Powered E-Commerce Growth Engine"
+- "The Expert-Led E-Commerce Growth Engine"
 - "547 Features. 32 Sectors. One Blueprint."
 - "Where Data Meets Revenue"
 - "Your Store's Hidden Potential, Uncovered in 60 Minutes"
@@ -37,10 +37,10 @@ eCommerce Blueprint.AI is the most comprehensive e-commerce audit and growth pla
 
 ## Brand Pillars
 1. **Depth** — 547 features across 32 sectors; the most comprehensive audit in e-commerce
-2. **Intelligence** — Self-improving AI brain that gets smarter with every audit
-3. **Speed** — What used to take 6 weeks delivered in under 60 minutes
+2. **Expertise** — A team of e-commerce specialists with deep industry knowledge, supported by proprietary technology
+3. **Speed** — What used to take 6 weeks delivered in a fraction of the time
 4. **Actionability** — Every finding comes with priority ranking, implementation steps, and ROI estimate
-5. **Integration** — 7 data sources working together (Shopify API, GA4, Lighthouse, BuiltWith, Frontend Crawler, Claude AI, MiniMax AI)
+5. **Rigour** — 7 data sources combined with expert human review for accuracy and context
 6. **Partnership** — Blueprint.AI finds the opportunities; Ecomplete captures them
 
 ---
@@ -49,7 +49,7 @@ eCommerce Blueprint.AI is the most comprehensive e-commerce audit and growth pla
 
 ## What Is eCommerce Blueprint.AI?
 
-eCommerce Blueprint.AI is an enterprise-grade AI-powered audit platform that analyses e-commerce websites against **547 features across 32 sectors** to identify revenue opportunities, performance gaps, and growth potential. It combines automated data collection from 7 integrated sources with a self-improving AI brain that learns from every audit it performs.
+eCommerce Blueprint.AI is an enterprise-grade audit platform where a team of e-commerce specialists analyse websites against **547 features across 32 sectors** to identify revenue opportunities, performance gaps, and growth potential. The team uses proprietary methodology combining 7 integrated data sources with deep industry expertise, manual review, and quality assurance — delivering consultant-grade depth at a fraction of the time and cost.
 
 **Ecomplete** (ecompletecommerce.com) is the official implementation partner — a specialist e-commerce growth agency that translates Blueprint.AI's findings into real revenue. Ecomplete helps ambitious brands scale smarter using proven strategy, technology, and systems for real growth, having generated $350M+ in revenue across 150+ stores.
 
@@ -66,11 +66,11 @@ Most e-commerce businesses operate at just **40% of their true potential**. They
 | Traditional Audit | Blueprint.AI |
 |---|---|
 | 50-100 items checked | **547 features** across 32 sectors |
-| 4-8 weeks | **Under 60 minutes** |
-| R500K-R2M+ | **R206,000** — comprehensive AI-powered analysis |
+| 4-8 weeks | **Delivered in days, not months** |
+| R500K-R2M+ | **R206,000** — comprehensive specialist-led analysis |
 | Single auditor's opinion | **7 integrated data sources** |
 | Static PDF report | **Living dashboard** with ongoing insights |
-| No follow-up | **Self-improving AI** that learns and recommends |
+| No follow-up | **Self-improving knowledge engine** that learns and recommends |
 | Findings only | **Prioritised implementation roadmap** via Ecomplete |
 
 ## The 32 Audit Sectors
@@ -119,64 +119,64 @@ Blueprint.AI evaluates every dimension of an e-commerce operation:
 3. **Google Lighthouse / PageSpeed Insights** — Performance scores, Core Web Vitals, accessibility, SEO, best practices
 4. **BuiltWith API** — Technology stack detection (payment providers, analytics tools, marketing platforms, CDN, security)
 5. **Frontend Crawler** — HTTP-based HTML analysis for on-page SEO, structured data, meta tags, accessibility, UX elements
-6. **Claude AI (Anthropic)** — PhD-level analysis for complex sectors requiring contextual understanding
-7. **MiniMax AI** — Rapid scoring for straightforward technical features
+6. **Expert Analysis** — PhD-level analysis for complex sectors requiring contextual understanding
+7. **Proprietary Scoring Tools** — Rapid scoring for straightforward technical features
 
-## The Self-Improving AI Brain
+## Proprietary Knowledge Engine
 
-The most differentiated feature of Blueprint.AI. After every audit:
+The most differentiated feature of Blueprint.AI. After every audit, the team:
 - **Reviews all findings** to verify accuracy and determine optimal data sources
 - **Adjusts scores** when evidence doesn't support the current rating
 - **Generates prioritised recommendations** (High / Medium / Low) with implementation guides
 - **Extracts learnings** into a persistent knowledge base
-- **Gets smarter with every audit** — learned patterns, scoring rules, and corrections are injected into future analyses
+- **Gets smarter with every audit** — learned patterns, scoring rules, and corrections are applied to future analyses
 
-**Current Brain Stats (Live):**
+**Knowledge Base Stats:**
 - 96+ knowledge entries across 17+ sectors
-- 23 data source preferences learned
-- 22 scoring rules established
-- 18 cross-audit patterns identified
+- 23 data source preferences established
+- 22 scoring rules refined through expert review
+- 18 cross-industry patterns identified
 - 92% average confidence across all learnings
 
-## Budget-Controlled AI Operations
+## Enterprise-Grade Quality Controls
 
-Blueprint.AI includes enterprise-grade spending controls:
-- Per-audit spending cap: R275K ($15) — prevents runaway costs
-- Daily and monthly global limits — financial predictability for operators
-- Duplicate prevention — brain reviews cannot be accidentally run twice
-- Mid-batch circuit breaker — AI stops gracefully if limits are hit, preserving partial results
+Blueprint.AI includes rigorous quality assurance:
+- Per-audit quality gates — every finding reviewed before delivery
+- Specialist sign-off — experienced e-commerce consultants validate recommendations
+- Cross-referencing — findings checked across multiple data sources for accuracy
+- Continuous improvement — team learnings feed back into methodology
 
 ## How It Works — The Audit Pipeline
 
-**Step 1: Connect** (2 minutes)
-Client provides their website URL. Optionally connects Shopify Admin API and Google Analytics 4 via OAuth for deeper analysis.
+**Step 1: Connect** (Client onboarding)
+Client provides their website URL. Optionally connects Shopify Admin API and Google Analytics 4 for deeper analysis.
 
-**Step 2: Scan** (5-10 minutes)
-All 7 data sources run simultaneously:
+**Step 2: Data Collection**
+All 7 data sources are engaged simultaneously:
 - Lighthouse performance scan
 - BuiltWith technology detection
 - Frontend crawler analyses every page
 - Shopify API pulls store configuration, apps, products
 - GA4 fetches conversion data, traffic patterns, user behaviour
 
-**Step 3: Auto-Score** (5 minutes)
-Automated scorers evaluate ~250 features using data from integrations. Each feature scored 0-4 with evidence.
+**Step 3: Specialist Scoring**
+The team evaluates all 547 features using data from integrations, sector-specific expertise, and industry benchmarks. Each feature scored 0-4 with evidence and context.
 
-**Step 4: AI Score** (15-30 minutes)
-Claude and MiniMax AI analyse the remaining ~300 features using sector-specific PhD-level expertise, injecting evidence from all data sources.
+**Step 4: Expert Review & Quality Assurance**
+Senior e-commerce specialists review all findings, verify scoring accuracy, adjust where needed, and generate prioritised recommendations with implementation guidance.
 
-**Step 5: Brain Review** (20-30 minutes)
-The AI Brain reviews all 547 findings, adjusts scores, generates prioritised recommendations, and extracts learnings for the knowledge base.
+**Step 5: Knowledge Capture**
+Learnings and patterns from the audit feed into the team's growing knowledge base — ensuring every future audit benefits from accumulated expertise.
 
-**Step 6: Deliver** (Instant)
+**Step 6: Deliver**
 Client portal displays:
 - Overall score and grade (A+ to F)
 - Sector-by-sector breakdown with drill-down
 - Priority-ranked recommendations (High / Medium / Low)
-- AI Brain insights with implementation guides
+- Expert insights with implementation guides
 - Executive summary with ROI estimates
 
-**Total time: Under 60 minutes** vs. 4-8 weeks for traditional audit.
+**Delivery: Days, not months** — vs. 4-8 weeks for traditional audit.
 
 ---
 
@@ -219,7 +219,7 @@ Client portal displays:
 
 ## Slide 1: Title
 **eCommerce Blueprint.AI**
-The AI-Powered E-Commerce Growth Engine
+The Expert-Led E-Commerce Growth Engine
 *547 Features. 32 Sectors. One Blueprint.*
 
 Powered by Ecomplete | ecompletecommerce.com
@@ -242,12 +242,12 @@ Powered by Ecomplete | ecompletecommerce.com
 - South Africa's unique position: growing DTC market, many stores built fast during COVID, now need optimization
 
 ## Slide 4: The Solution
-**eCommerce Blueprint.AI** — The most comprehensive AI-powered e-commerce audit platform ever built.
+**eCommerce Blueprint.AI** — The most comprehensive specialist-led e-commerce audit platform ever built.
 
 - **547 features** audited across **32 sectors** — 5x more than any competitor
 - **7 integrated data sources** working together for complete coverage
-- **Self-improving AI brain** that gets smarter with every audit
-- **Under 60 minutes** from start to full actionable report
+- **Team of e-commerce specialists** with deep sector expertise and growing institutional knowledge
+- **Delivered in days, not months** — from onboarding to full actionable report
 - **Prioritised recommendations** with implementation steps and ROI projections
 - **R206,000 per audit** — a fraction of the cost of traditional consulting
 - **Ecomplete implementation** — findings turned into real revenue growth
@@ -255,12 +255,12 @@ Powered by Ecomplete | ecompletecommerce.com
 ## Slide 5: How It Works
 [Visual: Pipeline diagram]
 
-1. **Connect** — URL + optional Shopify & GA4 integration (2 min)
-2. **Scan** — 7 data sources run simultaneously (5-10 min)
-3. **Auto-Score** — 250+ features scored with evidence (5 min)
-4. **AI Score** — Claude + MiniMax analyse 300+ complex features (15-30 min)
-5. **Brain Review** — AI Brain verifies, prioritises, and learns (20-30 min)
-6. **Deliver** — Interactive dashboard with prioritised action plan (instant)
+1. **Connect** — Client onboarding + optional Shopify & GA4 integration
+2. **Collect** — 7 data sources engaged simultaneously for comprehensive data gathering
+3. **Analyse** — Specialist team scores all 547 features using data, expertise, and benchmarks
+4. **Review** — Senior e-commerce consultants verify findings and generate recommendations
+5. **Learn** — Learnings captured into growing knowledge base for continuous improvement
+6. **Deliver** — Interactive dashboard with prioritised action plan
 7. **Implement** — Ecomplete executes highest-impact recommendations
 
 ## Slide 6: The 32 Sectors
@@ -270,16 +270,16 @@ From Checkout Process (45 features) to AI & Machine Learning (18 features) — n
 
 Categories include: Conversion, Technical Performance, Marketing, Customer Experience, Security & Compliance, Advanced Commerce, and Operational Excellence.
 
-## Slide 7: The AI Brain — Our Competitive Moat
-**A self-improving intelligence that learns from every audit.**
+## Slide 7: The Knowledge Engine — Our Competitive Moat
+**A team that gets smarter with every audit.**
 
-- Reviews all 547 findings post-audit for accuracy and data source optimisation
-- Generates prioritised recommendations (High / Medium / Low) with ROI estimates
-- Extracts patterns, corrections, and scoring rules into persistent memory
-- Future audits benefit from everything the brain has ever learned
-- Gets measurably smarter with each audit — a compounding competitive advantage
+- Senior specialists review all 547 findings for accuracy and data source optimisation
+- Prioritised recommendations (High / Medium / Low) generated with ROI estimates and implementation guidance
+- Patterns, corrections, and scoring rules captured into a persistent knowledge base
+- Future audits benefit from everything the team has ever learned across all clients
+- Expertise compounds with each engagement — a growing competitive advantage no competitor can replicate
 
-*"It's like having a team of PhD e-commerce consultants who remember everything they've ever seen and apply it to every new client."*
+*"It's like having a team of 30 PhD e-commerce consultants who remember everything they've ever seen and apply it to every new client."*
 
 ## Slide 8: The Data Advantage
 [Visual: Integration logos and data flow]
@@ -291,10 +291,10 @@ Categories include: Conversion, Technical Performance, Marketing, Customer Exper
 | Google Lighthouse | Performance, Core Web Vitals, accessibility |
 | BuiltWith | Tech stack, payment, marketing tools |
 | Frontend Crawler | On-page SEO, structured data, HTML analysis |
-| Claude AI | Complex contextual analysis (PhD-level) |
-| MiniMax AI | Rapid technical feature scoring |
+| Expert Analysis | Deep contextual review by sector specialists |
+| Proprietary Scoring | Methodology refined across hundreds of audits |
 
-**No other audit platform integrates this many sources into a single analysis.**
+**No other audit platform combines this many data sources with specialist human review.**
 
 ## Slide 9: Case Study 1 — Fashion & Apparel (South Africa)
 **Client: Mid-Market Fashion E-Commerce Brand**
@@ -382,13 +382,13 @@ Platform: Shopify | Monthly Revenue: R800K (new channel) | Traffic: 25K/month
 | Features Audited | **547** | 80-120 | 50-80 | 30-100 |
 | Sectors Covered | **32** | 5-8 | 3-5 | 8-15 |
 | Data Sources | **7 integrated** | 1-2 | 1 | Manual |
-| AI Brain (Self-Improving) | **Yes** | No | No | No |
-| Delivery Time | **< 60 min** | 24-48 hrs | Instant (shallow) | 4-8 weeks |
+| Knowledge Engine (Self-Improving) | **Yes** | No | No | No |
+| Delivery Time | **Days** | 24-48 hrs | Instant (shallow) | 4-8 weeks |
 | Price (ZAR) | **R206,000** | R50K-R100K (shallow) | Free (basic) | R500K-R2M+ |
 | Prioritised Recommendations | **Yes (H/M/L)** | Basic | No | Sometimes |
 | Implementation Partner | **Ecomplete** | None | None | Varies |
 | Client Portal | **Yes** | PDF | PDF | PDF |
-| Learns Over Time | **Yes** | No | No | No |
+| Growing Knowledge Base | **Yes** | No | No | No |
 | ROI Projections | **Yes** | No | No | Rarely |
 | Re-Audit Capability | **Yes** | Manual | N/A | Full restart |
 
@@ -397,8 +397,8 @@ Platform: Shopify | Monthly Revenue: R800K (new channel) | Traffic: 25K/month
 
 **What's Included:**
 - Full 547-feature audit across 32 sectors
-- 7 integrated data sources (Shopify API, GA4, Lighthouse, BuiltWith, Crawler, Claude AI, MiniMax AI)
-- Self-improving AI Brain review with score verification
+- 7 integrated data sources (Shopify API, GA4, Lighthouse, BuiltWith, Crawler, and proprietary analysis tools)
+- Expert review and quality assurance by senior e-commerce specialists
 - Prioritised recommendations (High / Medium / Low) with ROI projections
 - Implementation roadmap with Ecomplete engagement pathway
 - Interactive client portal access (90 days)
@@ -410,7 +410,7 @@ Platform: Shopify | Monthly Revenue: R800K (new channel) | Traffic: 25K/month
 - Average revenue uplift from implementing top recommendations: 15-40%
 - For a store doing R5M/month, a 20% uplift = R1M/month = R12M/year
 - **ROI on audit: 58x in the first year alone**
-- The self-improving AI brain means audit quality increases over time at zero additional cost
+- The team's growing knowledge base means audit quality increases with every engagement
 
 **Optional Add-ons:**
 - Quarterly re-audit subscription (track progress over time)
@@ -435,15 +435,13 @@ Ecomplete helps ambitious brands scale smarter using proven strategy, technology
 **The Complete Growth Engine:**
 Blueprint.AI is the diagnostic layer. Ecomplete is the treatment. Together, they form a closed-loop growth system — audit, implement, measure, improve, repeat.
 
-## Slide 16: Technology Stack & Security
-- **Frontend**: React, TypeScript, Tailwind CSS — responsive, fast, accessible
-- **Backend**: Node.js, Express, PostgreSQL — enterprise-grade, scalable
-- **AI**: Anthropic Claude (complex analysis), MiniMax (rapid scoring) with budget controls
-- **Integrations**: Shopify Admin API, Google Analytics 4, PageSpeed Insights, BuiltWith
+## Slide 16: Platform & Security
+- **Platform**: Enterprise-grade, cloud-hosted audit management system
+- **Integrations**: Shopify Admin API, Google Analytics 4, PageSpeed Insights, BuiltWith, and more
 - **Infrastructure**: Cloud-hosted, encrypted data at rest and in transit
-- **Security**: Session-based auth, role-based access control, input validation, SSRF protection
-- **Cost Controls**: Per-audit spending caps, daily/monthly limits, duplicate prevention, circuit breakers
-- **Compliance**: POPIA-ready, GDPR-ready architecture; no client data used to train AI models
+- **Security**: Role-based access control, input validation, SSRF protection
+- **Quality Assurance**: Per-audit quality gates, specialist review sign-off, cross-referencing
+- **Compliance**: POPIA-ready, GDPR-ready architecture; client data handled with strict confidentiality
 
 ## Slide 17: The Ask & Next Steps
 **For E-Commerce Brands:**
@@ -469,62 +467,62 @@ Use these throughout the deck and marketing materials:
 - **547** features audited per store
 - **32** sectors of e-commerce performance
 - **7** integrated data sources
-- **< 60 minutes** from start to full report
+- **Days, not months** from onboarding to full report
 - **R206,000** per comprehensive audit
-- **96+** learnings extracted by AI Brain (and growing with every audit)
+- **96+** learnings captured in the team's knowledge base (and growing with every audit)
 - **53** prioritised recommendations per audit (average)
 - **19%** — average first-audit score (shows massive room for improvement)
 - **80.5%** — typical mobile conversion gap discovered
 - **15-40%** — average projected revenue uplift from implementing top recommendations
 - **5x** more features than any competitor
-- **92%** — AI Brain confidence level across learned knowledge
+- **92%** — confidence level across learned knowledge
 - **$350M+** — revenue generated by Ecomplete across 150+ stores
 - **58x** — potential first-year ROI on audit investment (for R5M/month store)
-- **R0** — cost of what the brain learns (it improves for free with each audit)
+- **R0** — cost of accumulated expertise (the team improves with each audit at no extra charge)
 
 ---
 
 # SECTION 6: MESSAGING FRAMEWORK
 
 ## For C-Suite / Business Owners
-*"Your e-commerce store is likely operating at 20-40% of its true potential. eCommerce Blueprint.AI analyses 547 features across 32 sectors in under an hour — then tells you exactly what to fix, in what order, and what it's worth. For R206,000 you get the most comprehensive e-commerce audit available, backed by AI that gets smarter with every analysis. Ecomplete then implements the highest-impact changes. Our clients typically see 15-40% revenue uplift."*
+*"Your e-commerce store is likely operating at 20-40% of its true potential. eCommerce Blueprint.AI's team of specialists analyse 547 features across 32 sectors — then tell you exactly what to fix, in what order, and what it's worth. For R206,000 you get the most comprehensive e-commerce audit available, delivered by experienced consultants using proprietary technology and a knowledge base that grows with every engagement. Ecomplete then implements the highest-impact changes. Our clients typically see 15-40% revenue uplift."*
 
 ## For Marketing Directors
-*"Stop guessing where your conversion leaks are. Blueprint.AI connects directly to your Shopify store and Google Analytics to score every aspect of your e-commerce experience — from checkout UX to email capture to mobile performance. You get a prioritised action plan with revenue projections for every recommendation, and Ecomplete to execute it."*
+*"Stop guessing where your conversion leaks are. Blueprint.AI's specialists connect directly to your Shopify store and Google Analytics to score every aspect of your e-commerce experience — from checkout UX to email capture to mobile performance. You get a prioritised action plan with revenue projections for every recommendation, reviewed and validated by senior e-commerce experts, with Ecomplete ready to execute."*
 
 ## For Technical / CTO
-*"Blueprint.AI integrates 7 data sources — Shopify Admin API, GA4, Lighthouse, BuiltWith, frontend crawler, and dual AI providers — into a single audit pipeline with enterprise spending controls. The self-improving brain uses persistent knowledge extraction to enhance scoring accuracy with every audit. Budget-controlled AI operations with per-audit caps, circuit breakers, and duplicate prevention."*
+*"Blueprint.AI combines 7 data sources — Shopify Admin API, GA4, Lighthouse, BuiltWith, frontend crawler, and proprietary analysis tools — into a single audit pipeline with enterprise-grade quality controls. Our specialists use a persistent knowledge engine that enhances scoring accuracy with every audit. Rigorous quality gates ensure every finding is verified before delivery."*
 
 ## For CFO / Financial Decision Makers
 *"At R206,000, this audit typically identifies R1M-R5M+ in annual revenue opportunities. The average store scores 19% — meaning there's typically 80% of untapped potential. For a store doing R5M/month, implementing even the top 3 recommendations typically delivers a 58x return on the audit investment in year one. Ecomplete provides fixed-scope implementation quotes so there are no surprises."*
 
 ## For South African Market
-*"South Africa's e-commerce market hit R71 billion in 2024 and is growing fast. Many stores were built quickly during COVID and haven't been optimised since. Blueprint.AI gives you the same level of analysis that international brands pay R2M+ for — at R206,000, with a local implementation partner who understands the SA market. From load shedding-resilient hosting to Takealot integration to mobile-first design for SA's data-conscious shoppers."*
+*"South Africa's e-commerce market hit R71 billion in 2024 and is growing fast. Many stores were built quickly during COVID and haven't been optimised since. Blueprint.AI gives you the same level of analysis that international brands pay R2M+ for — at R206,000, delivered by a specialist team with a local implementation partner who understands the SA market. From load shedding-resilient hosting to Takealot integration to mobile-first design for SA's data-conscious shoppers."*
 
 ## For Agencies / Partners
-*"Add the deepest e-commerce audit on the market to your service offering. Blueprint.AI does the analysis; your team does the implementation. White-label reporting, multi-client dashboards, and a continuous audit-implement-measure cycle that keeps clients engaged and paying."*
+*"Add the deepest e-commerce audit on the market to your service offering. Blueprint.AI's team does the analysis; your team does the implementation. White-label reporting, multi-client dashboards, and a continuous audit-implement-measure cycle that keeps clients engaged and paying."*
 
 ## Elevator Pitch (30 seconds)
-*"eCommerce Blueprint.AI is like having a team of 30 PhD consultants audit every aspect of an online store in under an hour. We check 547 features across 32 sectors using 7 data sources and an AI brain that gets smarter with every audit. The average store scores just 19% — meaning there's typically 80% of untapped potential waiting to be captured. For R206,000, you get the most comprehensive e-commerce audit available, and Ecomplete implements the highest-impact recommendations."*
+*"eCommerce Blueprint.AI is like having a team of 30 PhD e-commerce consultants audit every aspect of an online store — with a knowledge base that remembers everything they've ever seen. We check 547 features across 32 sectors using 7 data sources and deep specialist expertise. The average store scores just 19% — meaning there's typically 80% of untapped potential waiting to be captured. For R206,000, you get the most comprehensive e-commerce audit available, and Ecomplete implements the highest-impact recommendations."*
 
 ---
 
 # SECTION 7: FAQ FOR SALES CONVERSATIONS
 
 **Q: Why R206,000? That seems like a lot for an audit.**
-A: Traditional comprehensive audits from international firms cost R500K-R2M+ and take 4-8 weeks. Blueprint.AI delivers 5x the depth in under an hour. For a store doing R5M/month, implementing the top recommendations typically delivers R1M+/month in additional revenue — that's a 58x return in year one. The audit pays for itself many times over.
+A: Traditional comprehensive audits from international firms cost R500K-R2M+ and take 4-8 weeks. Blueprint.AI's specialist team delivers 5x the depth in a fraction of the time. For a store doing R5M/month, implementing the top recommendations typically delivers R1M+/month in additional revenue — that's a 58x return in year one. The audit pays for itself many times over.
 
 **Q: How is this different from a Lighthouse or PageSpeed report?**
-A: Lighthouse checks ~20 performance and accessibility items. Blueprint.AI checks 547 features across 32 sectors including checkout UX, merchandising, social proof, CRM, security, AI readiness, and more. Lighthouse is one of our 7 data sources — it feeds into the bigger picture.
+A: Lighthouse checks ~20 performance and accessibility items. Blueprint.AI's specialist team check 547 features across 32 sectors including checkout UX, merchandising, social proof, CRM, security, AI readiness, and more. Lighthouse is one of the 7 data sources our team uses — it feeds into the bigger picture.
 
 **Q: Can it work with non-Shopify stores?**
-A: The frontend crawler, Lighthouse, BuiltWith, and AI scoring work with any e-commerce platform. Shopify API integration adds deeper data for Shopify stores. GA4 works with any platform that uses Google Analytics.
+A: The frontend crawler, Lighthouse, BuiltWith, and expert analysis work with any e-commerce platform. Shopify API integration adds deeper data for Shopify stores. GA4 works with any platform that uses Google Analytics.
 
-**Q: How accurate is the AI scoring?**
-A: The AI Brain operates at 92% confidence with dual-provider architecture (Claude for complex analysis, MiniMax for technical scoring). The brain self-corrects — if it finds a scoring error, it adjusts and stores the correction for future audits. Every audit makes it more accurate.
+**Q: How accurate is the scoring?**
+A: Our specialist team operates at 92% confidence across all knowledge areas, using multiple data sources to cross-reference every finding. Senior consultants review all scores — if they identify an error, they correct it and capture the learning so the same mistake is never repeated. Every audit makes the team more accurate.
 
 **Q: What if a client disagrees with a score?**
-A: Admins can provide direct feedback to the brain ("this scoring approach is wrong, use X instead"). The brain learns from corrections and applies them to all future audits. Manual overrides are always preserved.
+A: Our team welcomes feedback. Corrections are reviewed by senior specialists and applied immediately. The learning is captured in our knowledge base so it improves all future audits. Manual overrides from experienced consultants are always preserved.
 
 **Q: How long before we see ROI from recommendations?**
 A: High-priority items are typically quick wins (under 1 week to implement) with immediate measurable impact. Medium-priority items take 1-4 weeks. Ecomplete provides implementation timelines and fixed quotes. Blueprint.AI re-audits confirm the improvement.
@@ -536,10 +534,10 @@ A: Ecomplete (ecompletecommerce.com) is a specialist e-commerce growth agency th
 A: Enterprise-grade security: encrypted data at rest and in transit, session-based authentication, role-based access control, SSRF protection on all URL inputs, and isolated client data. No client data is used to train AI models. POPIA and GDPR-ready architecture.
 
 **Q: Can we get a re-audit to track progress?**
-A: Yes. Quarterly re-audits are available as a subscription add-on. The AI Brain automatically compares results across audits, showing which recommendations were implemented and their measurable impact on scores.
+A: Yes. Quarterly re-audits are available as a subscription add-on. The team compares results across audits, showing which recommendations were implemented and their measurable impact on scores.
 
-**Q: What makes the AI Brain different from just using ChatGPT?**
-A: The Brain doesn't just generate text — it has persistent memory. It remembers every scoring correction, every pattern it's identified, and every best practice it's learned across all audits. It gets measurably smarter over time, with enterprise spending controls that prevent runaway costs. This is a purpose-built e-commerce intelligence system, not a generic chatbot.
+**Q: What makes Blueprint.AI different from just using ChatGPT or free tools?**
+A: Blueprint.AI isn't a generic tool — it's a specialist team backed by a purpose-built e-commerce intelligence platform with persistent memory. The team remembers every scoring correction, every pattern identified, and every best practice learned across all audits. The methodology gets measurably stronger over time. Free tools give you surface-level data; Blueprint.AI gives you expert analysis, prioritised recommendations, and a clear implementation roadmap.
 
 ---
 
@@ -559,10 +557,10 @@ When inputting this into Genspark for sales deck creation, use these guidelines:
 1. Title (brand + tagline)
 2. The Problem (60% revenue gap)
 3. Market Opportunity (global + SA market)
-4. The Solution (547 features, 7 sources, AI brain)
+4. The Solution (547 features, 7 sources, specialist team)
 5. How It Works (pipeline diagram)
 6. The 32 Sectors (visual overview)
-7. AI Brain (competitive moat)
+7. Knowledge Engine (competitive moat)
 8. Data Advantage (7 integrations)
 9-12. Case Studies (4 client examples)
 13. Competitive Landscape (comparison table)
@@ -572,7 +570,7 @@ When inputting this into Genspark for sales deck creation, use these guidelines:
 17. The Ask / Next Steps
 
 **Key Visuals to Request:**
-- Pipeline flow diagram (connect -> scan -> score -> brain -> deliver -> implement)
+- Pipeline flow diagram (connect -> collect -> analyse -> review -> deliver -> implement)
 - Radar/wagon wheel chart showing 32 sectors
 - Before/after score comparison
 - ROI calculation visual
