@@ -67,9 +67,11 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 -   **Cross-Audit Memory:** Knowledge base grows with each audit — learned rules are injected into future AI prompts, making the brain smarter over time.
 -   **Admin Feedback:** Admins can manually teach the brain via the "Teach Brain" interface, providing corrections and scoring rules.
 -   **Zero Intervention:** Runs fully automatically as part of the audit pipeline after AI scoring completes.
--   **Dashboard:** Admin "AI Brain" panel shows stats, review history with executive summaries, knowledge base viewer, and teaching interface.
--   **Database Tables:** `brain_knowledge` (learned patterns/rules), `brain_audit_reviews` (review results per audit).
--   **API Endpoints:** `/api/admin/brain/review/:auditId`, `/api/admin/brain/stats`, `/api/admin/brain/knowledge`, `/api/admin/brain/reviews`, `/api/admin/brain/feedback`.
+-   **Dashboard:** Admin "AI Brain" panel shows 6 stats cards (Knowledge Base, Audits Reviewed, Recommendations, Avg Confidence, Source Mismatches, Source Corrections), 4 tabs (Reviews, Data Source Verification, Knowledge Base, Teach Brain), and DataSourceFeedbackForm for correcting integration sources.
+-   **Knowledge Injection:** `getKnowledgeForScoring()` injects up to 100 high-confidence learnings into AI scorer prompts (Claude/MiniMax) so future audits benefit from past corrections and rules.
+-   **Data Source Verification:** Brain validates correct integration per finding, auto-corrects mismatches (confidence ≥70%, validated against VALID_DATA_SOURCES whitelist), stores corrections as permanent knowledge entries.
+-   **Database Tables:** `brain_knowledge` (learned patterns/rules), `brain_audit_reviews` (review results per audit, includes dataSourceMismatches, dataSourceVerification, dataSourceChanges columns).
+-   **API Endpoints:** `/api/admin/brain/review/:auditId`, `/api/admin/brain/stats`, `/api/admin/brain/knowledge`, `/api/admin/brain/reviews`, `/api/admin/brain/feedback`, `/api/admin/brain/data-source-feedback`, `/api/admin/brain/reviews/:reviewId/verification`.
 -   **Client Portal Integration:** `/api/client/audits/:auditId/brain-insights` serves brain recommendations to clients. Client portal "AI Insights" tab shows executive summary, high/medium/low priority recommendations with implementation guides, and sector-by-sector analytics.
 
 ### Billing & Usage Tracking

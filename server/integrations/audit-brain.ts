@@ -6,9 +6,9 @@ import {
   brainAuditReviews,
 } from "@shared/schema";
 import type { AuditFinding, BrainKnowledge } from "@shared/schema";
-import { eq, and, desc, sql, inArray } from "drizzle-orm";
+import { eq, and, desc, sql, inArray, isNotNull } from "drizzle-orm";
 import { trackApiUsage } from "./billing-tracker";
-import { buildSectorExpertisePrompt } from "./sector-expertise";
+import { buildSectorExpertisePrompt, SECTOR_EXPERTISE } from "./sector-expertise";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -18,6 +18,16 @@ const anthropic = new Anthropic({
 const CLAUDE_COST_PER_INPUT = 0.003 / 1000;
 const CLAUDE_COST_PER_OUTPUT = 0.015 / 1000;
 const BATCH_SIZE = 12;
+
+const VALID_DATA_SOURCES = [
+  "shopify_admin_api",
+  "ga4",
+  "lighthouse",
+  "builtwith",
+  "frontend_crawler",
+  "ai_analysis",
+  "manual_review",
+] as const;
 
 interface BrainRecommendation {
   featureId: string;
@@ -40,6 +50,18 @@ interface BrainLearning {
   title: string;
   content: Record<string, any>;
   confidence: number;
+}
+
+interface DataSourceVerification {
+  featureId: string;
+  featureName: string;
+  sector: string;
+  currentSource: string;
+  recommendedSource: string;
+  isCorrect: boolean;
+  confidence: number;
+  reasoning: string;
+  correctionApplied: boolean;
 }
 
 function parseJSON<T>(text: string, fallback: T): T {
@@ -68,7 +90,6 @@ async function callClaude(
   auditId: number,
   label: string
 ): Promise<{ text: string; inputTokens: number; outputTokens: number; costUsd: number }> {
-  const startTime = Date.now();
   try {
     const response = await anthropic.messages.create({
       model: "claude-sonnet-4-5",
@@ -134,59 +155,129 @@ async function loadKnowledgeBase(sectorName?: string, featureIds?: string[]): Pr
   return knowledge;
 }
 
-function buildBrainSystemPrompt(knowledge: BrainKnowledge[]): string {
+async function loadGlobalKnowledge(): Promise<BrainKnowledge[]> {
+  const knowledge = await db.select()
+    .from(brainKnowledge)
+    .where(and(
+      eq(brainKnowledge.isActive, 1),
+      sql`confidence >= 70`
+    ))
+    .orderBy(desc(brainKnowledge.confidence), desc(brainKnowledge.appliedCount))
+    .limit(100);
+
+  return knowledge;
+}
+
+function getExpectedDataSource(sectorPrefix: string, featureId: string): string[] {
+  const expertise = SECTOR_EXPERTISE[sectorPrefix];
+  if (!expertise) return [];
+  return expertise.bestDataSources || [];
+}
+
+function buildBrainSystemPrompt(knowledge: BrainKnowledge[], globalKnowledge: BrainKnowledge[]): string {
   let knowledgeContext = "";
-  if (knowledge.length > 0) {
-    const knowledgeEntries = knowledge.map((k) => {
+
+  const allKnowledge = [...knowledge];
+  for (const gk of globalKnowledge) {
+    if (!allKnowledge.find(k => k.id === gk.id)) {
+      allKnowledge.push(gk);
+    }
+  }
+
+  if (allKnowledge.length > 0) {
+    const corrections = allKnowledge.filter(k => k.knowledgeType === "correction");
+    const dataSourcePrefs = allKnowledge.filter(k => k.knowledgeType === "data_source_preference");
+    const scoringRules = allKnowledge.filter(k => k.knowledgeType === "scoring_rule");
+    const patterns = allKnowledge.filter(k => !["correction", "data_source_preference", "scoring_rule"].includes(k.knowledgeType));
+
+    const formatEntries = (entries: BrainKnowledge[]) => entries.map(k => {
       const content = k.content as Record<string, any>;
-      return `- [${k.knowledgeType}] ${k.title} (confidence: ${k.confidence}%, applied ${k.appliedCount}x)
-  Feature: ${k.featureId || "general"} | Sector: ${k.sectorName || "all"}
-  ${content.rule || content.correction || content.pattern || content.reasoning || ""}`;
+      return `  - [${k.knowledgeType}] ${k.title} (confidence: ${k.confidence}%, applied ${k.appliedCount}x)
+    Feature: ${k.featureId || "general"} | Sector: ${k.sectorName || "all"}
+    ${content.rule || content.correction || content.pattern || content.reasoning || content.preferredSource || ""}`;
     }).join("\n");
 
     knowledgeContext = `
 
-## YOUR LEARNED KNOWLEDGE BASE
-You have accumulated the following insights from previous audits. Apply these learnings:
-${knowledgeEntries}`;
+## YOUR LEARNED KNOWLEDGE BASE (MANDATORY — APPLY THESE)
+
+These are corrections and rules learned from previous audits and admin feedback.
+You MUST apply these — they override your default reasoning when applicable.
+
+${corrections.length > 0 ? `### CORRECTIONS (HIGHEST PRIORITY — from admin feedback and past mistakes):
+${formatEntries(corrections)}` : ""}
+
+${dataSourcePrefs.length > 0 ? `### DATA SOURCE RULES (apply when choosing best data source):
+${formatEntries(dataSourcePrefs)}` : ""}
+
+${scoringRules.length > 0 ? `### SCORING RULES (apply when evaluating scores):
+${formatEntries(scoringRules)}` : ""}
+
+${patterns.length > 0 ? `### PATTERNS & INSIGHTS (from cross-audit analysis):
+${formatEntries(patterns)}` : ""}`;
   }
 
-  return `You are the AI Audit Brain — an expert e-commerce auditor that reviews audit findings, determines the best data sources, generates prioritized recommendations, and continuously learns to improve.
+  return `You are the Master Audit Brain — an expert e-commerce auditor with PhD-level knowledge across all 32 sectors.
 
-Your responsibilities:
+You have TWO critical responsibilities:
+
+## RESPONSIBILITY 1: DATA SOURCE VERIFICATION
+For EVERY finding, you must verify whether the correct integration/data source was used.
+The available data sources are:
+- shopify_admin_api — Store configuration, products, apps, checkout, payment gateways, themes
+- ga4 — Conversion data, traffic, user behaviour, analytics events, funnels
+- lighthouse — Performance, Core Web Vitals, accessibility, SEO scores, best practices
+- builtwith — Technology stack detection, payment tools, marketing platforms, CDN, security
+- frontend_crawler — On-page HTML analysis, meta tags, structured data, social links, UX elements
+- ai_analysis — Complex contextual analysis requiring expert judgement
+- manual_review — Features requiring human expert assessment
+
+For each finding, determine:
+1. Was the RIGHT data source used to score this feature?
+2. If not, which data source SHOULD have been used?
+3. Could the score be more accurate with a different data source?
+
+## RESPONSIBILITY 2: SCORING REVIEW & RECOMMENDATIONS
 1. REVIEW each finding: Is the score accurate? Does the evidence support it?
-2. DETERMINE the best data source for each feature (Shopify Admin API, GA4, Lighthouse, BuiltWith, Frontend Crawler, or AI analysis)
-3. PRIORITIZE: Classify each failed/underperforming finding as high/medium/low priority based on:
-   - Revenue impact potential
-   - Implementation difficulty
-   - Cost to fix
-   - ROI timeline
-4. RECOMMEND: Provide specific, actionable implementation steps
-5. LEARN: Identify patterns, corrections, and insights for future audits
+2. PRIORITIZE: Classify each finding as high/medium/low priority based on revenue impact, implementation difficulty, cost, ROI timeline
+3. RECOMMEND: Provide specific, actionable implementation steps
+4. LEARN: Identify patterns, corrections, and insights for the knowledge base
 
 Priority Rules:
 - HIGH: Direct revenue impact >5%, quick wins (<1 week), broken core functionality
-- MEDIUM: Moderate revenue impact 1-5%, standard implementation (1-4 weeks)
+- MEDIUM: Moderate revenue impact 1-5%, standard implementation (1-4 weeks)  
 - LOW: Minor improvements <1%, nice-to-have, long-term strategic
 ${knowledgeContext}
 
-IMPORTANT: Always respond with valid JSON. No markdown code blocks.`;
+CRITICAL: Always respond with valid JSON. No markdown code blocks.`;
 }
 
-function buildBatchReviewPrompt(findings: AuditFinding[]): string {
+function buildBatchReviewPrompt(findings: AuditFinding[], sectorExpertise: string, expectedSources: string[]): string {
   const findingsText = findings.map((f, i) => {
     return `[${i + 1}] Feature: ${f.featureName} (ID: ${f.featureId})
   Sector: ${f.sector}
   Score: ${f.score}/${f.maxScore} | Passed: ${f.passed ? "Yes" : "No"}
   Impact: ${f.impact} | Priority: ${f.priorityCategory || "unset"}
-  Evidence Source: ${f.evidenceSource || "unknown"} | Integration: ${f.integrationSource || "none"}
+  Evidence Source: ${f.evidenceSource || "unknown"} | Integration Used: ${f.integrationSource || "none"}
   Evidence: ${f.evidence || "None provided"}
   Details: ${f.details || "None"}
-  Current Recommendation: ${f.recommendation || "None"}`;
+  Current Recommendation: ${f.recommendation || "None"}
+  Manual Override: ${f.manualOverride ? "YES — do not change score" : "No"}`;
   }).join("\n\n");
 
-  return `Review these ${findings.length} audit findings and provide your analysis.
+  const sourcesHint = expectedSources.length > 0
+    ? `\nExpected best data sources for this sector: ${expectedSources.join(", ")}`
+    : "";
 
+  return `Review these ${findings.length} audit findings. For EACH finding:
+1. Verify the data source/integration used is correct for this type of feature
+2. Evaluate if the score is accurate given the evidence
+3. Generate recommendations if the feature is underperforming
+
+${sectorExpertise ? `SECTOR EXPERTISE:\n${sectorExpertise}` : ""}
+${sourcesHint}
+
+FINDINGS:
 ${findingsText}
 
 Respond with JSON:
@@ -202,7 +293,7 @@ Respond with JSON:
       "recommendation": "specific actionable recommendation",
       "implementation": "step-by-step implementation guide",
       "estimatedImpact": "expected revenue/conversion impact",
-      "bestDataSource": "shopify|ga4|lighthouse|builtwith|crawler|ai",
+      "bestDataSource": "shopify_admin_api|ga4|lighthouse|builtwith|frontend_crawler|ai_analysis|manual_review",
       "reasoning": "why this priority and data source"
     }
   ],
@@ -214,8 +305,9 @@ Respond with JSON:
       "title": "concise learning title",
       "content": {
         "rule": "the learned rule or pattern",
-        "preferredSource": "best data source",
-        "reasoning": "why this is the best approach"
+        "preferredSource": "best data source for this feature",
+        "reasoning": "why this is the best approach",
+        "wrongSource": "what source was incorrectly used (if applicable)"
       },
       "confidence": 70
     }
@@ -227,6 +319,17 @@ Respond with JSON:
       "suggestedScore": 0,
       "reason": "why the score should change"
     }
+  ],
+  "dataSourceVerification": [
+    {
+      "featureId": "feature_id",
+      "featureName": "name",
+      "currentSource": "what integration was used",
+      "recommendedSource": "what integration SHOULD be used",
+      "isCorrect": true,
+      "confidence": 85,
+      "reasoning": "why this source is correct/incorrect"
+    }
   ]
 }`;
 }
@@ -235,7 +338,7 @@ export async function runBrainReview(
   auditId: number,
   progressCallback?: (msg: string) => Promise<void>,
   forceRerun: boolean = false
-): Promise<{ reviewId: number; recommendations: BrainRecommendation[]; learningsCount: number }> {
+): Promise<{ reviewId: number; recommendations: BrainRecommendation[]; learningsCount: number; dataSourceMismatches: number }> {
   const log = async (msg: string) => {
     console.log(`[Brain] ${msg}`);
     if (progressCallback) await progressCallback(msg);
@@ -252,7 +355,7 @@ export async function runBrainReview(
 
   if (existingReviews.length > 0 && !forceRerun) {
     await log(`AI Brain: Review already completed for audit ${auditId} (review #${existingReviews[0].id}). Use force-rerun to override.`);
-    return { reviewId: existingReviews[0].id, recommendations: [], learningsCount: 0 };
+    return { reviewId: existingReviews[0].id, recommendations: [], learningsCount: 0, dataSourceMismatches: 0 };
   }
 
   const runningReviews = await db.select()
@@ -266,7 +369,7 @@ export async function runBrainReview(
     const staleMinutes = (Date.now() - new Date(runningReviews[0].startedAt!).getTime()) / 60000;
     if (staleMinutes < 90) {
       await log(`AI Brain: Review already in progress for audit ${auditId} (started ${Math.round(staleMinutes)}min ago). Skipping duplicate.`);
-      return { reviewId: runningReviews[0].id, recommendations: [], learningsCount: 0 };
+      return { reviewId: runningReviews[0].id, recommendations: [], learningsCount: 0, dataSourceMismatches: 0 };
     }
     await db.update(brainAuditReviews)
       .set({ status: "failed", executiveSummary: "Timed out after 90 minutes" })
@@ -297,10 +400,13 @@ export async function runBrainReview(
       await db.update(brainAuditReviews)
         .set({ status: "failed", executiveSummary: "No findings to review" })
         .where(eq(brainAuditReviews.id, review.id));
-      return { reviewId: review.id, recommendations: [], learningsCount: 0 };
+      return { reviewId: review.id, recommendations: [], learningsCount: 0, dataSourceMismatches: 0 };
     }
 
-    await log(`AI Brain: Reviewing ${findings.length} findings across sectors...`);
+    await log(`AI Brain: Loading master knowledge base (${findings.length} findings to review)...`);
+
+    const globalKnowledge = await loadGlobalKnowledge();
+    await log(`AI Brain: Loaded ${globalKnowledge.length} global knowledge entries to apply.`);
 
     const sectorGroups = new Map<string, AuditFinding[]>();
     for (const f of findings) {
@@ -311,18 +417,23 @@ export async function runBrainReview(
 
     const allRecommendations: BrainRecommendation[] = [];
     const allLearnings: BrainLearning[] = [];
+    const allVerifications: DataSourceVerification[] = [];
     let totalTokens = 0;
     let totalCost = 0;
     let scoresAdjusted = 0;
+    let dataSourceChanges = 0;
     let sectorsProcessed = 0;
 
     for (const [sectorName, sectorFindings] of Array.from(sectorGroups.entries())) {
       sectorsProcessed++;
       await log(`AI Brain: Analyzing sector ${sectorsProcessed}/${sectorGroups.size} — ${sectorName} (${sectorFindings.length} features)...`);
 
-      const knowledge = await loadKnowledgeBase(sectorName);
+      const rawId = sectorFindings[0]?.featureId || "";
+      const sectorPrefix = rawId.match(/^([A-Z]{2,5})[-_]/)?.[1] || rawId.split(/[-_]/)[0] || "";
+      const sectorKnowledge = await loadKnowledgeBase(sectorName);
       const sectorExpertise = buildSectorExpertisePrompt(sectorName);
-      const systemPrompt = buildBrainSystemPrompt(knowledge) + (sectorExpertise ? `\n\n${sectorExpertise}` : '');
+      const expectedSources = getExpectedDataSource(sectorPrefix, "");
+      const systemPrompt = buildBrainSystemPrompt(sectorKnowledge, globalKnowledge);
 
       for (let i = 0; i < sectorFindings.length; i += BATCH_SIZE) {
         const batch = sectorFindings.slice(i, i + BATCH_SIZE);
@@ -336,7 +447,7 @@ export async function runBrainReview(
         try {
           const result = await callClaude(
             systemPrompt,
-            buildBatchReviewPrompt(batch),
+            buildBatchReviewPrompt(batch, sectorExpertise || "", expectedSources),
             auditId,
             `brain-review-${sectorName}-batch-${Math.floor(i / BATCH_SIZE)}`
           );
@@ -344,7 +455,7 @@ export async function runBrainReview(
           totalTokens += result.inputTokens + result.outputTokens;
           totalCost += result.costUsd;
 
-          const parsed = parseJSON<any>(result.text, { recommendations: [], learnings: [], scoreAdjustments: [] });
+          const parsed = parseJSON<any>(result.text, { recommendations: [], learnings: [], scoreAdjustments: [], dataSourceVerification: [] });
 
           if (Array.isArray(parsed.recommendations)) {
             for (const rec of parsed.recommendations) {
@@ -359,7 +470,7 @@ export async function runBrainReview(
                   recommendation: rec.recommendation,
                   implementation: rec.implementation || "",
                   estimatedImpact: rec.estimatedImpact || "",
-                  bestDataSource: rec.bestDataSource || "ai",
+                  bestDataSource: rec.bestDataSource || "ai_analysis",
                   reasoning: rec.reasoning || "",
                 });
               }
@@ -377,6 +488,57 @@ export async function runBrainReview(
                   content: learn.content,
                   confidence: typeof learn.confidence === "number" ? Math.min(100, Math.max(0, learn.confidence)) : 50,
                 });
+              }
+            }
+          }
+
+          if (Array.isArray(parsed.dataSourceVerification)) {
+            for (const dsv of parsed.dataSourceVerification) {
+              if (dsv.featureId) {
+                const verification: DataSourceVerification = {
+                  featureId: dsv.featureId,
+                  featureName: dsv.featureName || "",
+                  sector: sectorName,
+                  currentSource: dsv.currentSource || "unknown",
+                  recommendedSource: dsv.recommendedSource || dsv.currentSource || "unknown",
+                  isCorrect: dsv.isCorrect !== false,
+                  confidence: typeof dsv.confidence === "number" ? dsv.confidence : 50,
+                  reasoning: dsv.reasoning || "",
+                  correctionApplied: false,
+                };
+
+                if (!verification.isCorrect && verification.confidence >= 70 && VALID_DATA_SOURCES.includes(verification.recommendedSource as any)) {
+                  const finding = batch.find(f => f.featureId === dsv.featureId);
+                  if (finding) {
+                    await db.update(auditFindings)
+                      .set({
+                        integrationSource: verification.recommendedSource,
+                        details: `${finding.details || ""}\n[Brain: Data source corrected from "${verification.currentSource}" to "${verification.recommendedSource}" — ${verification.reasoning}]`.trim(),
+                      })
+                      .where(and(
+                        eq(auditFindings.auditId, auditId),
+                        eq(auditFindings.featureId, dsv.featureId)
+                      ));
+                    verification.correctionApplied = true;
+                    dataSourceChanges++;
+
+                    allLearnings.push({
+                      featureId: dsv.featureId,
+                      sectorName: sectorName,
+                      knowledgeType: "data_source_preference",
+                      title: `Data source for ${dsv.featureName || dsv.featureId}: use ${verification.recommendedSource}`,
+                      content: {
+                        preferredSource: verification.recommendedSource,
+                        wrongSource: verification.currentSource,
+                        reasoning: verification.reasoning,
+                        rule: `Feature ${dsv.featureId} should be scored using ${verification.recommendedSource}, not ${verification.currentSource}`,
+                      },
+                      confidence: verification.confidence,
+                    });
+                  }
+                }
+
+                allVerifications.push(verification);
               }
             }
           }
@@ -402,8 +564,8 @@ export async function runBrainReview(
             }
           }
 
-          if (knowledge.length > 0) {
-            const appliedIds = knowledge.map((k) => k.id);
+          if (sectorKnowledge.length > 0) {
+            const appliedIds = sectorKnowledge.map((k) => k.id);
             await db.update(brainKnowledge)
               .set({ appliedCount: sql`${brainKnowledge.appliedCount} + 1` })
               .where(inArray(brainKnowledge.id, appliedIds));
@@ -462,6 +624,9 @@ export async function runBrainReview(
       }
     }
 
+    const mismatchCount = allVerifications.filter(v => !v.isCorrect).length;
+    await log(`AI Brain: Data source verification complete — ${mismatchCount} mismatches found, ${dataSourceChanges} corrections applied.`);
+
     await log(`AI Brain: Generating executive summary...`);
 
     const priorityBreakdown = {
@@ -480,17 +645,21 @@ export async function runBrainReview(
     let executiveSummary = "";
     try {
       const summaryResult = await callClaude(
-        "You are an e-commerce audit executive summary writer. Be concise and actionable.",
+        "You are an e-commerce audit executive summary writer. Be concise and actionable. Include data source verification results.",
         `Summarize the brain review of this audit in 3-4 paragraphs:
 - Total findings reviewed: ${findings.length}
 - Scores adjusted: ${scoresAdjusted}
+- Data source mismatches found: ${mismatchCount}
+- Data source corrections applied: ${dataSourceChanges}
 - High priority issues: ${priorityBreakdown.high}
-- Medium priority: ${priorityBreakdown.medium}  
+- Medium priority: ${priorityBreakdown.medium}
 - Low priority: ${priorityBreakdown.low}
 - Learnings extracted: ${learningsStored}
+- Knowledge entries applied from past audits: ${globalKnowledge.length}
 - Top 5 recommendations: ${topRecs.slice(0, 5).map((r) => `${r.featureName}: ${r.recommendation}`).join("; ")}
+${mismatchCount > 0 ? `- Key data source issues: ${allVerifications.filter(v => !v.isCorrect).slice(0, 5).map(v => `${v.featureName}: was using ${v.currentSource}, should use ${v.recommendedSource}`).join("; ")}` : ""}
 
-Write a professional executive summary. No JSON needed, just plain text.`,
+Write a professional executive summary covering scoring accuracy, data source verification results, top recommendations, and what the brain learned from this audit. No JSON needed, just plain text.`,
         auditId,
         "brain-executive-summary"
       );
@@ -498,7 +667,7 @@ Write a professional executive summary. No JSON needed, just plain text.`,
       totalTokens += summaryResult.inputTokens + summaryResult.outputTokens;
       totalCost += summaryResult.costUsd;
     } catch {
-      executiveSummary = `Brain reviewed ${findings.length} findings across ${sectorGroups.size} sectors. Found ${priorityBreakdown.high} high-priority, ${priorityBreakdown.medium} medium-priority, and ${priorityBreakdown.low} low-priority issues. Adjusted ${scoresAdjusted} scores and extracted ${learningsStored} learnings.`;
+      executiveSummary = `Brain reviewed ${findings.length} findings across ${sectorGroups.size} sectors. Found ${priorityBreakdown.high} high-priority, ${priorityBreakdown.medium} medium-priority, and ${priorityBreakdown.low} low-priority issues. Adjusted ${scoresAdjusted} scores, identified ${mismatchCount} data source mismatches (${dataSourceChanges} corrected), and extracted ${learningsStored} learnings.`;
     }
 
     await db.update(brainAuditReviews)
@@ -506,6 +675,9 @@ Write a professional executive summary. No JSON needed, just plain text.`,
         status: "completed",
         totalReviewed: findings.length,
         scoresAdjusted,
+        dataSourceChanges,
+        dataSourceMismatches: mismatchCount,
+        dataSourceVerification: allVerifications,
         recommendationsGenerated: allRecommendations.length,
         learningsExtracted: learningsStored,
         priorityBreakdown,
@@ -517,9 +689,9 @@ Write a professional executive summary. No JSON needed, just plain text.`,
       })
       .where(eq(brainAuditReviews.id, review.id));
 
-    await log(`AI Brain: Review complete! ${allRecommendations.length} recommendations, ${learningsStored} learnings, ${scoresAdjusted} score adjustments.`);
+    await log(`AI Brain: Review complete! ${allRecommendations.length} recommendations, ${learningsStored} learnings, ${scoresAdjusted} score adjustments, ${mismatchCount} data source mismatches (${dataSourceChanges} corrected).`);
 
-    return { reviewId: review.id, recommendations: allRecommendations, learningsCount: learningsStored };
+    return { reviewId: review.id, recommendations: allRecommendations, learningsCount: learningsStored, dataSourceMismatches: mismatchCount };
 
   } catch (error: any) {
     console.error("[Brain] Review failed:", error.message);
@@ -534,18 +706,61 @@ export async function addBrainFeedback(
   featureId: string | null,
   sectorName: string | null,
   feedback: string,
-  knowledgeType: "correction" | "scoring_rule" | "data_source_preference" = "correction"
+  knowledgeType: "correction" | "scoring_rule" | "data_source_preference" = "correction",
+  metadata?: {
+    wrongSource?: string;
+    correctSource?: string;
+    wrongScore?: number;
+    correctScore?: number;
+  }
 ): Promise<number> {
+  const content: Record<string, any> = {
+    correction: feedback,
+    reasoning: "Provided by admin as manual correction — HIGH PRIORITY",
+  };
+
+  if (metadata?.wrongSource) content.wrongSource = metadata.wrongSource;
+  if (metadata?.correctSource) {
+    content.preferredSource = metadata.correctSource;
+    content.rule = `Use ${metadata.correctSource} instead of ${metadata.wrongSource || "current source"} for this feature`;
+  }
+  if (metadata?.wrongScore !== undefined) content.beforeScore = metadata.wrongScore;
+  if (metadata?.correctScore !== undefined) content.afterScore = metadata.correctScore;
+
   const [entry] = await db.insert(brainKnowledge).values({
     featureId,
     sectorName,
     knowledgeType,
-    title: `Admin feedback: ${feedback.substring(0, 80)}`,
+    title: `Admin correction: ${feedback.substring(0, 80)}`,
+    content,
+    confidence: 95,
+    appliedCount: 0,
+    isActive: 1,
+  }).returning();
+
+  return entry.id;
+}
+
+export async function addDataSourceFeedback(
+  featureId: string,
+  sectorName: string,
+  featureName: string,
+  wrongSource: string,
+  correctSource: string,
+  reasoning: string
+): Promise<number> {
+  const [entry] = await db.insert(brainKnowledge).values({
+    featureId,
+    sectorName,
+    knowledgeType: "data_source_preference",
+    title: `Data source correction for ${featureName}: ${wrongSource} → ${correctSource}`,
     content: {
-      correction: feedback,
-      reasoning: "Provided by admin as manual correction",
+      preferredSource: correctSource,
+      wrongSource: wrongSource,
+      reasoning: reasoning,
+      rule: `Feature ${featureId} (${featureName}) in sector ${sectorName} MUST be scored using ${correctSource}, NOT ${wrongSource}. Reason: ${reasoning}`,
     },
-    confidence: 90,
+    confidence: 95,
     appliedCount: 0,
     isActive: 1,
   }).returning();
@@ -559,6 +774,9 @@ export async function getBrainStats(): Promise<{
   totalRecommendations: number;
   totalLearnings: number;
   avgConfidence: number;
+  totalDataSourceMismatches: number;
+  totalDataSourceCorrections: number;
+  knowledgeByType: Array<{ type: string; count: number }>;
   topSectors: Array<{ sector: string; count: number }>;
 }> {
   const [knowledgeCount] = await db.select({ count: sql<number>`count(*)` })
@@ -571,6 +789,8 @@ export async function getBrainStats(): Promise<{
   const [reviewStats] = await db.select({
     totalRecs: sql<number>`COALESCE(SUM(recommendations_generated), 0)`,
     totalLearnings: sql<number>`COALESCE(SUM(learnings_extracted), 0)`,
+    totalDsMismatches: sql<number>`COALESCE(SUM(data_source_mismatches), 0)`,
+    totalDsChanges: sql<number>`COALESCE(SUM(data_source_changes), 0)`,
   }).from(brainAuditReviews)
     .where(eq(brainAuditReviews.status, "completed"));
 
@@ -578,6 +798,15 @@ export async function getBrainStats(): Promise<{
     avg: sql<number>`COALESCE(AVG(confidence), 0)`,
   }).from(brainKnowledge)
     .where(eq(brainKnowledge.isActive, 1));
+
+  const knowledgeByType = await db.select({
+    type: brainKnowledge.knowledgeType,
+    count: sql<number>`count(*)`,
+  })
+    .from(brainKnowledge)
+    .where(eq(brainKnowledge.isActive, 1))
+    .groupBy(brainKnowledge.knowledgeType)
+    .orderBy(desc(sql`count(*)`));
 
   const topSectors = await db.select({
     sector: brainKnowledge.sectorName,
@@ -595,6 +824,59 @@ export async function getBrainStats(): Promise<{
     totalRecommendations: Number(reviewStats?.totalRecs || 0),
     totalLearnings: Number(reviewStats?.totalLearnings || 0),
     avgConfidence: Math.round(Number(avgConf?.avg || 0)),
+    totalDataSourceMismatches: Number(reviewStats?.totalDsMismatches || 0),
+    totalDataSourceCorrections: Number(reviewStats?.totalDsChanges || 0),
+    knowledgeByType: knowledgeByType.map(k => ({ type: k.type, count: Number(k.count) })),
     topSectors: topSectors.map((s) => ({ sector: s.sector || "Unknown", count: Number(s.count) })),
   };
+}
+
+export async function getKnowledgeForScoring(sectorName: string, featureIds: string[]): Promise<string> {
+  const sectorKnowledge = await loadKnowledgeBase(sectorName);
+  const globalCorrections = await db.select()
+    .from(brainKnowledge)
+    .where(and(
+      eq(brainKnowledge.isActive, 1),
+      eq(brainKnowledge.knowledgeType, "correction"),
+      sql`confidence >= 80`
+    ))
+    .orderBy(desc(brainKnowledge.confidence))
+    .limit(20);
+
+  const featureSpecific = await db.select()
+    .from(brainKnowledge)
+    .where(and(
+      eq(brainKnowledge.isActive, 1),
+      inArray(brainKnowledge.featureId, featureIds.filter(Boolean))
+    ))
+    .orderBy(desc(brainKnowledge.confidence))
+    .limit(30);
+
+  const allKnowledge = new Map<number, BrainKnowledge>();
+  for (const k of [...sectorKnowledge, ...globalCorrections, ...featureSpecific]) {
+    allKnowledge.set(k.id, k);
+  }
+
+  if (allKnowledge.size === 0) return "";
+
+  const entries = Array.from(allKnowledge.values());
+  const formatted = entries.map(k => {
+    const content = k.content as Record<string, any>;
+    const rule = content.rule || content.correction || content.pattern || content.reasoning || "";
+    const source = content.preferredSource ? ` [Use: ${content.preferredSource}]` : "";
+    return `- [${k.knowledgeType}] ${k.title}${source}: ${rule} (confidence: ${k.confidence}%)`;
+  }).join("\n");
+
+  const appliedIds = entries.map(k => k.id);
+  if (appliedIds.length > 0) {
+    await db.update(brainKnowledge)
+      .set({ appliedCount: sql`${brainKnowledge.appliedCount} + 1` })
+      .where(inArray(brainKnowledge.id, appliedIds));
+  }
+
+  return `
+## BRAIN KNOWLEDGE — APPLY THESE RULES (from previous audits and admin corrections)
+${formatted}
+
+IMPORTANT: These rules override your default reasoning. If a knowledge entry says to use a specific data source or score, follow it.`;
 }

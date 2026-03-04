@@ -11132,6 +11132,121 @@ function UserManagementPanel() {
   );
 }
 
+function DataSourceFeedbackForm() {
+  const queryClient = useQueryClient();
+  const [dsFeatureId, setDsFeatureId] = useState("");
+  const [dsFeatureName, setDsFeatureName] = useState("");
+  const [dsSector, setDsSector] = useState("");
+  const [dsWrongSource, setDsWrongSource] = useState("");
+  const [dsCorrectSource, setDsCorrectSource] = useState("");
+  const [dsReasoning, setDsReasoning] = useState("");
+
+  const submitDsFeedback = useMutation({
+    mutationFn: async () => {
+      const res = await fetch("/api/admin/brain/data-source-feedback", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          featureId: dsFeatureId,
+          sectorName: dsSector,
+          featureName: dsFeatureName,
+          wrongSource: dsWrongSource,
+          correctSource: dsCorrectSource,
+          reasoning: dsReasoning,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ message: "Failed to save" }));
+        throw new Error(err.message || "Failed to save data source feedback");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      setDsFeatureId(""); setDsFeatureName(""); setDsSector("");
+      setDsWrongSource(""); setDsCorrectSource(""); setDsReasoning("");
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/brain/knowledge"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/brain/stats"] });
+    },
+  });
+
+  const sourceOptions = [
+    { value: "shopify_admin_api", label: "Shopify Admin API" },
+    { value: "ga4", label: "Google Analytics 4" },
+    { value: "lighthouse", label: "Lighthouse / PageSpeed" },
+    { value: "builtwith", label: "BuiltWith" },
+    { value: "frontend_crawler", label: "Frontend Crawler" },
+    { value: "ai_analysis", label: "AI Analysis" },
+    { value: "manual_review", label: "Manual Review" },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+          <Label>Feature ID</Label>
+          <Input placeholder="e.g., CHK_001" value={dsFeatureId} onChange={(e) => setDsFeatureId(e.target.value)} data-testid="input-ds-feature-id" />
+        </div>
+        <div>
+          <Label>Feature Name</Label>
+          <Input placeholder="e.g., Guest Checkout" value={dsFeatureName} onChange={(e) => setDsFeatureName(e.target.value)} data-testid="input-ds-feature-name" />
+        </div>
+        <div>
+          <Label>Sector</Label>
+          <Input placeholder="e.g., Checkout Process" value={dsSector} onChange={(e) => setDsSector(e.target.value)} data-testid="input-ds-sector" />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <Label>Wrong Source (what was used)</Label>
+          <Select value={dsWrongSource} onValueChange={setDsWrongSource}>
+            <SelectTrigger data-testid="select-ds-wrong-source"><SelectValue placeholder="Select wrong source" /></SelectTrigger>
+            <SelectContent>
+              {sourceOptions.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label>Correct Source (what should be used)</Label>
+          <Select value={dsCorrectSource} onValueChange={setDsCorrectSource}>
+            <SelectTrigger data-testid="select-ds-correct-source"><SelectValue placeholder="Select correct source" /></SelectTrigger>
+            <SelectContent>
+              {sourceOptions.map(s => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div>
+        <Label>Why is this the correct source?</Label>
+        <Textarea
+          placeholder="e.g., Checkout features cannot be crawled on Shopify — data must come from Shopify Admin API..."
+          value={dsReasoning}
+          onChange={(e) => setDsReasoning(e.target.value)}
+          rows={3}
+          data-testid="textarea-ds-reasoning"
+        />
+      </div>
+      <Button
+        onClick={() => submitDsFeedback.mutate()}
+        disabled={!dsFeatureId || !dsCorrectSource || !dsReasoning || submitDsFeedback.isPending}
+        data-testid="btn-submit-ds-feedback"
+      >
+        {submitDsFeedback.isPending ? (
+          <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Saving...</>
+        ) : (
+          <><BrainCircuit className="w-4 h-4 mr-2" /> Teach Data Source Rule</>
+        )}
+      </Button>
+      {submitDsFeedback.isSuccess && (
+        <p className="text-sm text-green-400">Data source correction stored. Brain will apply this to all future audits.</p>
+      )}
+      {submitDsFeedback.isError && (
+        <p className="text-sm text-red-400">Error: {(submitDsFeedback.error as Error)?.message || "Failed to save feedback"}</p>
+      )}
+    </div>
+  );
+}
+
 function AIBrainPanel() {
   const queryClient = useQueryClient();
   const [feedbackText, setFeedbackText] = useState("");
@@ -11217,7 +11332,7 @@ function AIBrainPanel() {
 
   return (
     <div className="space-y-6" data-testid="ai-brain-panel">
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <Card className="bg-gradient-to-br from-purple-500/10 to-blue-500/10 border-purple-500/20">
           <CardContent className="p-4">
             <div className="flex items-center gap-3">
@@ -11270,11 +11385,38 @@ function AIBrainPanel() {
             </div>
           </CardContent>
         </Card>
+        <Card className="bg-gradient-to-br from-red-500/10 to-orange-500/10 border-red-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-red-500/20">
+                <AlertTriangle className="w-5 h-5 text-red-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Source Mismatches</p>
+                <p className="text-2xl font-bold" data-testid="text-mismatches">{statsLoading ? "..." : stats?.totalDataSourceMismatches || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-gradient-to-br from-cyan-500/10 to-teal-500/10 border-cyan-500/20">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-cyan-500/20">
+                <CheckCircle className="w-5 h-5 text-cyan-400" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Source Corrections</p>
+                <p className="text-2xl font-bold" data-testid="text-corrections">{statsLoading ? "..." : stats?.totalDataSourceCorrections || 0}</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
       </div>
 
       <Tabs defaultValue="reviews" className="w-full">
         <TabsList className="bg-card/50">
           <TabsTrigger value="reviews" data-testid="tab-brain-reviews">Reviews</TabsTrigger>
+          <TabsTrigger value="verification" data-testid="tab-brain-verification">Data Source Verification</TabsTrigger>
           <TabsTrigger value="knowledge" data-testid="tab-brain-knowledge">Knowledge Base</TabsTrigger>
           <TabsTrigger value="feedback" data-testid="tab-brain-feedback">Teach Brain</TabsTrigger>
         </TabsList>
@@ -11318,6 +11460,8 @@ function AIBrainPanel() {
                           <span>{review.scoresAdjusted || 0} adjusted</span>
                           <span>{review.recommendationsGenerated || 0} recs</span>
                           <span>{review.learningsExtracted || 0} learnings</span>
+                          {(review.dataSourceMismatches > 0) && <span className="text-orange-400">{review.dataSourceMismatches} source issues</span>}
+                          {(review.dataSourceChanges > 0) && <span className="text-cyan-400">{review.dataSourceChanges} corrected</span>}
                           {review.costUsd && <span>${parseFloat(review.costUsd).toFixed(4)}</span>}
                         </div>
                       </div>
@@ -11374,6 +11518,84 @@ function AIBrainPanel() {
                   ))}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="verification" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5" />
+                Data Source Verification Results
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {reviewsLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : reviews.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  <BrainCircuit className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                  <p>No reviews yet. Run an audit to see data source verification.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {reviews.filter((r: any) => r.status === "completed" && r.dataSourceVerification?.length > 0).map((review: any) => (
+                    <div key={review.id} className="space-y-2">
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className="text-sm font-medium">Audit #{review.auditId}</span>
+                        <Badge variant="outline" className="text-orange-400 border-orange-500/30">{review.dataSourceMismatches || 0} mismatches</Badge>
+                        <Badge variant="outline" className="text-cyan-400 border-cyan-500/30">{review.dataSourceChanges || 0} corrected</Badge>
+                      </div>
+                      {(review.dataSourceVerification || []).filter((v: any) => !v.isCorrect).map((v: any, idx: number) => (
+                        <div key={idx} className="p-3 rounded-lg border border-orange-500/20 bg-orange-500/5 text-sm" data-testid={`verification-${v.featureId}`}>
+                          <div className="flex items-center gap-2 mb-1">
+                            <XCircle className="w-4 h-4 text-orange-400" />
+                            <span className="font-medium">{v.featureName || v.featureId}</span>
+                            <span className="text-xs text-muted-foreground">{v.sector}</span>
+                            <Badge variant="outline" className="text-xs">{v.confidence}% confident</Badge>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs mt-1">
+                            <span className="text-red-400">Was: {v.currentSource}</span>
+                            <span className="text-muted-foreground">→</span>
+                            <span className="text-green-400">Should be: {v.recommendedSource}</span>
+                            {v.correctionApplied && <Badge className="bg-green-500/20 text-green-400 text-xs">Applied</Badge>}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">{v.reasoning}</p>
+                        </div>
+                      ))}
+                      {(review.dataSourceVerification || []).filter((v: any) => v.isCorrect).length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          <CheckCircle className="w-3 h-3 inline mr-1 text-green-400" />
+                          {(review.dataSourceVerification || []).filter((v: any) => v.isCorrect).length} features verified with correct data sources
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                  {reviews.filter((r: any) => r.status === "completed" && r.dataSourceVerification?.length > 0).length === 0 && (
+                    <div className="text-center py-8 text-muted-foreground">
+                      <p>No data source verification data yet. Run a brain review on an audit.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Send className="w-5 h-5" />
+                Correct a Data Source
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Tell the brain when a feature is using the wrong data source. This correction is stored permanently and applied to all future audits.
+              </p>
+              <DataSourceFeedbackForm />
             </CardContent>
           </Card>
         </TabsContent>

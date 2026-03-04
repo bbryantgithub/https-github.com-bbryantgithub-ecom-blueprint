@@ -35,7 +35,7 @@ import { ShopifyClient, type ShopifyAuditData } from "./integrations/shopify";
 import { getFullCoverageAnalysis } from "./integrations/coverage-analysis";
 import { getGA4ClientWithOAuth } from "./integrations/ga4/client";
 import { runSectorAgentAnalysis, getSectorInsights, runSingleSectorAgent } from "./integrations/sector-agent-brain";
-import { runBrainReview, addBrainFeedback, getBrainStats } from "./integrations/audit-brain";
+import { runBrainReview, addBrainFeedback, addDataSourceFeedback, getBrainStats, getKnowledgeForScoring } from "./integrations/audit-brain";
 
 // Database-backed session store
 const PgSession = connectPgSimple(session);
@@ -7617,6 +7617,54 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     } catch (error) {
       console.error("Error adding brain feedback:", error);
       res.status(500).json({ success: false, error: "Failed to add feedback" });
+    }
+  });
+
+  app.post("/api/admin/brain/data-source-feedback", requireAdmin, async (req, res) => {
+    try {
+      const { featureId, sectorName, featureName, wrongSource, correctSource, reasoning } = req.body;
+      if (!featureId || !correctSource || !reasoning) {
+        return res.status(400).json({ success: false, error: "featureId, correctSource, and reasoning are required" });
+      }
+
+      const id = await addDataSourceFeedback(
+        featureId,
+        sectorName || "",
+        featureName || featureId,
+        wrongSource || "unknown",
+        correctSource,
+        reasoning
+      );
+
+      res.json({ success: true, id, message: `Brain learned: use ${correctSource} for ${featureName || featureId}` });
+    } catch (error) {
+      console.error("Error adding data source feedback:", error);
+      res.status(500).json({ success: false, error: "Failed to add data source feedback" });
+    }
+  });
+
+  app.get("/api/admin/brain/reviews/:reviewId/verification", requireAdmin, async (req, res) => {
+    try {
+      const reviewId = parseInt(req.params.reviewId);
+      const [review] = await db.select()
+        .from(brainAuditReviews)
+        .where(eq(brainAuditReviews.id, reviewId));
+
+      if (!review) {
+        return res.status(404).json({ success: false, error: "Review not found" });
+      }
+
+      res.json({
+        success: true,
+        reviewId: review.id,
+        auditId: review.auditId,
+        dataSourceMismatches: review.dataSourceMismatches || 0,
+        dataSourceChanges: review.dataSourceChanges || 0,
+        verification: review.dataSourceVerification || [],
+      });
+    } catch (error) {
+      console.error("Error fetching verification:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch verification" });
     }
   });
 

@@ -1633,6 +1633,18 @@ export const brainAuditReviews = pgTable("brain_audit_reviews", {
   recommendationsGenerated: integer("recommendations_generated").default(0),
   learningsExtracted: integer("learnings_extracted").default(0),
   dataSourceChanges: integer("data_source_changes").default(0),
+  dataSourceMismatches: integer("data_source_mismatches").default(0),
+  dataSourceVerification: jsonb("data_source_verification").$type<Array<{
+    featureId: string;
+    featureName: string;
+    sector: string;
+    currentSource: string;
+    recommendedSource: string;
+    isCorrect: boolean;
+    confidence: number;
+    reasoning: string;
+    correctionApplied: boolean;
+  }>>(),
   priorityBreakdown: jsonb("priority_breakdown").$type<{
     high: number;
     medium: number;

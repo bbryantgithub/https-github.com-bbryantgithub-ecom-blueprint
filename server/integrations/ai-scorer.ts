@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { type AutoScoreResult } from "./auto-scorer";
 import { trackApiUsage } from "./billing-tracker";
 import { buildMultiSectorExpertisePrompt, getPageContextForFeature } from "./sector-expertise";
+import { getKnowledgeForScoring } from "./audit-brain";
 
 const anthropic = new Anthropic({
   apiKey: process.env.AI_INTEGRATIONS_ANTHROPIC_API_KEY,
@@ -78,7 +79,7 @@ export function selectProvider(sector: string): AIProvider {
   return "minimax";
 }
 
-function buildScoringPrompt(features: AIScoreRequest[]): string {
+function buildScoringPrompt(features: AIScoreRequest[], brainKnowledgeContext?: string): string {
   const targetUrl = features[0]?.targetUrl || 'the target website';
   
   const sectorNames = [...new Set(features.map(f => f.sector))];
@@ -118,7 +119,9 @@ YOUR EXPERTISE: You hold doctorate-level knowledge in:
 
 ${sectorExpertise}
 
-For each feature, provide expert-level analysis. Respond with a JSON array:
+${brainKnowledgeContext ? `LEARNED RULES & CORRECTIONS (from previous audits — follow these strictly):
+${brainKnowledgeContext}
+` : ''}For each feature, provide expert-level analysis. Respond with a JSON array:
 - featureId: string (exact ID as given)
 - score: number (0 to maxScore, integer)
 - confidence: "high" | "medium" | "low"
@@ -149,10 +152,11 @@ Respond ONLY with a valid JSON array. No markdown, no code fences, no explanatio
 
 async function scoreWithClaude(
   features: AIScoreRequest[],
-  auditId?: number
+  auditId?: number,
+  brainKnowledgeContext?: string
 ): Promise<AIBatchResult> {
   const startTime = Date.now();
-  const prompt = buildScoringPrompt(features);
+  const prompt = buildScoringPrompt(features, brainKnowledgeContext);
 
   try {
     const targetUrl = features[0]?.targetUrl || '';
@@ -382,6 +386,24 @@ export async function scoreWithAI(
     }
   }
 
+  let brainKnowledgeContext: string | undefined;
+  try {
+    const sectorNames = [...new Set(features.map(f => f.sector))];
+    const featureIds = features.map(f => f.featureId);
+    const knowledgeParts: string[] = [];
+    for (const sector of sectorNames) {
+      const sectorFeatureIds = features.filter(f => f.sector === sector).map(f => f.featureId);
+      const knowledge = await getKnowledgeForScoring(sector, sectorFeatureIds);
+      if (knowledge) knowledgeParts.push(knowledge);
+    }
+    if (knowledgeParts.length > 0) {
+      brainKnowledgeContext = knowledgeParts.join("\n");
+      console.log(`[AI-Scorer] Injected brain knowledge from ${knowledgeParts.length} sectors into scoring prompts`);
+    }
+  } catch (err: any) {
+    console.warn(`[AI-Scorer] Failed to load brain knowledge (non-fatal): ${err.message}`);
+  }
+
   const allResults: AIScoreResponse[] = [];
   let totalTokens = 0;
   let totalCost = 0;
@@ -399,7 +421,7 @@ export async function scoreWithAI(
     }
 
     const batch = claudeFeatures.slice(i, i + BATCH_SIZE);
-    const result = await scoreWithClaude(batch, auditId);
+    const result = await scoreWithClaude(batch, auditId, brainKnowledgeContext);
     allResults.push(...result.results);
     totalTokens += result.totalTokens;
     totalCost += result.totalCostUsd;
