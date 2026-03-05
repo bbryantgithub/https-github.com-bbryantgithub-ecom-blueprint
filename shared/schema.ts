@@ -1681,6 +1681,7 @@ export type BrainAuditReview = typeof brainAuditReviews.$inferSelect;
 
 export const competitiveAudits = pgTable("competitive_audits", {
   id: serial("id").primaryKey(),
+  clientId: integer("client_id").references(() => clients.id),
   clientName: text("client_name").notNull(),
   targetUrl: text("target_url").notNull(),
   sourceCompany: text("source_company").notNull(),

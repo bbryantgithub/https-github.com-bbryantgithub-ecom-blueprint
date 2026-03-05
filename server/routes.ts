@@ -7698,7 +7698,7 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
 
   app.post("/api/admin/competitive-audits", requireAdmin, competitiveUpload.single("file"), async (req, res) => {
     try {
-      const { clientName, targetUrl, sourceCompany } = req.body;
+      const { clientName, targetUrl, sourceCompany, clientId } = req.body;
       if (!clientName || !targetUrl || !sourceCompany) {
         return res.status(400).json({ success: false, error: "clientName, targetUrl, and sourceCompany are required" });
       }
@@ -7706,10 +7706,13 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
         return res.status(400).json({ success: false, error: "PDF file is required" });
       }
 
+      const parsedClientId = clientId ? (isNaN(parseInt(clientId, 10)) ? null : parseInt(clientId, 10)) : null;
+
       const [audit] = await db.insert(competitiveAudits).values({
         clientName,
         targetUrl,
         sourceCompany,
+        clientId: parsedClientId,
         uploadedFilePath: req.file.path,
         originalFileName: req.file.originalname,
         status: "pending",
@@ -7717,7 +7720,7 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
       }).returning();
 
       const { runFullCompetitiveAudit } = await import("./integrations/competitive-audit");
-      runFullCompetitiveAudit(audit.id, req.file.path, targetUrl).catch(err => {
+      runFullCompetitiveAudit(audit.id, req.file.path, targetUrl, parsedClientId).catch(err => {
         console.error("[CompetitiveAudit] Background error:", err.message);
       });
 

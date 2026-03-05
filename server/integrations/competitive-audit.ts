@@ -1,11 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { db } from "../db";
-import { competitiveAudits } from "@shared/schema";
-import { eq } from "drizzle-orm";
+import { competitiveAudits, clientShopifyStores, clientGa4Properties } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 import { trackApiUsage } from "./billing-tracker";
 import { runLighthouseAnalysis } from "./lighthouse";
 import { fetchBuiltWithData } from "./builtwith";
 import { crawlSite } from "./frontend-crawler";
+import { getFullShopifyAuditData, type ShopifyAuditData } from "./shopify";
+import { getGA4ClientForProperty } from "../ga4";
+import { getClientAnalytics, getConversionFunnel, getDeviceAnalytics, getTopPages } from "./ga4/analytics";
+import { getValidOAuthToken } from "../oauth";
 import { execSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
@@ -196,7 +200,7 @@ Example: [{"category": "SEO", "claim": "Missing meta descriptions on 15 product 
   return allClaims;
 }
 
-export async function runOurScan(auditId: number, targetUrl: string): Promise<OurFinding[]> {
+export async function runOurScan(auditId: number, targetUrl: string, clientId?: number | null): Promise<OurFinding[]> {
   await updateStatus(auditId, "scanning", "Running our technology against the target URL...");
 
   const findings: OurFinding[] = [];
@@ -210,6 +214,136 @@ export async function runOurScan(auditId: number, targetUrl: string): Promise<Ou
 
   const fullUrl = url.toString();
   const domain = url.hostname;
+
+  if (clientId) {
+    await updateStatus(auditId, "scanning", "Fetching Shopify store data...");
+    try {
+      const shopifyStores = await db.select().from(clientShopifyStores)
+        .where(and(eq(clientShopifyStores.clientId, clientId), eq(clientShopifyStores.isConnected, 1)));
+
+      if (shopifyStores.length === 0) {
+        console.log(`[CompetitiveAudit] Client ${clientId} has no connected Shopify stores — skipping Shopify data`);
+      } else if (shopifyStores.length > 0 && shopifyStores[0].accessToken && shopifyStores[0].shopDomain) {
+        const store = shopifyStores[0];
+        const shopifyData = await getFullShopifyAuditData(store.shopDomain, store.accessToken);
+
+        if (shopifyData) {
+          if (shopifyData.shop) {
+            findings.push(
+              { source: "shopify", category: "Technical", metric: "Platform", value: `Shopify (${shopifyData.shop.plan_name || "unknown"})`, details: `Running on Shopify ${shopifyData.shop.plan_name || ""} plan. Store: ${shopifyData.shop.name || store.shopDomain}` },
+              { source: "shopify", category: "Technical", metric: "Store Currency", value: shopifyData.shop.currency || "N/A", details: `Primary currency: ${shopifyData.shop.currency || "unknown"}` },
+              { source: "shopify", category: "Technical", metric: "Store Country", value: shopifyData.shop.country_code || "N/A", details: `Based in: ${shopifyData.shop.country_name || shopifyData.shop.country_code || "unknown"}` },
+            );
+          }
+          if (shopifyData.metrics) {
+            const m = shopifyData.metrics;
+            findings.push(
+              { source: "shopify", category: "Product Pages", metric: "Total Products", value: m.totalProducts, details: `${m.totalProducts} products total (${m.activeProducts} active, ${m.draftProducts} draft, ${m.archivedProducts} archived)` },
+              { source: "shopify", category: "Product Pages", metric: "Total Variants", value: m.totalVariants, details: `${m.totalVariants} product variants across all products` },
+              { source: "shopify", category: "Conversion", metric: "Lifetime Orders", value: m.lifetimeOrders, details: `${m.lifetimeOrders.toLocaleString()} lifetime orders processed` },
+              { source: "shopify", category: "Conversion", metric: "Lifetime Revenue", value: m.lifetimeRevenue, details: `${shopifyData.shop?.currency || ""} ${m.lifetimeRevenue.toLocaleString()} lifetime revenue` },
+              { source: "shopify", category: "Conversion", metric: "Orders Last 30 Days", value: m.ordersLast30Days, details: `${m.ordersLast30Days.toLocaleString()} orders in the last 30 days` },
+              { source: "shopify", category: "Conversion", metric: "Revenue Last 30 Days", value: m.revenueLast30Days, details: `${shopifyData.shop?.currency || ""} ${m.revenueLast30Days.toLocaleString()} revenue in last 30 days` },
+              { source: "shopify", category: "Conversion", metric: "Average Order Value", value: m.averageOrderValue, details: `${shopifyData.shop?.currency || ""} ${m.averageOrderValue.toFixed(2)} average order value` },
+              { source: "shopify", category: "Analytics", metric: "Total Customers", value: m.totalCustomers, details: `${m.totalCustomers.toLocaleString()} total customers, ${m.returningCustomers.toLocaleString()} returning` },
+            );
+          }
+          if (shopifyData.themes && shopifyData.themes.length > 0) {
+            const activeTheme = shopifyData.themes.find(t => t.role === "main") || shopifyData.themes[0];
+            findings.push({ source: "shopify", category: "UX/Design", metric: "Active Theme", value: activeTheme?.name || "Unknown", details: `Active theme: ${activeTheme?.name || "Unknown"} (${shopifyData.themes.length} total themes)` });
+          }
+          if (shopifyData.pages) {
+            findings.push({ source: "shopify", category: "Content", metric: "Custom Pages", value: shopifyData.pages.length, details: `${shopifyData.pages.length} custom pages created` });
+          }
+          if (shopifyData.blogs && shopifyData.articles) {
+            findings.push({ source: "shopify", category: "Content", metric: "Blog Content", value: shopifyData.articles.length, details: `${shopifyData.blogs.length} blog(s) with ${shopifyData.articles.length} articles` });
+          }
+          if (shopifyData.locations) {
+            findings.push({ source: "shopify", category: "Technical", metric: "Locations", value: shopifyData.locations.length, details: `${shopifyData.locations.length} fulfillment location(s) configured` });
+          }
+          if (shopifyData.techStack) {
+            const ts = shopifyData.techStack;
+            if (ts.apps && ts.apps.length > 0) {
+              findings.push({ source: "shopify", category: "Technical", metric: "Installed Apps", value: ts.apps.length, details: `${ts.apps.length} Shopify apps: ${ts.apps.slice(0, 10).map((a: any) => a.name || a).join(", ")}${ts.apps.length > 10 ? ` +${ts.apps.length - 10} more` : ""}` });
+            }
+          }
+          if (shopifyData.inventoryLevels) {
+            findings.push({ source: "shopify", category: "Technical", metric: "Inventory Tracking", value: shopifyData.inventoryLevels.length, details: `${shopifyData.inventoryLevels.length} inventory level records tracked` });
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error("[CompetitiveAudit] Shopify data fetch error:", err.message);
+      findings.push({ source: "shopify", category: "Technical", metric: "Connection Error", value: "failed", details: `Could not fetch Shopify data: ${err.message}` });
+    }
+
+    await updateStatus(auditId, "scanning", "Fetching GA4 analytics data...");
+    try {
+      const ga4Properties = await db.select().from(clientGa4Properties)
+        .where(and(eq(clientGa4Properties.clientId, clientId), eq(clientGa4Properties.isConnected, 1)));
+
+      if (ga4Properties.length === 0) {
+        console.log(`[CompetitiveAudit] Client ${clientId} has no connected GA4 properties — skipping GA4 data`);
+      } else if (ga4Properties.length > 0) {
+        const ga4Prop = ga4Properties[0];
+        const metadata = ga4Prop.metadata as { connectedEmail?: string } | null;
+        const connectedEmail = metadata?.connectedEmail || ga4Prop.serviceAccountEmail;
+
+        if (connectedEmail) {
+          const accessToken = await getValidOAuthToken(connectedEmail);
+          if (accessToken) {
+            const ga4Client = await getGA4ClientForProperty(ga4Prop.propertyId, connectedEmail);
+            if (ga4Client) {
+              const analytics = await getClientAnalytics(ga4Client, ga4Prop.propertyId, "30daysAgo", "today", "global");
+
+              findings.push(
+                { source: "ga4", category: "Analytics", metric: "Total Users (30d)", value: analytics.totalUsers, details: `${analytics.totalUsers.toLocaleString()} unique users in last 30 days` },
+                { source: "ga4", category: "Analytics", metric: "Total Sessions (30d)", value: analytics.totalSessions, details: `${analytics.totalSessions.toLocaleString()} sessions in last 30 days` },
+                { source: "ga4", category: "Conversion", metric: "Conversions (30d)", value: analytics.conversions, details: `${analytics.conversions.toLocaleString()} conversions in last 30 days` },
+                { source: "ga4", category: "Conversion", metric: "Revenue (30d)", value: analytics.revenue, details: `${analytics.revenue.toLocaleString()} revenue tracked in last 30 days` },
+              );
+
+              if (analytics.channelBreakdown && analytics.channelBreakdown.length > 0) {
+                for (const ch of analytics.channelBreakdown.slice(0, 8)) {
+                  findings.push({ source: "ga4", category: "Analytics", metric: `Channel: ${ch.channel}`, value: ch.sessions, details: `${ch.channel}: ${ch.sessions.toLocaleString()} sessions, ${ch.conversions.toLocaleString()} conversions, ${ch.revenue.toLocaleString()} revenue` });
+                }
+              }
+
+              try {
+                const funnel = await getConversionFunnel(ga4Client, ga4Prop.propertyId, "30daysAgo", "today", "global");
+                if (funnel && funnel.length > 0) {
+                  for (const step of funnel) {
+                    findings.push({ source: "ga4", category: "Conversion", metric: `Funnel: ${step.step}`, value: step.users, details: `${step.step}: ${step.users.toLocaleString()} users, ${step.dropoffRate.toFixed(1)}% drop-off` });
+                  }
+                }
+              } catch {}
+
+              try {
+                const devices = await getDeviceAnalytics(ga4Client, ga4Prop.propertyId, "30daysAgo", "today", "global");
+                if (devices && devices.length > 0) {
+                  for (const d of devices) {
+                    findings.push({ source: "ga4", category: "Mobile", metric: `Device: ${d.device}`, value: d.sessions, details: `${d.device}: ${d.sessions.toLocaleString()} sessions, ${d.conversions.toLocaleString()} conversions` });
+                  }
+                }
+              } catch {}
+
+              try {
+                const topPages = await getTopPages(ga4Client, ga4Prop.propertyId, "30daysAgo", "today", "global");
+                if (topPages && topPages.length > 0) {
+                  for (const pg of topPages.slice(0, 10)) {
+                    findings.push({ source: "ga4", category: "Content", metric: `Top Page: ${(pg as any).pagePath || (pg as any).pageTitle || "unknown"}`, value: (pg as any).screenPageViews || (pg as any).sessions || 0, details: `${(pg as any).pagePath || (pg as any).pageTitle}: ${((pg as any).screenPageViews || (pg as any).sessions || 0).toLocaleString()} views` });
+                  }
+                }
+              } catch {}
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      console.error("[CompetitiveAudit] GA4 data fetch error:", err.message);
+      findings.push({ source: "ga4", category: "Analytics", metric: "Connection Error", value: "failed", details: `Could not fetch GA4 data: ${err.message}` });
+    }
+  }
 
   await updateStatus(auditId, "scanning", "Running Lighthouse performance analysis...");
   try {
@@ -339,14 +473,21 @@ export async function compareAndAnalyze(auditId: number): Promise<void> {
       const response = await anthropic.messages.create({
         model: "claude-sonnet-4-5",
         max_tokens: 6000,
-        system: `You are an expert e-commerce auditor working for eComBlueprint, the leading e-commerce audit firm. A client has sent us an audit report from another company ("${audit.sourceCompany}"). We have run our own technology (Lighthouse, BuiltWith tech detection, and Frontend Crawler) against the same website (${audit.targetUrl}) to verify their claims.
+        system: `You are an expert e-commerce auditor working for eComBlueprint, the leading e-commerce audit firm. A client has sent us an audit report from another company ("${audit.sourceCompany}"). We have run our own technology against the same website (${audit.targetUrl}) to verify their claims.
+
+Our data sources include:
+- **Shopify Admin API**: Direct store data — products, orders, revenue, customers, themes, apps, inventory (when connected)
+- **Google Analytics 4 (GA4)**: Traffic, sessions, conversions, revenue, channel breakdown, device analytics, funnel data (when connected)
+- **Google Lighthouse**: Performance scores, Core Web Vitals (LCP, FCP, CLS, TBT), accessibility, SEO, best practices
+- **BuiltWith**: Technology detection — frameworks, analytics tools, CDNs, payment providers, CRM, email marketing
+- **Frontend Crawler**: HTML analysis — navigation, headers, footers, social links, search, robots.txt, sitemap, SSL, meta tags, alt text
 
 Your job is to compare each of their claims against our actual findings and determine:
-1. Whether their claim is factually accurate
+1. Whether their claim is factually accurate based on our real data
 2. Whether their recommendation should actually be implemented
-3. What we found with our own tools
+3. What we found with our own tools — cite specific metrics and data points
 
-Be thorough, fair, and evidence-based. If we don't have direct evidence to verify or dispute a claim, mark it as "not_assessed" rather than guessing.`,
+Be thorough, fair, and evidence-based. Use Shopify and GA4 data to verify business claims (revenue, products, orders, traffic). Use Lighthouse/BuiltWith/Crawler for technical claims. If we don't have direct evidence to verify or dispute a claim, mark it as "not_assessed" rather than guessing.`,
         messages: [{
           role: "user",
           content: `Here are the claims from the external audit to verify:
@@ -505,13 +646,14 @@ Write the summary from eComBlueprint's perspective — professional, evidence-ba
 export async function runFullCompetitiveAudit(
   auditId: number,
   pdfPath: string,
-  targetUrl: string
+  targetUrl: string,
+  clientId?: number | null
 ): Promise<void> {
   try {
     const claims = await extractClaimsFromPdf(auditId, pdfPath);
     if (claims.length === 0) return;
 
-    await runOurScan(auditId, targetUrl);
+    await runOurScan(auditId, targetUrl, clientId);
 
     await compareAndAnalyze(auditId);
   } catch (err: any) {

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Upload,
   FileSearch,
@@ -21,10 +22,18 @@ import {
   Eye,
   Target,
   Globe,
+  Link2,
 } from "lucide-react";
+
+interface ClientOption {
+  id: number;
+  name: string;
+  company: string;
+}
 
 interface CompetitiveAudit {
   id: number;
+  clientId: number | null;
   clientName: string;
   targetUrl: string;
   sourceCompany: string;
@@ -85,7 +94,28 @@ function UploadForm({ onClose }: { onClose: () => void }) {
   const [clientName, setClientName] = useState("");
   const [targetUrl, setTargetUrl] = useState("");
   const [sourceCompany, setSourceCompany] = useState("");
+  const [selectedClientId, setSelectedClientId] = useState<string>("");
   const [file, setFile] = useState<File | null>(null);
+
+  const { data: clientsData } = useQuery<{ clients?: ClientOption[] }>({
+    queryKey: ["/api/admin/clients"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/clients", { credentials: "include" });
+      if (!res.ok) return { clients: [] };
+      return res.json();
+    },
+  });
+  const clients = clientsData?.clients || (Array.isArray(clientsData) ? clientsData as unknown as ClientOption[] : []);
+
+  const handleClientSelect = (value: string) => {
+    setSelectedClientId(value);
+    if (value && value !== "none") {
+      const client = clients.find((c: ClientOption) => c.id === parseInt(value));
+      if (client) {
+        setClientName(client.name || client.company);
+      }
+    }
+  };
 
   const submit = useMutation({
     mutationFn: async () => {
@@ -93,6 +123,9 @@ function UploadForm({ onClose }: { onClose: () => void }) {
       formData.append("clientName", clientName);
       formData.append("targetUrl", targetUrl);
       formData.append("sourceCompany", sourceCompany);
+      if (selectedClientId && selectedClientId !== "none") {
+        formData.append("clientId", selectedClientId);
+      }
       if (file) formData.append("file", file);
 
       const res = await fetch("/api/admin/competitive-audits", {
@@ -121,23 +154,49 @@ function UploadForm({ onClose }: { onClose: () => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <Label>Client Name</Label>
-            <Input
-              placeholder="e.g., Acme Corp"
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-              data-testid="input-ca-client-name"
-            />
+            <Label>Link to Existing Client (Optional)</Label>
+            <Select value={selectedClientId} onValueChange={handleClientSelect}>
+              <SelectTrigger data-testid="select-ca-client">
+                <SelectValue placeholder="Select a client for Shopify/GA4 data..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">No client — external scan only</SelectItem>
+                {clients.map((c: ClientOption) => (
+                  <SelectItem key={c.id} value={String(c.id)}>
+                    <span className="flex items-center gap-2">
+                      <Link2 className="w-3 h-3" />
+                      {c.name} — {c.company}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground mt-1">
+              {selectedClientId && selectedClientId !== "none"
+                ? "Shopify API + GA4 data will be included in the cross-check"
+                : "Only Lighthouse, BuiltWith & Crawler will be used"}
+            </p>
           </div>
           <div>
             <Label>Website URL to Verify</Label>
             <Input
-              placeholder="e.g., https://www.example.com"
+              placeholder="e.g., https://www.levi.co.za"
               value={targetUrl}
               onChange={(e) => setTargetUrl(e.target.value)}
               data-testid="input-ca-target-url"
+            />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <Label>Client Name</Label>
+            <Input
+              placeholder="e.g., Levi's South Africa"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              data-testid="input-ca-client-name"
             />
           </div>
           <div>
@@ -243,6 +302,7 @@ function AuditDetail({ audit, onBack }: { audit: CompetitiveAudit; onBack: () =>
         <div className="flex items-center gap-4 text-sm text-muted-foreground mt-1">
           <span className="flex items-center gap-1"><Globe className="w-3 h-3" /> {a.targetUrl}</span>
           <span>Audit by: {a.sourceCompany}</span>
+          {a.clientId && <span className="flex items-center gap-1"><Link2 className="w-3 h-3 text-primary" /> Linked client (Shopify + GA4 enabled)</span>}
           {a.originalFileName && <span>File: {a.originalFileName}</span>}
           {a.costUsd && <span>Cost: ${parseFloat(a.costUsd).toFixed(4)}</span>}
         </div>
@@ -326,11 +386,37 @@ function AuditDetail({ audit, onBack }: { audit: CompetitiveAudit; onBack: () =>
         </div>
       )}
 
+      {a.ourFindings && a.ourFindings.length > 0 && (
+        <Card className="bg-card/30">
+          <CardContent className="p-4">
+            <p className="text-xs text-muted-foreground mb-2 font-medium">Data Sources Used</p>
+            <div className="flex flex-wrap gap-2">
+              {(() => {
+                const sources = new Set((a.ourFindings as any[]).map(f => f.source));
+                const sourceLabels: Record<string, { label: string; color: string }> = {
+                  shopify: { label: "Shopify Admin API", color: "bg-green-500/20 text-green-400 border-green-500/30" },
+                  ga4: { label: "Google Analytics 4", color: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+                  lighthouse: { label: "Lighthouse", color: "bg-orange-500/20 text-orange-400 border-orange-500/30" },
+                  builtwith: { label: "BuiltWith", color: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
+                  crawler: { label: "Frontend Crawler", color: "bg-cyan-500/20 text-cyan-400 border-cyan-500/30" },
+                };
+                return Array.from(sources).map(s => {
+                  const info = sourceLabels[s] || { label: s, color: "bg-gray-500/20 text-gray-400" };
+                  const count = (a.ourFindings as any[]).filter(f => f.source === s).length;
+                  return <Badge key={s} className={info.color}>{info.label} ({count} findings)</Badge>;
+                });
+              })()}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {a.status === "completed" && (
         <Tabs defaultValue="comparison" className="w-full">
           <TabsList className="bg-card/50">
             <TabsTrigger value="comparison" data-testid="tab-ca-comparison">Comparison</TabsTrigger>
             <TabsTrigger value="claims" data-testid="tab-ca-claims">Extracted Claims ({claims.length})</TabsTrigger>
+            <TabsTrigger value="findings" data-testid="tab-ca-findings">Our Findings ({(a.ourFindings || []).length})</TabsTrigger>
             <TabsTrigger value="summary" data-testid="tab-ca-summary">Executive Summary</TabsTrigger>
           </TabsList>
 
@@ -407,6 +493,44 @@ function AuditDetail({ audit, onBack }: { audit: CompetitiveAudit; onBack: () =>
                   )}
                 </div>
               ))
+            )}
+          </TabsContent>
+
+          <TabsContent value="findings" className="space-y-2">
+            {(!a.ourFindings || a.ourFindings.length === 0) ? (
+              <p className="text-center text-muted-foreground py-8">No findings from our scan.</p>
+            ) : (
+              (() => {
+                const grouped: Record<string, any[]> = {};
+                for (const f of a.ourFindings as any[]) {
+                  const src = f.source || "unknown";
+                  if (!grouped[src]) grouped[src] = [];
+                  grouped[src].push(f);
+                }
+                const sourceOrder = ["shopify", "ga4", "lighthouse", "builtwith", "crawler"];
+                const sortedKeys = Object.keys(grouped).sort((a, b) => {
+                  const ai = sourceOrder.indexOf(a);
+                  const bi = sourceOrder.indexOf(b);
+                  return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+                });
+                return sortedKeys.map(src => (
+                  <div key={src} className="space-y-2">
+                    <h4 className="text-sm font-semibold capitalize flex items-center gap-2 mt-3">
+                      <Badge variant="outline" className="text-xs">{src === "ga4" ? "GA4" : src.charAt(0).toUpperCase() + src.slice(1)}</Badge>
+                      <span className="text-muted-foreground text-xs">{grouped[src].length} findings</span>
+                    </h4>
+                    {grouped[src].map((f: any, idx: number) => (
+                      <div key={idx} className="p-3 rounded-lg border border-white/10 bg-card/30 text-sm">
+                        <div className="flex items-center gap-2 mb-1">
+                          <Badge variant="outline" className="text-xs">{f.category}</Badge>
+                          <span className="font-medium">{f.metric}</span>
+                        </div>
+                        <p className="text-muted-foreground text-xs">{f.details}</p>
+                      </div>
+                    ))}
+                  </div>
+                ));
+              })()
             )}
           </TabsContent>
 

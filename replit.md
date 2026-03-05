@@ -78,11 +78,12 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 
 A module for validating third-party audit reports against our own technology (`server/integrations/competitive-audit.ts`):
 -   **PDF Upload & AI Vision Extraction:** Converts PDF pages to images via `pdftoppm`, sends to Claude Vision to extract structured claims (category, severity, recommendation, page number).
--   **Our Scan:** Runs Lighthouse, BuiltWith, and Frontend Crawler against the target URL to gather independent findings.
+-   **Our Scan:** Runs Lighthouse, BuiltWith, and Frontend Crawler against the target URL to gather independent findings. When linked to an existing client, also fetches **Shopify Admin API** data (products, orders, revenue, customers, themes, apps, inventory) and **GA4 analytics** (traffic, sessions, conversions, channel breakdown, funnel, device analytics, top pages).
+-   **Client Linking:** Optional `clientId` field links a competitive audit to an existing client record. When linked, the scan pulls data from all 5 integration sources (Shopify, GA4, Lighthouse, BuiltWith, Crawler) for comprehensive fact-checking. Without a client link, only external scanners (Lighthouse, BuiltWith, Crawler) are used.
 -   **AI Comparison:** Claude compares extracted claims against our findings, producing claim-by-claim verdicts (verified/disputed/partially_true/not_assessed) with confidence scores and implementation recommendations (implement/skip/modify).
--   **Database Table:** `competitive_audits` (id, clientName, targetUrl, sourceCompany, status, extractedClaims, ourFindings, comparisonResults, summary, costUsd, etc.)
--   **API Endpoints:** `POST /api/admin/competitive-audits` (multipart upload), `GET /api/admin/competitive-audits`, `GET /api/admin/competitive-audits/:id`, `POST /api/admin/competitive-audits/:id/reanalyze`, `DELETE /api/admin/competitive-audits/:id`
--   **Admin UI:** "Audit Analyzer" under Intelligence group — upload form, list view with status polling, detail view with summary cards, Comparison/Claims/Executive Summary tabs, color-coded verdicts.
+-   **Database Table:** `competitive_audits` (id, clientId, clientName, targetUrl, sourceCompany, status, extractedClaims, ourFindings, comparisonResults, summary, costUsd, etc.)
+-   **API Endpoints:** `POST /api/admin/competitive-audits` (multipart upload + optional clientId), `GET /api/admin/competitive-audits`, `GET /api/admin/competitive-audits/:id`, `POST /api/admin/competitive-audits/:id/reanalyze`, `DELETE /api/admin/competitive-audits/:id`
+-   **Admin UI:** "Audit Analyzer" under Intelligence group — upload form with client selector dropdown, list view with status polling, detail view with summary cards, data sources badges, Comparison/Claims/Our Findings/Executive Summary tabs, color-coded verdicts.
 
 ### Billing & Usage Tracking
 
