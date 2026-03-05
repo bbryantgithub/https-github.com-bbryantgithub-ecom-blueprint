@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage, db } from "./storage";
-import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications, masterFeatures, masterSectors, users, brainKnowledge, brainAuditReviews } from "@shared/schema";
+import { insertLeadSchema, insertClientSchema, leadStatusEnum, auditModeEnum, codeScans, clientCodeRepos, clientCodeUploads, codeReviewFindings, codeQualityScores, conversations, messages, clientShopifyStores, clientGa4Properties, auditFindings, featureVerifications, masterFeatures, masterSectors, users, brainKnowledge, brainAuditReviews, competitiveAudits } from "@shared/schema";
 import { desc } from "drizzle-orm";
 import { z } from "zod";
 import { eq, and, SQL } from "drizzle-orm";
@@ -7665,6 +7665,131 @@ Keep the tone professional but accessible. Use specific numbers and percentages 
     } catch (error) {
       console.error("Error fetching verification:", error);
       res.status(500).json({ success: false, error: "Failed to fetch verification" });
+    }
+  });
+
+  // ========================
+  // COMPETITIVE AUDIT ENDPOINTS
+  // ========================
+
+  const competitiveUploadStorage = multer.diskStorage({
+    destination: (_req, _file, cb) => {
+      const dir = "/tmp/competitive-uploads";
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (_req, file, cb) => {
+      cb(null, `${Date.now()}-${file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_")}`);
+    },
+  });
+
+  const competitiveUpload = multer({
+    storage: competitiveUploadStorage,
+    limits: { fileSize: 50 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase();
+      if ([".pdf"].includes(ext)) {
+        cb(null, true);
+      } else {
+        cb(new Error("Only PDF files are allowed"));
+      }
+    },
+  });
+
+  app.post("/api/admin/competitive-audits", requireAdmin, competitiveUpload.single("file"), async (req, res) => {
+    try {
+      const { clientName, targetUrl, sourceCompany } = req.body;
+      if (!clientName || !targetUrl || !sourceCompany) {
+        return res.status(400).json({ success: false, error: "clientName, targetUrl, and sourceCompany are required" });
+      }
+      if (!req.file) {
+        return res.status(400).json({ success: false, error: "PDF file is required" });
+      }
+
+      const [audit] = await db.insert(competitiveAudits).values({
+        clientName,
+        targetUrl,
+        sourceCompany,
+        uploadedFilePath: req.file.path,
+        originalFileName: req.file.originalname,
+        status: "pending",
+        statusMessage: "Queued for analysis",
+      }).returning();
+
+      const { runFullCompetitiveAudit } = await import("./integrations/competitive-audit");
+      runFullCompetitiveAudit(audit.id, req.file.path, targetUrl).catch(err => {
+        console.error("[CompetitiveAudit] Background error:", err.message);
+      });
+
+      res.json({ success: true, audit });
+    } catch (error: any) {
+      console.error("Error creating competitive audit:", error);
+      res.status(500).json({ success: false, error: "Failed to create competitive audit" });
+    }
+  });
+
+  app.get("/api/admin/competitive-audits", requireAdmin, async (_req, res) => {
+    try {
+      const audits = await db.select().from(competitiveAudits).orderBy(desc(competitiveAudits.createdAt));
+      res.json({ success: true, audits });
+    } catch (error) {
+      console.error("Error listing competitive audits:", error);
+      res.status(500).json({ success: false, error: "Failed to list competitive audits" });
+    }
+  });
+
+  app.get("/api/admin/competitive-audits/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [audit] = await db.select().from(competitiveAudits).where(eq(competitiveAudits.id, id));
+      if (!audit) return res.status(404).json({ success: false, error: "Not found" });
+      res.json({ success: true, audit });
+    } catch (error) {
+      console.error("Error fetching competitive audit:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch competitive audit" });
+    }
+  });
+
+  app.post("/api/admin/competitive-audits/:id/reanalyze", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [audit] = await db.select().from(competitiveAudits).where(eq(competitiveAudits.id, id));
+      if (!audit) return res.status(404).json({ success: false, error: "Not found" });
+      if (!audit.extractedClaims || !audit.ourFindings) {
+        return res.status(400).json({ success: false, error: "Claims and findings must exist before reanalyzing" });
+      }
+
+      await db.update(competitiveAudits)
+        .set({ status: "analyzing", statusMessage: "Re-running comparison analysis..." })
+        .where(eq(competitiveAudits.id, id));
+
+      const { compareAndAnalyze } = await import("./integrations/competitive-audit");
+      compareAndAnalyze(id).catch(err => {
+        console.error("[CompetitiveAudit] Reanalyze error:", err.message);
+      });
+
+      res.json({ success: true, message: "Re-analysis started" });
+    } catch (error) {
+      console.error("Error re-analyzing competitive audit:", error);
+      res.status(500).json({ success: false, error: "Failed to start re-analysis" });
+    }
+  });
+
+  app.delete("/api/admin/competitive-audits/:id", requireAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const [audit] = await db.select().from(competitiveAudits).where(eq(competitiveAudits.id, id));
+      if (!audit) return res.status(404).json({ success: false, error: "Not found" });
+
+      if (audit.uploadedFilePath) {
+        try { fs.unlinkSync(audit.uploadedFilePath); } catch {}
+      }
+
+      await db.delete(competitiveAudits).where(eq(competitiveAudits.id, id));
+      res.json({ success: true, message: "Competitive audit deleted" });
+    } catch (error) {
+      console.error("Error deleting competitive audit:", error);
+      res.status(500).json({ success: false, error: "Failed to delete competitive audit" });
     }
   });
 

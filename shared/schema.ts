@@ -1678,3 +1678,44 @@ export const insertBrainAuditReviewSchema = createInsertSchema(brainAuditReviews
 
 export type InsertBrainAuditReview = z.infer<typeof insertBrainAuditReviewSchema>;
 export type BrainAuditReview = typeof brainAuditReviews.$inferSelect;
+
+export const competitiveAudits = pgTable("competitive_audits", {
+  id: serial("id").primaryKey(),
+  clientName: text("client_name").notNull(),
+  targetUrl: text("target_url").notNull(),
+  sourceCompany: text("source_company").notNull(),
+  uploadedFilePath: text("uploaded_file_path"),
+  originalFileName: text("original_file_name"),
+  status: text("status").$type<"pending" | "extracting" | "scanning" | "analyzing" | "completed" | "failed">().default("pending").notNull(),
+  statusMessage: text("status_message"),
+  extractedClaims: jsonb("extracted_claims").$type<any[]>(),
+  ourFindings: jsonb("our_findings").$type<any[]>(),
+  comparisonResults: jsonb("comparison_results").$type<any[]>(),
+  summary: jsonb("summary").$type<{
+    totalClaims: number;
+    verified: number;
+    disputed: number;
+    partiallyTrue: number;
+    notAssessed: number;
+    implementRecommended: number;
+    skipRecommended: number;
+    modifyRecommended: number;
+    executiveSummary: string;
+    overallAccuracy: number;
+  }>(),
+  totalClaims: integer("total_claims").default(0),
+  claimsVerified: integer("claims_verified").default(0),
+  claimsDisputed: integer("claims_disputed").default(0),
+  claimsMissed: integer("claims_missed").default(0),
+  costUsd: text("cost_usd"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertCompetitiveAuditSchema = createInsertSchema(competitiveAudits).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCompetitiveAudit = z.infer<typeof insertCompetitiveAuditSchema>;
+export type CompetitiveAudit = typeof competitiveAudits.$inferSelect;

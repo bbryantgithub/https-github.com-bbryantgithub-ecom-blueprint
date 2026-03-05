@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import CompetitiveAuditPanel from "./admin/CompetitiveAuditPanel";
 import { 
   type AutoStatus, 
   type EvidenceSource,
@@ -11859,6 +11860,7 @@ export default function AdminPage() {
       icon: BrainCircuit,
       items: [
         { id: "ai-brain", label: "AI Brain", icon: BrainCircuit },
+        { id: "audit-analyzer", label: "Audit Analyzer", icon: FileSearch },
       ],
     },
     {
@@ -11898,6 +11900,7 @@ export default function AdminPage() {
       case "documents": return <DocumentsPanel />;
       case "user-management": return <UserManagementPanel />;
       case "ai-brain": return <AIBrainPanel />;
+      case "audit-analyzer": return <CompetitiveAuditPanel />;
       default: return <LeadsTable />;
     }
   };
@@ -11922,6 +11925,7 @@ export default function AdminPage() {
     testing: "Test individual integration endpoints (Shopify, GA4, Lighthouse, etc.) against a URL to verify they return valid data.",
     documents: "Sales deck content, marketing briefs, and brand guidelines. Copy, download, or edit documents for your team.",
     "user-management": "Create, manage, and reset passwords for admin and client users.",
+    "audit-analyzer": "Upload a third-party audit report and we'll verify every claim using our own technology — Lighthouse, BuiltWith, Frontend Crawler, and AI analysis.",
   };
 
   const activeDescription = pageDescriptions[activeSection] || "";

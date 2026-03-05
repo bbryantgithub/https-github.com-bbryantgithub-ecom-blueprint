@@ -74,6 +74,16 @@ A Claude-powered self-improving brain (`server/integrations/audit-brain.ts`) tha
 -   **API Endpoints:** `/api/admin/brain/review/:auditId`, `/api/admin/brain/stats`, `/api/admin/brain/knowledge`, `/api/admin/brain/reviews`, `/api/admin/brain/feedback`, `/api/admin/brain/data-source-feedback`, `/api/admin/brain/reviews/:reviewId/verification`.
 -   **Client Portal Integration:** `/api/client/audits/:auditId/brain-insights` serves brain recommendations to clients. Client portal "AI Insights" tab shows executive summary, high/medium/low priority recommendations with implementation guides, and sector-by-sector analytics.
 
+### Competitive Audit Analyzer
+
+A module for validating third-party audit reports against our own technology (`server/integrations/competitive-audit.ts`):
+-   **PDF Upload & AI Vision Extraction:** Converts PDF pages to images via `pdftoppm`, sends to Claude Vision to extract structured claims (category, severity, recommendation, page number).
+-   **Our Scan:** Runs Lighthouse, BuiltWith, and Frontend Crawler against the target URL to gather independent findings.
+-   **AI Comparison:** Claude compares extracted claims against our findings, producing claim-by-claim verdicts (verified/disputed/partially_true/not_assessed) with confidence scores and implementation recommendations (implement/skip/modify).
+-   **Database Table:** `competitive_audits` (id, clientName, targetUrl, sourceCompany, status, extractedClaims, ourFindings, comparisonResults, summary, costUsd, etc.)
+-   **API Endpoints:** `POST /api/admin/competitive-audits` (multipart upload), `GET /api/admin/competitive-audits`, `GET /api/admin/competitive-audits/:id`, `POST /api/admin/competitive-audits/:id/reanalyze`, `DELETE /api/admin/competitive-audits/:id`
+-   **Admin UI:** "Audit Analyzer" under Intelligence group — upload form, list view with status polling, detail view with summary cards, Comparison/Claims/Executive Summary tabs, color-coded verdicts.
+
 ### Billing & Usage Tracking
 
 Logs all integration API calls (Claude AI, MiniMax AI, Lighthouse/PageSpeed, BuiltWith, Shopify Admin API, GA4, Frontend Crawler) to `api_usage_logs` table, tracking costs and usage, with an Admin UI for monitoring.
